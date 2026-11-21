@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { PlanView } from "@/features/itinerary/contracts";
 import type { CardDto } from "@/features/recommendations/contracts";
 
-import { PlanItinerary, slotLabel, slotOptions } from "./plan-itinerary";
+import {
+  currentDay,
+  dayDots,
+  PlanItinerary,
+  slotLabel,
+  slotOptions,
+} from "./plan-itinerary";
 
 const card = (placeId: string, name: string): CardDto => ({
   placeId,
@@ -496,6 +502,73 @@ describe("a day that changes city (TB-ITN-25)", () => {
     });
     expect(html).not.toContain('data-qa="city-group"');
     expect(html).not.toContain('data-qa="journey-strip"');
+  });
+});
+
+describe("folded days (3A)", () => {
+  const shown = (
+    focusSlotId: string | null,
+    transit = null as null | { placeId: string; slotId: string },
+  ) =>
+    renderToStaticMarkup(
+      <PlanItinerary
+        view={view}
+        chosen={{ p1: card("p1", "Tokyo National Museum") }}
+        focusSlotId={focusSlotId}
+        transit={transit}
+        readOnly={false}
+        {...handlers}
+      />,
+    );
+  const opened = (html: string) =>
+    [
+      ...html.matchAll(
+        /<section aria-label="Day (\d+)[^"]*"><details( open="")?/g,
+      ),
+    ]
+      .filter((match) => match[2])
+      .map((match) => Number(match[1]));
+
+  it("is on the day of the slot being filled, or else the first day with an open slot", () => {
+    expect(currentDay(view, "d2-morning")).toBe(2);
+    expect(currentDay(view, "d1-dinner")).toBe(1);
+    expect(currentDay(view, null)).toBe(1);
+    const filled: PlanView = {
+      ...view,
+      days: view.days.map((day) => ({
+        ...day,
+        entries: day.entries.filter((entry) => entry.type !== "open"),
+      })),
+    };
+    expect(currentDay(filled, null)).toBe(1);
+    expect(currentDay({ ...view, days: [] }, null)).toBeNull();
+  });
+
+  it("gives a folded day a dot per slot in order, filled, open or being chosen, and a bar per ticket", () => {
+    expect(dayDots(view.days[0], null)).toEqual(["ticket", "filled", "open"]);
+    expect(dayDots(view.days[0], "d1-dinner")).toEqual([
+      "ticket",
+      "filled",
+      "active",
+    ]);
+    expect(dayDots(view.days[1], null)).toEqual(["open"]);
+  });
+
+  it("opens only the current day; every other day folds to one line that still lists its open slots", () => {
+    const html = shown("d1-dinner");
+    expect(opened(html)).toEqual([1]);
+    // The folded day keeps its rows in the page, and its count in the line.
+    const second = html.slice(html.indexOf('aria-label="Day 2'));
+    expect(second).toMatch(/<summary[\s\S]*1 open[\s\S]*<\/summary>/);
+    expect(second).toContain('aria-label="Choose Day 2 · 09:30 Morning"');
+    // Naming another day opens it, and the one before folds.
+    expect(opened(shown("d2-morning"))).toEqual([2]);
+  });
+
+  it("keeps the day a pick is landing in open", () => {
+    expect(
+      opened(shown("d2-morning", { placeId: "p1", slotId: "d1-afternoon-2" })),
+    ).toEqual([1, 2]);
   });
 });
 

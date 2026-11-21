@@ -88,6 +88,19 @@ async function open(page: Page, path: string) {
     .catch(() => undefined);
 }
 
+/**
+ * Opens every folded day of the itinerary, as a traveller does by clicking
+ * its line (3A): only the current day is open when the trip page loads.
+ */
+async function unfoldDays(page: Page) {
+  const folded = page.locator(
+    '[data-qa="live-itinerary"] details:not([open]) > summary',
+  );
+  for (let left = await folded.count(); left > 0; left -= 1) {
+    await folded.first().click();
+  }
+}
+
 /** Opens the trip at a slot that has cards to show. */
 async function showCards(page: Page, call: Call, tripId: string) {
   const plan: PlanSnapshot = (await call("get", `/trips/${tripId}/plan`)).json
@@ -987,6 +1000,7 @@ async function checkItYourself(
   });
 
   await open(page, `/trips/${data.kyoto}`);
+  await unfoldDays(page);
   await page.getByRole("button", { name: `Details for ${name}` }).click();
   const dialog = page.getByRole("dialog");
   const maps = dialog.getByRole("link", {
@@ -1229,6 +1243,7 @@ async function removeOwnPlace(
   const problems: string[] = [];
   const name = "Walk Test Gallery";
   await open(page, `/trips/${data.kyoto}`);
+  await unfoldDays(page);
   await page.getByRole("button", { name: `Details for ${name}` }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Remove this place" }).click();
@@ -1279,6 +1294,7 @@ async function dragMove(page: Page, call: Call, data: Data): Promise<Row[]> {
     problems.push("the plan has no placed place and open slot to drag between");
   } else {
     await open(page, `/trips/${data.guided}`);
+    await unfoldDays(page);
     const items = page.locator('section[aria-label^="Day "] ol > li');
     if ((await items.count()) !== entries.length) {
       problems.push("the page lists a different number of items than the plan");
