@@ -73,6 +73,11 @@ export type BriefSave = {
   style?: Partial<Record<TasteTopic, string[]>>;
   /** The "anything else" box as typed. Null or empty forgets it. */
   said?: string | null;
+  /**
+   * Saved from the trip facts drawer (F2): picks the change moves off their
+   * day go back to Saved for later, and the conversation says what changed.
+   */
+  drawer?: true;
 };
 
 export type BriefView = {

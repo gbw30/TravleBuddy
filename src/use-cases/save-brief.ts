@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 
 import { briefOf } from "./brief";
 import type { BriefSave, BriefView } from "./brief-view";
+import { planChange, settleFactsChange } from "./facts-change";
 import { setPlanPace } from "./plan";
 import { runTripAction, type TripActionOutcome } from "./trip-action";
 
@@ -56,9 +57,20 @@ export async function saveBrief(input: {
     kind: "brief_save",
     control: input.control,
     request: save,
+    // The drawer lays the plan out twice inside the transaction.
+    transactionOptions: { maxWait: 10_000, timeout: 20_000 },
     apply: async (tx) => {
       const refused = await findEditable(tx, userId, tripId);
       if (refused) return refused;
+      // The trip facts drawer (F2): the plan before and after the change,
+      // laid out from the same facts and pace the save writes.
+      const planned =
+        save.drawer && trip
+          ? await planChange(tx, userId, trip, {
+              facts: save.facts,
+              pace: PACES.find((item) => item === save.style?.pace?.[0]),
+            })
+          : null;
 
       for (const topic of TASTE_TOPICS) {
         const values = save.style?.[topic];
@@ -73,7 +85,7 @@ export async function saveBrief(input: {
       }
       // As in conversation, the plan follows the pace the trip now goes by:
       // the one just answered, or the remembered one when it was taken away.
-      if (save.style?.pace && trip) {
+      if (save.style?.pace && trip && !planned) {
         const [profile, taste] = [
           await readProfile(tx, userId),
           await readTripTaste(tx, tripId),
@@ -87,6 +99,7 @@ export async function saveBrief(input: {
         if (typeof saved === "string") return saved;
       }
       if (save.said !== undefined) await saveTripSaid(tx, tripId, save.said);
+      if (planned && trip) await settleFactsChange(tx, trip, planned);
       return { saved: true };
     },
   });

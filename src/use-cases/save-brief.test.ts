@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   saveTripSaid: vi.fn(),
   setPlanPace: vi.fn(),
   runTripAction: vi.fn(),
+  planChange: vi.fn(),
+  settleFactsChange: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: { name: "db" } }));
 vi.mock("@/features/trips", () => ({
@@ -30,6 +32,10 @@ vi.mock("@/features/memory", async (actual) => ({
   saveTripSaid: mocks.saveTripSaid,
 }));
 vi.mock("./plan", () => ({ setPlanPace: mocks.setPlanPace }));
+vi.mock("./facts-change", () => ({
+  planChange: mocks.planChange,
+  settleFactsChange: mocks.settleFactsChange,
+}));
 vi.mock("./trip-action", () => ({ runTripAction: mocks.runTripAction }));
 
 import { loadBrief, saveBrief } from "./save-brief";
@@ -248,5 +254,50 @@ describe("saving a step of the brief", () => {
   it("passes on a refusal from the facts", async () => {
     mocks.saveTripFacts.mockResolvedValue("not_found");
     expect((await save({ facts: { adults: 2 } })).applied).toBe("not_found");
+  });
+
+  it("from the trip facts drawer, lays the plan out before saving and settles it after, in the same action (F2)", async () => {
+    const planned = { displaced: [] };
+    mocks.planChange.mockResolvedValue(planned);
+    const calls: string[] = [];
+    mocks.saveTripFacts.mockImplementation(async () => {
+      calls.push("facts");
+      return { saved: true };
+    });
+    mocks.settleFactsChange.mockImplementation(async () => {
+      calls.push("settle");
+    });
+    const part = {
+      facts: { adults: 3 },
+      style: { pace: ["relaxed"] },
+      drawer: true as const,
+    };
+    const { action, applied } = await save(part);
+    expect(applied).toEqual({ saved: true });
+    expect(action.transactionOptions).toEqual({
+      maxWait: 10_000,
+      timeout: 20_000,
+    });
+    expect(mocks.planChange).toHaveBeenCalledWith(tx, "user-1", trip, {
+      facts: { adults: 3 },
+      pace: "relaxed",
+    });
+    expect(mocks.settleFactsChange).toHaveBeenCalledWith(tx, trip, planned);
+    expect(calls).toEqual(["facts", "settle"]);
+    // The pace goes into the drawer's one plan version, not one of its own.
+    expect(mocks.setPlanPace).not.toHaveBeenCalled();
+    expect(mocks.saveTripAnswer).toHaveBeenCalledWith(
+      tx,
+      "trip-1",
+      "pace",
+      { values: ["relaxed"], source: "told" },
+      "brief",
+    );
+  });
+
+  it("from the brief page, leaves the plan to the pace step alone", async () => {
+    await save({ facts: { adults: 3 } });
+    expect(mocks.planChange).not.toHaveBeenCalled();
+    expect(mocks.settleFactsChange).not.toHaveBeenCalled();
   });
 });

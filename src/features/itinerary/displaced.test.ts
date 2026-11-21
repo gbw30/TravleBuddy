@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+
+import type { PlaceDto } from "@/features/places/contracts";
+
+import { emptyPlanState, type Pace, type PlanState } from "./contracts";
+import { buildPlanView, type PlanContext } from "./day-plan";
+import { displacedPicks, shelveDisplaced } from "./plan-actions";
+
+// Picks a change to the trip's facts or pace moves off their day go back to
+// Saved for later (F2, option A, developer 2026-11-20).
+
+const city = (name: string, latitude: number, longitude: number) => ({
+  name,
+  region: null,
+  country: "Portugal",
+  latitude,
+  longitude,
+  timeZone: "Europe/Lisbon",
+});
+const lisbon = city("Lisbon", 38.72, -9.14);
+const porto = city("Porto", 41.15, -8.61);
+const place = (id: string, cityKey: string): PlaceDto => ({
+  id,
+  origin: "SAMPLE",
+  name: id,
+  kind: "museum",
+  cityKey,
+  latitude: null,
+  longitude: null,
+  address: null,
+  openingHours: "Mo-Su 00:00-24:00",
+  notable: true,
+  serves: [],
+  servesNot: [],
+  originRef: null,
+  tags: {},
+  lastEditedAt: null,
+  fetchedAt: null,
+  hoursDoubt: null,
+});
+const places = Object.fromEntries(
+  ["l1", "l2", "l3", "l4", "l5", "l6"]
+    .map((id) => place(id, "lisbon|portugal"))
+    .concat(["p1", "p2", "p3"].map((id) => place(id, "porto|portugal")))
+    .map((item) => [item.id, item]),
+);
+// Sat 10 April 2027, six nights: day 5 moves on to Porto with Lisbon 4, Porto 2.
+const context = (lisbonNights: number, portoNights: number): PlanContext => ({
+  facts: {
+    cities: [
+      { city: lisbon, nights: lisbonNights },
+      { city: porto, nights: portoNights },
+    ],
+    startDate: "2027-04-10",
+    endDate: "2027-04-16",
+    lengthNights: null,
+    timeOfYear: null,
+  },
+  commitments: [],
+  places,
+});
+const state = (picks: Record<string, string>, pace: Pace = "balanced") => ({
+  ...emptyPlanState,
+  pace,
+  picks: Object.fromEntries(
+    Object.entries(picks).map(([slot, placeId]) => [
+      slot,
+      { placeId, minutes: null },
+    ]),
+  ),
+});
+const displaced = (
+  before: PlanState,
+  from: PlanContext,
+  after: PlanState,
+  to: PlanContext,
+) =>
+  displacedPicks(buildPlanView(before, from), buildPlanView(after, to)).map(
+    ({ slotId, reason }) => [slotId, reason],
+  );
+
+describe("the picks a change displaces", () => {
+  it("names the picks whose part of a day moves to another city, or whose slot is gone, and only those", () => {
+    // Lisbon 4 → 3: day 4 becomes the day the trip moves on to Porto.
+    const picks = state({
+      "d4-morning": "l1", // still in Lisbon
+      "d4-lunch": "l2", // the travel day has no lunch
+      "d4-dinner": "l3", // now in Porto
+      "d5-morning": "l4", // now in Porto
+      "d5-dinner": "p1", // in Porto before and after
+      "d2-afternoon": "p2", // in another city by the traveller's choice
+    });
+    expect(displaced(picks, context(4, 2), picks, context(3, 3))).toEqual([
+      ["d4-lunch", "Day 4's lunch is no longer in the plan."],
+      ["d4-dinner", "Day 4's dinner is now in Porto."],
+      ["d5-morning", "Day 5's morning is now in Porto."],
+    ]);
+  });
+
+  it("leaves a place whose day moves into its own city", () => {
+    const picks = state({ "d4-dinner": "p3" });
+    expect(displaced(picks, context(4, 2), picks, context(3, 3))).toEqual([]);
+  });
+
+  it("says when the trip now ends before the pick's day", () => {
+    const picks = state({ "d7-morning": "p1", "d6-morning": "p2" });
+    expect(displaced(picks, context(4, 2), picks, context(4, 1))).toEqual([
+      ["d7-morning", "The trip now ends before day 7."],
+    ]);
+  });
+
+  it("names a pick in a slot a slower pace no longer has", () => {
+    const one = context(4, 2);
+    const packed = state(
+      { "d2-morning-2": "l1", "d2-morning": "l2" },
+      "packed",
+    );
+    expect(displaced(packed, one, { ...packed, pace: "relaxed" }, one)).toEqual(
+      [["d2-morning-2", "Day 2's late morning is no longer in the plan."]],
+    );
+  });
+
+  it("names nothing when the change leaves the days as they were, or the days cannot be laid out", () => {
+    const picks = state({ "d4-dinner": "l3", "d2-afternoon": "p2" });
+    expect(displaced(picks, context(4, 2), picks, context(4, 2))).toEqual([]);
+    const blocked = context(4, 2);
+    blocked.facts = {
+      ...blocked.facts,
+      cities: [...blocked.facts.cities, { city: lisbon, nights: null }],
+    };
+    expect(displaced(picks, context(4, 2), picks, blocked)).toEqual([]);
+  });
+});
+
+describe("putting displaced picks back on the shelf", () => {
+  const item = (slotId: string, placeId: string, reason: string) => ({
+    slotId,
+    placeId,
+    day: 4,
+    date: "2027-04-13",
+    reason,
+  });
+
+  it("takes each out of its slot and shelves it with its reason, once", () => {
+    const before = {
+      ...state({ "d4-dinner": "l3", "d4-lunch": "l2", "d1-lunch": "l1" }),
+      shelf: [{ placeId: "l2", reason: null }],
+    };
+    const after = shelveDisplaced(before, [
+      item("d4-dinner", "l3", "Day 4's dinner is now in Porto."),
+      item("d4-lunch", "l2", "Day 4's lunch is no longer in the plan."),
+    ]);
+    expect(Object.keys(after.picks)).toEqual(["d1-lunch"]);
+    expect(after.shelf).toEqual([
+      { placeId: "l2", reason: null },
+      { placeId: "l3", reason: "Day 4's dinner is now in Porto." },
+    ]);
+  });
+
+  it("keeps a breakfast place chosen on another day off the shelf", () => {
+    const before = state({ "d4-breakfast": "c1", "d2-breakfast": "c1" });
+    const after = shelveDisplaced(before, [
+      item("d4-breakfast", "c1", "Day 4's breakfast is now in Porto."),
+    ]);
+    expect(after.picks).toEqual({
+      "d2-breakfast": { placeId: "c1", minutes: null },
+    });
+    expect(after.shelf).toEqual([]);
+  });
+});

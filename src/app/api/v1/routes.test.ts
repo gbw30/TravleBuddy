@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
     loadBrief: vi.fn(),
     buildNextDay: vi.fn(),
     saveBrief: vi.fn(),
+    previewFactsChange: vi.fn(),
     loadProfile: vi.fn(),
     tellProfile: vi.fn(),
     setDailyBudget: vi.fn(),
@@ -80,6 +81,9 @@ vi.mock("@/use-cases/save-brief", () => ({
   loadBrief: mocks.loadBrief,
   saveBrief: mocks.saveBrief,
 }));
+vi.mock("@/use-cases/facts-change", () => ({
+  previewFactsChange: mocks.previewFactsChange,
+}));
 vi.mock("@/use-cases/build", () => ({ buildNextDay: mocks.buildNextDay }));
 vi.mock("@/use-cases/planning-mode", () => ({ changePlanningMode: vi.fn() }));
 vi.mock("@/use-cases/learning", () => ({ learnQuietly: mocks.learnQuietly }));
@@ -109,6 +113,7 @@ import {
 } from "./trips/[tripId]/commitments/[commitmentId]/route";
 import { GET as getBrief, PUT as putBrief } from "./trips/[tripId]/brief/route";
 import { POST as buildDay } from "./trips/[tripId]/build/route";
+import { POST as previewDisplaced } from "./trips/[tripId]/plan/displaced/route";
 import { POST as addCommitment } from "./trips/[tripId]/commitments/route";
 import {
   GET as getConversation,
@@ -970,6 +975,62 @@ describe("the trip brief", () => {
       control,
       save,
     });
+  });
+
+  it("passes on a save from the trip facts drawer, and refuses any other value of the flag", async () => {
+    mocks.saveBrief.mockResolvedValue({
+      status: "ok",
+      data: { saved: true },
+      revision: 3,
+    });
+    mocks.loadBrief.mockResolvedValue(brief);
+    const save = { facts: { adults: 3 }, drawer: true };
+    expect(
+      (await putBrief(request("PUT", { ...save, ...control }), trip)).status,
+    ).toBe(200);
+    expect(mocks.saveBrief).toHaveBeenCalledWith(
+      expect.objectContaining({ save }),
+    );
+    expect(
+      (await putBrief(request("PUT", { drawer: false, ...control }), trip))
+        .status,
+    ).toBe(422);
+  });
+
+  it("names the picks a change would displace, changing nothing, or 404s", async () => {
+    const displaced = [
+      {
+        slotId: "d4-dinner",
+        placeId: "p1",
+        name: "Taberna",
+        day: 4,
+        date: "2027-04-13",
+        reason: "Day 4's dinner is now in Porto.",
+      },
+    ];
+    mocks.previewFactsChange
+      .mockResolvedValueOnce(displaced)
+      .mockResolvedValueOnce(null);
+    const change = {
+      facts: { startDate: "2027-04-10", endDate: "2027-04-15" },
+      pace: "relaxed",
+    };
+    const answer = await previewDisplaced(request("POST", change), trip);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ displaced });
+    expect(mocks.previewFactsChange).toHaveBeenCalledWith(
+      "user-1",
+      "trip-1",
+      change,
+    );
+    expect((await previewDisplaced(request("POST", {}), trip)).status).toBe(
+      404,
+    );
+    expect(
+      (await previewDisplaced(request("POST", { pace: "leisurely" }), trip))
+        .status,
+    ).toBe(422);
+    expect(mocks.runTripAction).not.toHaveBeenCalled();
   });
 
   it("answers 409 for a stale revision without reading the brief again", async () => {

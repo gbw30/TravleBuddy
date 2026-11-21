@@ -8,7 +8,16 @@ export {
   slotId,
   type PlanContext,
 } from "./day-plan";
-export { applyPlanAction, forgetPlace, holdsPlace, settle, type Change } from "./plan-actions";
+export {
+  applyPlanAction,
+  displacedPicks,
+  forgetPlace,
+  holdsPlace,
+  settle,
+  shelveDisplaced,
+  type Change,
+  type Displaced,
+} from "./plan-actions";
 export {
   builtPlaceIds,
   copyPlan,

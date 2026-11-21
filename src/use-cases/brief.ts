@@ -188,6 +188,7 @@ export const briefSaveSchema = z.object({
   facts: tripFactsSchema.optional(),
   style: styleSchema.optional(),
   said: z.string().max(600).nullable().optional(),
+  drawer: z.literal(true).optional(),
 }) satisfies z.ZodType<BriefSave>;
 
 /** What free words may name for a trip: each taste topic's own choices. */

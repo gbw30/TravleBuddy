@@ -52,3 +52,14 @@ export type PlanSnapshot = {
   /** The report of a build, or its progress while it runs. Null when none was started. */
   build: BuildReport | null;
 };
+
+/** A pick a change to the trip's facts or pace would move off its day, and why (F2). */
+export type DisplacedPick = {
+  slotId: string;
+  placeId: string;
+  name: string;
+  day: number;
+  /** The day's date before the change. */
+  date: string;
+  reason: string;
+};

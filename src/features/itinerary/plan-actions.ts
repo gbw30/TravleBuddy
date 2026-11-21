@@ -1,4 +1,9 @@
-import type { PlanAction, PlanState, PlanView } from "./contracts";
+import {
+  SLOT_WORDS,
+  type PlanAction,
+  type PlanState,
+  type PlanView,
+} from "./contracts";
 
 // What each action does to the traveller's choices. Pure. An action changes
 // only what it concerns (TB-ITN-15); the plan is laid out again afterwards.
@@ -230,4 +235,76 @@ export function holdsPlace(state: PlanState, placeId: string): boolean {
     Object.values(state.picks).some((pick) => pick.placeId === placeId) ||
     state.shelf.some((item) => item.placeId === placeId)
   );
+}
+
+/** A pick that a change to the trip's facts or pace takes off its day, and why. */
+export type Displaced = {
+  slotId: string;
+  placeId: string;
+  day: number;
+  /** The day's date before the change. */
+  date: string;
+  reason: string;
+};
+
+/**
+ * The picks a change to the trip's facts or pace takes out of the plan (F2,
+ * option A): a pick whose slot is gone, and a pick whose slot is now in
+ * another city that is not the place's own. Only what the change moves: a
+ * place the traveller had already put in another city stays where it is.
+ */
+export function displacedPicks(before: PlanView, after: PlanView): Displaced[] {
+  if (after.blockers.length > 0) return [];
+  const later = new Map(
+    after.days.flatMap((day) =>
+      day.entries.flatMap((entry) =>
+        entry.type === "place" ? [[entry.slotId, entry] as const] : [],
+      ),
+    ),
+  );
+  return before.days.flatMap((day) =>
+    day.entries.flatMap((entry): Displaced[] => {
+      if (entry.type !== "place") return [];
+      const now = later.get(entry.slotId);
+      const part = `Day ${day.day}'s ${SLOT_WORDS[entry.kind].toLowerCase()}`;
+      let reason: string;
+      if (!now) {
+        reason =
+          day.day > after.days.length
+            ? `The trip now ends before day ${day.day}.`
+            : `${part} is no longer in the plan.`;
+      } else if (
+        now.cityKey !== entry.cityKey &&
+        now.flags.some((flag) => flag.rule === "city")
+      ) {
+        reason = `${part} is now in ${now.city}.`;
+      } else {
+        return [];
+      }
+      const { slotId, placeId } = entry;
+      return [{ slotId, placeId, day: day.day, date: day.date, reason }];
+    }),
+  );
+}
+
+/** The choices with the displaced picks taken out and put back on the shelf, each with its reason. */
+export function shelveDisplaced(
+  state: PlanState,
+  displaced: Displaced[],
+): PlanState {
+  const gone = new Set(displaced.map((item) => item.slotId));
+  const next: PlanState = {
+    ...state,
+    picks: Object.fromEntries(
+      Object.entries(state.picks).filter(([id]) => !gone.has(id)),
+    ),
+    shelf: [...state.shelf],
+  };
+  for (const item of displaced) {
+    // A breakfast place chosen on another day too stays there, off the shelf.
+    if (!holdsPlace(next, item.placeId)) {
+      next.shelf.push({ placeId: item.placeId, reason: item.reason });
+    }
+  }
+  return next;
 }
