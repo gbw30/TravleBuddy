@@ -1,18 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
-import type {
-  ConversationMessage,
-  ConversationSnapshot,
-  Turn,
-  TurnResult,
+import {
+  TASTE_TOPICS,
+  type ConversationMessage,
+  type ConversationSnapshot,
+  type Question,
+  type Turn,
+  type TurnResult,
 } from "@/features/conversation/contracts";
 import { changeTrip } from "@/lib/trip-api";
 
-import { AgentMessage } from "./agent-message";
-import { button, chip, eyebrow, fieldLarge, quiet } from "./styles";
+import {
+  datesAnswer,
+  DatesSlip,
+  NightsSlip,
+  nightsSlipKey,
+} from "./answer-slip";
+import { ProgressSteps } from "./progress-steps";
+import { button, chipLarge, quiet } from "./styles";
 
 /** How far a thread goes: message ids only go up. */
 const newest = (conversation: ConversationSnapshot) =>
@@ -42,6 +56,58 @@ function Line({ message }: { message: ConversationMessage }) {
   );
 }
 
+/** What the agent says, small: its last reply, its greeting, its closing line. */
+function Said({ children }: { children: ReactNode }) {
+  return (
+    <p
+      data-qa="agent-message"
+      className="max-w-[44ch] font-serif text-[17px] leading-[1.45] text-pretty text-ink/80 italic md:text-[19px]"
+    >
+      {children}
+    </p>
+  );
+}
+
+/**
+ * A question as the page's headline (1B): its question sentence large, with
+ * one word picked out, and what comes before or after it small.
+ */
+export function splitPrompt(prompt: string) {
+  const sentences = (
+    prompt.match(/[^.?!]+[.?!]+\s*|[^.?!]+$/g) ?? [prompt]
+  ).map((sentence) => sentence.trim());
+  const at = sentences.findIndex((sentence) => sentence.endsWith("?"));
+  if (at < 0) return { lead: "", head: prompt, after: "" };
+  return {
+    lead: sentences.slice(0, at).join(" "),
+    head: sentences[at],
+    after: sentences.slice(at + 1).join(" "),
+  };
+}
+
+const STEPS = ["Tickets", "The trip", "Your taste", "Places"];
+
+/** Which step of planning a question belongs to, and where it is in that step. */
+function stepOf(waiting: Question | null) {
+  if (!waiting) return { current: 3, count: null };
+  // A fact question says where it sits: the nights question makes eight.
+  const at = (TASTE_TOPICS as readonly string[]).indexOf(waiting.topic);
+  const step =
+    waiting.stage === "facts"
+      ? waiting.step
+      : at < 0
+        ? undefined
+        : { at: at + 1, of: TASTE_TOPICS.length };
+  return {
+    current: waiting.stage === "facts" ? 1 : 2,
+    count: step ? `${step.at} of ${step.of}` : null,
+  };
+}
+
+/** The agent's mark. */
+const avatar =
+  "grid size-[34px] shrink-0 place-items-center rounded-full border-[1.5px] border-terracotta font-serif text-[14px] text-terracotta-deep italic md:size-11 md:text-[18px]";
+
 /**
  * The guided conversation (PRD 7): the agent's question with its choices to
  * tap, a box to type in, and a skip. The server holds the thread; every turn
@@ -52,11 +118,14 @@ export function TripConversation({
   revision,
   initial,
   readOnly,
+  month,
 }: {
   tripId: string;
   revision: number;
   initial: ConversationSnapshot;
   readOnly: boolean;
+  /** The month the dates calendar opens on, worked out on the server. */
+  month: string;
 }) {
   const router = useRouter();
   // The conversation as the last turn answered it. The page's own copy is
@@ -135,20 +204,47 @@ export function TripConversation({
   // Without the model a typed message is read only as an answer to a question.
   const canType = !readOnly && (waiting !== null || !limited);
 
+  const { current, count } = stepOf(waiting);
+  const prompt = waiting && splitPrompt(waiting.prompt);
+  const space = prompt?.head.lastIndexOf(" ") ?? -1;
+  const typeWords = waiting ? "Or type your answer" : "Type a message";
+
   return (
     <section
       data-qa="trip-conversation"
       aria-label="The conversation"
-      className="max-w-[620px] space-y-5"
+      className="max-w-[700px] space-y-5 md:space-y-6"
     >
-      <p className={eyebrow}>Planning together</p>
-
-      {limited && !readOnly && (
-        <p data-qa="limited-mode" className="font-sans text-[14px] text-muted">
-          I am in a limited mode right now: I can read the choices you tap and
-          simple typed answers.
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5">
+        <span aria-hidden className={avatar}>
+          tb
+        </span>
+        <p className="font-mono text-[11px] tracking-[0.14em] text-ink uppercase">
+          Planning together
         </p>
-      )}
+        {!readOnly && (
+          <ProgressSteps
+            compact
+            current={current}
+            className="col-span-2 sm:col-span-1 sm:col-start-2 sm:-mt-1.5"
+            steps={STEPS.map((step, index) =>
+              index === current ? (
+                <span key={step}>
+                  {step}
+                  {count && (
+                    <span className="max-[379px]:sr-only"> · {count}</span>
+                  )}
+                </span>
+              ) : (
+                // A phone shows only the current step's name.
+                <span key={step} className="max-sm:sr-only lg:max-xl:sr-only">
+                  {step}
+                </span>
+              ),
+            )}
+          />
+        )}
+      </div>
 
       {messages.length > 0 && (
         <details className="group">
@@ -170,12 +266,12 @@ export function TripConversation({
 
       <div aria-live="polite" className="space-y-3">
         {messages.length === 0 && !readOnly && (
-          <AgentMessage>
+          <Said>
             Let’s plan this together. I will ask a few questions: tap an answer,
             type one, or skip.
-          </AgentMessage>
+          </Said>
         )}
-        {reply && <AgentMessage>{reply.body.text}</AgentMessage>}
+        {reply && <Said>{reply.body.text}</Said>}
         {offered && !readOnly && (
           <button
             type="button"
@@ -192,11 +288,31 @@ export function TripConversation({
       </div>
 
       {!readOnly && (
-        <div ref={question} tabIndex={-1} className="space-y-3 outline-none">
-          {waiting ? (
-            <fieldset disabled={busy} className="space-y-3">
-              <legend>
-                <AgentMessage>{waiting.prompt}</AgentMessage>
+        <div
+          ref={question}
+          tabIndex={-1}
+          className="space-y-5 outline-none md:space-y-6"
+        >
+          {waiting && prompt ? (
+            <fieldset disabled={busy} className="min-w-0 space-y-4">
+              {/* The question is the page's headline (1B). */}
+              <legend className="mb-5 w-full p-0 md:mb-6">
+                {prompt.lead && (
+                  <span className="mb-3 block max-w-[44ch] font-serif text-[17px] leading-[1.45] text-ink/80 italic md:text-[19px]">
+                    {prompt.lead}
+                  </span>
+                )}
+                <h2
+                  className={`font-serif tracking-[-0.04em] text-balance ${prompt.head.length > 48 ? "text-[30px] leading-[1.08] md:text-[40px] xl:text-[44px]" : "text-[40px] leading-[1.04] md:text-[52px] lg:text-[48px] xl:text-[64px] xl:leading-none"}`}
+                >
+                  {prompt.head.slice(0, space + 1)}
+                  <em>{prompt.head.slice(space + 1)}</em>
+                </h2>
+                {prompt.after && (
+                  <span className="mt-3 block max-w-[52ch] font-sans text-[15px] text-muted">
+                    {prompt.after}
+                  </span>
+                )}
               </legend>
               {waiting.remembered && waiting.remembered.length > 0 && (
                 <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -219,12 +335,12 @@ export function TripConversation({
                 </p>
               )}
               {waiting.choices.length > 0 && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   {waiting.choices.map((choice) => (
                     <button
                       key={choice.value}
                       type="button"
-                      className={chip}
+                      className={chipLarge}
                       aria-pressed={
                         several ? chosen.includes(choice.value) : undefined
                       }
@@ -264,35 +380,95 @@ export function TripConversation({
                   That is my answer
                 </button>
               )}
+              {/* The dates on a calendar (2B), answered as the same turn a
+                  typed answer to this question is. */}
+              {waiting.topic === "when" && (
+                <DatesSlip
+                  month={month}
+                  busy={busy}
+                  onConfirm={(start, end) =>
+                    void take({
+                      type: "answer",
+                      topic: "when",
+                      values: [datesAnswer(start, end)],
+                    })
+                  }
+                />
+              )}
+              {/* The nights on a strip (2B): one value per city, read by
+                  the same rule as a typed answer. */}
+              {waiting.share && (
+                <NightsSlip
+                  key={nightsSlipKey(waiting.share)}
+                  cities={waiting.share.cities}
+                  total={waiting.share.total}
+                  startDate={waiting.share.startDate}
+                  busy={busy}
+                  onConfirm={(nights) =>
+                    void take({
+                      type: "answer",
+                      topic: waiting.topic,
+                      values: nights.map(
+                        (count, index) =>
+                          `${count} in ${waiting.share!.cities[index].name}`,
+                      ),
+                    })
+                  }
+                />
+              )}
             </fieldset>
           ) : (
             messages.length > 0 && (
-              <AgentMessage>
+              <Said>
                 That is everything I needed to ask.{" "}
                 {limited
                   ? "Pick places below, and change anything in the facts."
                   : "Tell me anything else here, or pick places below."}
-              </AgentMessage>
+              </Said>
             )
           )}
 
           {canType && (
-            <form onSubmit={say} className="flex flex-wrap items-end gap-2.5">
-              <label className="min-w-0 flex-1 basis-64">
-                <span className="font-sans text-[13px] text-muted">
-                  {waiting ? "Or type your answer" : "Type a message"}
-                </span>
+            <form
+              onSubmit={say}
+              className="flex max-w-[560px] items-center gap-3 border-b-[1.5px] border-ink pt-1 pb-2"
+            >
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">{typeWords}</span>
                 <input
                   name="say"
                   maxLength={600}
                   autoComplete="off"
                   disabled={busy}
-                  className={`${fieldLarge} mt-1 block w-full`}
+                  placeholder={typeWords}
+                  className="w-full rounded-[6px] bg-transparent px-1 py-1 font-serif text-[19px] text-ink italic transition-shadow duration-150 ease-settle placeholder:text-desk-muted focus-visible:shadow-[0_0_0_4px_rgb(164_80_44/0.18)] focus-visible:outline-none md:text-[21px]"
                 />
               </label>
-              <button type="submit" className={button} disabled={busy}>
-                Send
+              <button
+                type="submit"
+                disabled={busy}
+                className="grid size-10 shrink-0 place-items-center rounded-full text-ink shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)] transition-[background-color,color,box-shadow] duration-150 ease-settle hover:bg-ink hover:text-paper hover:shadow-none disabled:opacity-40"
+              >
+                <svg
+                  aria-hidden
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+                </svg>
+                <span className="sr-only">Send</span>
               </button>
+            </form>
+          )}
+
+          {(waiting || limited) && (
+            <div className="flex flex-wrap items-baseline gap-x-[22px] gap-y-2">
               {waiting && (
                 <button
                   type="button"
@@ -305,7 +481,17 @@ export function TripConversation({
                   Skip this question
                 </button>
               )}
-            </form>
+              {/* Limited mode sits under the message line, in small text. */}
+              {limited && (
+                <p
+                  data-qa="limited-mode"
+                  className="flex items-baseline gap-2 font-sans text-[12.5px] text-muted before:size-[7px] before:shrink-0 before:translate-y-[-1px] before:rounded-full before:shadow-[inset_0_0_0_1.5px_currentColor] before:content-['']"
+                >
+                  I am in a limited mode right now: I can read the choices you
+                  tap and simple typed answers.
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}

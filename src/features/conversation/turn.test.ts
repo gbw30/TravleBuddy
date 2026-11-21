@@ -247,6 +247,203 @@ describe("a skip", () => {
   });
 });
 
+describe("the nights in each city (2B)", () => {
+  const place = (name: string) => city(name, "Portugal");
+  const facts: TripFacts = {
+    ...noFacts,
+    cities: [
+      { city: place("Lisbon"), nights: null },
+      { city: place("Porto"), nights: null },
+    ],
+    startDate: "2027-04-10",
+    endDate: "2027-04-16",
+  };
+  const trip = { facts, commitments: [] };
+  const waiting = {
+    ...QUESTIONS.nights,
+    share: {
+      cities: [
+        { name: "Lisbon", nights: null },
+        { name: "Porto", nights: null },
+      ],
+      total: 6,
+      startDate: "2027-04-10",
+    },
+  };
+  const nights = (...pairs: [string, number][]): Intent => ({
+    type: "facts",
+    nights: pairs.map(([name, count]) => ({ city: name, nights: count })),
+  });
+
+  it("splits the nights evenly when skipped, the earlier cities taking any extra, and says so", () => {
+    expect(run({ type: "skip" }, { waiting, trip })).toEqual({
+      change: {
+        type: "facts",
+        facts: {
+          cities: [
+            { city: place("Lisbon"), nights: 3 },
+            { city: place("Porto"), nights: 3 },
+          ],
+        },
+      },
+      says: "I split the nights evenly: 3 in Lisbon and 3 in Porto. Change it under the facts.",
+    });
+    const week = { ...facts, endDate: "2027-04-17" };
+    expect(
+      run({ type: "skip" }, { waiting, trip: { facts: week, commitments: [] } })
+        .says,
+    ).toBe(
+      "I split the nights evenly: 4 in Lisbon and 3 in Porto. Change it under the facts.",
+    );
+    const one = {
+      ...facts,
+      cities: [facts.cities[0], { ...facts.cities[1], nights: 1 }],
+    };
+    expect(
+      run({ type: "skip" }, { waiting, trip: { facts: one, commitments: [] } })
+        .says,
+    ).toBe(
+      "I kept the nights you set and split the rest evenly: 5 in Lisbon and 1 in Porto. Change it under the facts.",
+    );
+    // Nights set that leave too few for the rest are shared out afresh, and
+    // the agent does not claim to have kept them.
+    const three = {
+      ...facts,
+      cities: [
+        { city: place("Lisbon"), nights: 5 },
+        { city: place("Porto"), nights: null },
+        { city: place("Faro"), nights: null },
+      ],
+    };
+    expect(
+      run(
+        { type: "skip" },
+        { waiting, trip: { facts: three, commitments: [] } },
+      ),
+    ).toEqual({
+      change: {
+        type: "facts",
+        facts: {
+          cities: [
+            { city: place("Lisbon"), nights: 2 },
+            { city: place("Porto"), nights: 2 },
+            { city: place("Faro"), nights: 2 },
+          ],
+        },
+      },
+      says: "The nights you set did not fit the trip, so I split them all evenly: 2 in Lisbon, 2 in Porto and 2 in Faro. Change it under the facts.",
+    });
+    // A set value that happens to match the fresh split is no reason to say
+    // "kept" while another set value is dropped.
+    const dropped = {
+      ...facts,
+      cities: [
+        { city: place("Lisbon"), nights: 2 },
+        { city: place("Porto"), nights: null },
+        { city: place("Faro"), nights: 9 },
+      ],
+    };
+    expect(
+      run(
+        { type: "skip" },
+        { waiting, trip: { facts: dropped, commitments: [] } },
+      ).says,
+    ).toBe(
+      "The nights you set did not fit the trip, so I split them all evenly: 2 in Lisbon, 2 in Porto and 2 in Faro. Change it under the facts.",
+    );
+  });
+
+  it("sets the nights aside, and says so, when they cannot be split", () => {
+    // 200 nights over two cities would put 100 in each, past the 90 a city may have.
+    const long = {
+      ...facts,
+      startDate: null,
+      endDate: null,
+      lengthNights: 200,
+      timeOfYear: 4,
+    };
+    expect(
+      run(
+        { type: "skip" },
+        { waiting, trip: { facts: long, commitments: [] } },
+      ),
+    ).toEqual({
+      change: { type: "skip_fact", topic: "nights" },
+      says: "I could not split the nights between the cities, so I left them unset. Set them under the facts.",
+    });
+  });
+
+  it("never rewords what it says about the nights: each sentence names the facts or asks again", () => {
+    const fixedOnly = (decision: { sentences?: { fixed?: boolean }[] }) =>
+      decision.sentences?.every((said) => said.fixed === true);
+    expect(fixedOnly(runFull({ type: "skip" }, { waiting, trip }))).toBe(true);
+    for (const pairs of [
+      [["Lisbon", 4]],
+      [
+        ["Lisbon", 4],
+        ["Porto", 3],
+      ],
+      [
+        ["Lisbon", 3],
+        ["Porto", 2],
+        ["Faro", 1],
+      ],
+    ] as [string, number][][]) {
+      expect(fixedOnly(runFull(nights(...pairs), { waiting, trip }))).toBe(
+        true,
+      );
+    }
+  });
+
+  it("saves nights that name every city and add up to the trip", () => {
+    expect(run(nights(["Lisbon", 4], ["porto", 2]), { waiting, trip })).toEqual(
+      {
+        change: {
+          type: "facts",
+          facts: {
+            cities: [
+              { city: place("Lisbon"), nights: 4 },
+              { city: place("Porto"), nights: 2 },
+            ],
+          },
+        },
+        says: "Got it: Lisbon, Portugal (4 nights), then Porto, Portugal (2 nights).",
+      },
+    );
+  });
+
+  it("says what is wrong and asks again when a city is missing, the total is off, or a city has no night", () => {
+    expect(run(nights(["Lisbon", 4]), { waiting, trip })).toEqual({
+      change: null,
+      says: "I need the nights in Porto as well. Please give a number for every city.",
+    });
+    expect(run(nights(["Lisbon", 4], ["Porto", 3]), { waiting, trip })).toEqual(
+      {
+        change: null,
+        says: "Those add up to 7 nights, but the trip has 6 nights. Please give them again.",
+      },
+    );
+    expect(run(nights(["Lisbon", 6], ["Porto", 0]), { waiting, trip })).toEqual(
+      {
+        change: null,
+        says: "Every city needs at least one night. Please give them again.",
+      },
+    );
+    expect(
+      run(nights(["Lisbon", 3], ["Porto", 2], ["Faro", 1]), { waiting, trip }),
+    ).toEqual({
+      change: null,
+      says: "I could not match Faro to a city of this trip. Please give the nights again.",
+    });
+  });
+
+  it("reads the nights slip's tap as one value per city", () => {
+    expect(intentOfTap(waiting, ["4 in Lisbon", "2 in Porto"])).toEqual(
+      nights(["Lisbon", 4], ["Porto", 2]),
+    );
+  });
+});
+
 describe("a taste answer", () => {
   it("is saved as told, in the traveller's words back", () => {
     expect(
@@ -323,9 +520,7 @@ describe("facts", () => {
         ],
       },
     });
-    expect(decision.says).toBe(
-      "Got it: Tokyo, Japan, then Kyoto, Japan. Set the nights in each city under the facts.",
-    );
+    expect(decision.says).toBe("Got it: Tokyo, Japan, then Kyoto, Japan.");
   });
 
   it("saves no city when one of them was not found, and says which", () => {

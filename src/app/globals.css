@@ -31,6 +31,15 @@
   --shadow-lift:
     0 2px 4px rgb(29 26 22 / 0.06), 0 18px 44px rgb(29 26 22 / 0.14);
   --color-tint: #ece3d3;
+  /* The desk (D1): the deeper warm surface the planning area lies on, with
+     its own text. The dark set waits for a dark keepsake palette (see
+     .keepsake-desk below). */
+  --color-desk: #e5d9c6;
+  --color-desk-ink: #1d1a16;
+  --color-desk-muted: #564e44;
+  --color-desk-dark: #0f0d0b;
+  --color-desk-ink-dark: #efe7d8;
+  --color-desk-muted-dark: #a69c8d;
   /* Fast start, soft landing: the curve measured on the reference sites. */
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -228,6 +237,26 @@ body {
   opacity: 0.5;
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The desk. Utilities hold literal colours, so muted text on the desk is
+   deepened here; the paper sheets on it take the same muted, as in the
+   approved mockup. Unlayered, so it wins over the utility. */
+.keepsake-desk {
+  background: var(--color-desk);
+  color: var(--color-desk-ink);
+}
+.keepsake-desk .text-muted {
+  color: var(--color-desk-muted);
+}
+/* Not switched on by the system setting: the paper around the desk is light
+   only, and a dark desk would put the components' dark ink on dark. */
+.keepsake-dark .keepsake-desk {
+  background: var(--color-desk-dark);
+  color: var(--color-desk-ink-dark);
+}
+.keepsake-dark .keepsake-desk .text-muted {
+  color: var(--color-desk-muted-dark);
 }
 
 /* The one word a heading picks out. */

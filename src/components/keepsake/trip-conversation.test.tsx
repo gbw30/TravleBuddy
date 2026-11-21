@@ -34,15 +34,18 @@ const render = (initial: ConversationSnapshot, readOnly = false) =>
       revision={3}
       initial={initial}
       readOnly={readOnly}
+      month="2027-04"
     />,
   );
 const count = (html: string, part: string) => html.split(part).length - 1;
+// The headline picks out one word in its own element, so text is read without tags.
+const words = (html: string) => html.replace(/<[^>]*>/g, "");
 
 describe("TripConversation", () => {
   it("opens with a greeting and the first question, answerable by tapping, typing or skipping", () => {
     const html = render(snapshot());
     expect(html).toContain("plan this together");
-    expect(html).toContain("How packed should the days be?");
+    expect(words(html)).toContain("How packed should the days be?");
     for (const label of ["Relaxed", "Balanced", "Packed"]) {
       expect(html).toContain(`>${label}</button>`);
     }
@@ -112,7 +115,7 @@ describe("TripConversation", () => {
 
   it("asks an open question with a box to type in and no choices", () => {
     const html = render(snapshot({ waiting: QUESTIONS.where }));
-    expect(html).toContain("Where are you going?");
+    expect(words(html)).toContain("Where are you going?");
     expect(html).toContain('name="say"');
     expect(html).not.toContain("aria-pressed");
   });
@@ -157,7 +160,7 @@ describe("TripConversation", () => {
     expect(html.lastIndexOf("Noted: relaxed.")).toBeGreaterThan(
       html.indexOf("For day 1, morning"),
     );
-    expect(html).toContain("Early starts, or late nights?");
+    expect(words(html)).toContain("Early starts, or late nights?");
     expect(html).not.toContain("plan this together");
   });
 
@@ -173,6 +176,88 @@ describe("TripConversation", () => {
     const limited = render(snapshot({ ...done, limited: true }));
     expect(limited).toContain("Pick places below");
     expect(limited).not.toContain('name="say"');
+  });
+
+  it("makes the question the headline, with the step of planning it belongs to (1B)", () => {
+    const html = render(
+      snapshot({ waiting: { ...QUESTIONS.who, step: { at: 3, of: 7 } } }),
+    );
+    expect(html).toMatch(
+      /<legend[^>]*>[\s\S]*<h2[^>]*>Who is <em>travelling\?<\/em><\/h2>/,
+    );
+    expect(html).toMatch(
+      /aria-current="step"[^>]*>[\s\S]*?The trip<span[^>]*> · 3 of 7/,
+    );
+    // The count is the script's: eight trip questions when the nights are asked.
+    expect(
+      render(
+        snapshot({ waiting: { ...QUESTIONS.who, step: { at: 4, of: 8 } } }),
+      ),
+    ).toMatch(/The trip<span[^>]*> · 4 of 8/);
+    expect(words(html)).toContain("✓Tickets");
+    // What comes after the question sentence is said small, under it.
+    const day = render(snapshot({ waiting: QUESTIONS.day_shape }));
+    expect(day).toMatch(
+      /<h2[^>]*>Early starts, or late <em>nights\?<\/em><\/h2>/,
+    );
+    expect(day).toMatch(
+      /<\/h2><span[^>]*>I move the whole day an hour earlier or later\.<\/span><\/legend>/,
+    );
+  });
+
+  it("puts limited mode under the message line, in small text", () => {
+    const html = render(snapshot({ limited: true }));
+    expect(html.indexOf('name="say"')).toBeLessThan(
+      html.indexOf('data-qa="limited-mode"'),
+    );
+    expect(html).toMatch(/data-qa="limited-mode" class="[^"]*text-\[12\.5px\]/);
+  });
+
+  it("answers the when question on a calendar, beside typing and skipping (2B)", () => {
+    const html = render(snapshot({ waiting: QUESTIONS.when }));
+    expect(html).toContain('aria-label="Next month"');
+    expect(html).toContain(">Confirm</button>");
+    expect(html).toContain('name="say"');
+    expect(html).toContain("Skip this question");
+    expect(render(snapshot({ waiting: QUESTIONS.who }))).not.toContain(
+      "Next month",
+    );
+  });
+
+  it("opens the calendar on the month the page works out", () => {
+    expect(render(snapshot({ waiting: QUESTIONS.when }))).toContain(
+      "April 2027",
+    );
+  });
+
+  it("asks the nights in each city on a strip, beside typing and skipping (2B)", () => {
+    const html = render(
+      snapshot({
+        waiting: {
+          ...QUESTIONS.nights,
+          prompt:
+            "How many nights in each city? Lisbon and Porto share 6 nights.",
+          share: {
+            cities: [
+              { name: "Lisbon", nights: null },
+              { name: "Porto", nights: null },
+            ],
+            total: 6,
+            startDate: "2027-04-10",
+          },
+          step: { at: 3, of: 8 },
+        },
+      }),
+    );
+    expect(html).toMatch(
+      /<h2[^>]*>How many nights in each <em>city\?<\/em><\/h2><span[^>]*>Lisbon and Porto share 6 nights\.<\/span>/,
+    );
+    expect(html).toContain('role="slider"');
+    expect(html).toContain('aria-label="One night more in Porto"');
+    expect(html).toContain(">Confirm</button>");
+    expect(html).toContain('name="say"');
+    expect(html).toContain("Skip this question");
+    expect(html).toMatch(/The trip<span[^>]*> · 3 of 8/);
   });
 
   it("shows an archived trip's thread with nothing to answer", () => {

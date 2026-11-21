@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { changeTrip } from "@/lib/trip-api";
 
-import { buttonSecond } from "./styles";
+import { quiet } from "./styles";
 
 /** Marks the plan finished, or reopens it (TB-HOM-05). */
 export function PlanStateButton({
@@ -33,15 +33,13 @@ export function PlanStateButton({
 
   return (
     <>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={toggle}
-        className={buttonSecond}
-      >
+      <button type="button" disabled={busy} onClick={toggle} className={quiet}>
         {finished ? "Reopen the plan" : "Mark the plan as finished"}
       </button>
-      <p role="status" className="font-sans text-[13px] text-stamp">
+      <p
+        role="status"
+        className="font-sans text-[13px] text-stamp empty:hidden"
+      >
         {problem}
       </p>
     </>

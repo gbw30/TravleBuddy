@@ -18,12 +18,13 @@ import {
   type TripFactsInput,
 } from "@/features/trips/contracts";
 
-import type {
-  FactTopic,
-  Intent,
-  Question,
-  TasteTopic,
-  TripAnswer,
+import {
+  shareNights,
+  type FactTopic,
+  type Intent,
+  type Question,
+  type TasteTopic,
+  type TripAnswer,
 } from "./contracts";
 import { PREVIOUS } from "./conversation-store";
 import { readAnswerByRule } from "./read-answer";
@@ -31,6 +32,7 @@ import {
   allowedValues,
   QUESTIONS,
   TASTE_DEFAULTS,
+  tripNights,
   type Readiness,
   type ScriptState,
 } from "./script";
@@ -136,7 +138,11 @@ export function labelsOf(question: Question, values: string[]): string[] {
 /** What tapped choices mean. Only the question's own choices count. */
 export function intentOfTap(question: Question, values: string[]): Intent {
   if (question.stage === "facts") {
-    return readAnswerByRule(question, values[0]);
+    // The nights slip sends one value per city: "4 in Lisbon", "2 in Porto".
+    return readAnswerByRule(
+      question,
+      question.topic === "nights" ? values.join(", ") : values[0],
+    );
   }
   const topic = question.topic as TasteTopic;
   const kept = [...new Set(values)].filter((value) =>
@@ -251,10 +257,147 @@ function skip(waiting: Question | null): Decision {
   };
 }
 
+/**
+ * A skipped nights question shares the trip's nights evenly, the earlier
+ * cities taking any extra, and keeps nights a city already has (2B).
+ */
+function skipNights(trip: Trip): Decision {
+  const { cities } = trip.facts;
+  const total = tripNights(trip.facts);
+  const split =
+    total === null
+      ? null
+      : shareNights(
+          cities.map((stay) => stay.nights),
+          total,
+        );
+  const checked =
+    split &&
+    tripFactsSchema.safeParse({
+      cities: cities.map((stay, index) => ({ ...stay, nights: split[index] })),
+    });
+  // Nothing is split when it cannot be (a city would pass 90 nights): the
+  // question is set aside and the agent says so, not that it split them.
+  if (!split || !checked?.success) {
+    return {
+      change: { type: "skip_fact", topic: "nights" },
+      ...reply(
+        fixed(
+          "skip-nights-unsplit",
+          "I could not split the nights between the cities, so I left them unset. Set them under the facts.",
+        ),
+      ),
+    };
+  }
+  const set = cities.filter((stay) => stay.nights !== null);
+  const how =
+    set.length === 0
+      ? "even"
+      : cities.every(
+            (stay, index) =>
+              stay.nights === null || stay.nights === split[index],
+          )
+        ? "kept"
+        : "afresh";
+  const says = {
+    even: "I split the nights evenly: {split}. Change it under the facts.",
+    kept: "I kept the nights you set and split the rest evenly: {split}. Change it under the facts.",
+    afresh:
+      "The nights you set did not fit the trip, so I split them all evenly: {split}. Change it under the facts.",
+  }[how];
+  return {
+    change: { type: "facts", facts: checked.data },
+    ...reply(
+      // Names the facts label, so it is never reworded.
+      fixedSentence(
+        how === "even" ? "skip-nights" : `skip-nights-${how}`,
+        says,
+        [
+          computed(
+            "split",
+            list(
+              cities.map(
+                (stay, index) => `${split[index]} in ${stay.city.name}`,
+              ),
+            ),
+            "nights-split",
+            { total: total! },
+          ),
+        ],
+      ),
+    ),
+  };
+}
+
+/**
+ * The nights told for each city, set on the trip's cities in order, or what
+ * is wrong with them. A city named twice takes its numbers in order.
+ */
+function nightsFor(
+  given: { city: string; nights: number }[],
+  facts: TripFacts,
+): TripFacts["cities"] | Sentence {
+  const left = [...given];
+  const cities = facts.cities.map(({ city }) => {
+    const at = left.findIndex(
+      (item) => item.city.toLowerCase() === city.name.toLowerCase(),
+    );
+    return { city, nights: at < 0 ? null : left.splice(at, 1)[0].nights };
+  });
+  const missing = cities.filter((stay) => stay.nights === null);
+  if (missing.length > 0) {
+    return fixedSentence(
+      "nights-missing",
+      "I need the nights in {names} as well. Please give a number for every city.",
+      [
+        computed(
+          "names",
+          list(missing.map(({ city }) => city.name)),
+          "nights-missing",
+          { count: missing.length },
+        ),
+      ],
+    );
+  }
+  if (left.length > 0) {
+    return fixedSentence(
+      "nights-unknown-city",
+      "I could not match {names} to a city of this trip. Please give the nights again.",
+      [told("names", list(left.map((item) => item.city)))],
+    );
+  }
+  if (cities.some((stay) => stay.nights! < 1)) {
+    return fixed(
+      "nights-at-least-one",
+      "Every city needs at least one night. Please give them again.",
+    );
+  }
+  const total = tripNights(facts);
+  const sum = cities.reduce((all, stay) => all + stay.nights!, 0);
+  if (total !== null && sum !== total) {
+    return fixedSentence(
+      "nights-total",
+      "Those add up to {sum}, but the trip has {total}. Please give them again.",
+      [
+        told("sum", count(sum, "night")),
+        computed("total", count(total, "night"), "trip-nights", { total }),
+      ],
+    );
+  }
+  return cities;
+}
+
 function summary(facts: TripFactsInput): string {
   const parts: string[] = [];
   if (facts.cities?.length) {
-    parts.push(facts.cities.map(({ city }) => cityLabel(city)).join(", then "));
+    parts.push(
+      facts.cities
+        .map(
+          ({ city, nights }) =>
+            cityLabel(city) + (nights ? ` (${count(nights, "night")})` : ""),
+        )
+        .join(", then "),
+    );
   }
   if (facts.startDate && facts.endDate) {
     parts.push(`${day(facts.startDate)} to ${day(facts.endDate)}`);
@@ -304,10 +447,17 @@ function facts(
   const named = intent.cities;
   const input: TripFactsInput = Object.fromEntries(
     Object.entries(intent).filter(
-      ([key]) => key !== "type" && key !== "cities",
+      ([key]) => key !== "type" && key !== "cities" && key !== "nights",
     ),
   );
   const notes: Sentence[] = [];
+
+  if (intent.nights?.length) {
+    const shared = nightsFor(intent.nights, trip.facts);
+    // Wrong nights are said and asked again; nothing is guessed.
+    if (!Array.isArray(shared)) return nothing(shared);
+    input.cities = shared;
+  }
 
   if (named?.length) {
     // The conversation only sets the cities of a trip that has none: saving
@@ -342,15 +492,8 @@ function facts(
           ),
         );
       } else {
+        // Several cities: the nights question follows once the length is known.
         input.cities = cities.map((city) => ({ city: city!, nights: null }));
-        if (cities.length > 1) {
-          notes.push(
-            fixed(
-              "facts-cities-nights",
-              "Set the nights in each city under the facts.",
-            ),
-          );
-        }
       }
     }
   }
@@ -503,7 +646,7 @@ export function decide(input: DecideInput): Decision {
   const { intent, waiting, trip, limited } = input;
   switch (intent.type) {
     case "skip":
-      return skip(waiting);
+      return waiting?.topic === "nights" ? skipNights(trip) : skip(waiting);
     case "taste": {
       // A dietary rule given for one trip is offered for every trip, unless
       // the personal profile already holds it.

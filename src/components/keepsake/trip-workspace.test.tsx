@@ -1,0 +1,130 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import type { PlanView } from "@/features/itinerary/contracts";
+import type { CardDto } from "@/features/recommendations/contracts";
+import type { PlanSnapshot } from "@/use-cases/plan-snapshot";
+
+import { onNewPage, TripWorkspace } from "./trip-workspace";
+
+const card = (placeId: string, name: string): CardDto => ({
+  placeId,
+  name,
+  origin: "OSM",
+  kind: "museum",
+  essentials: "Museum",
+  summary: "Museum in Tokyo.",
+  reason: "You chose this for day 1.",
+  address: null,
+  hours: null,
+  visitMinutes: 120,
+  travel: null,
+  links: null,
+  hoursDoubt: null,
+});
+const morning = (day: number) => ({
+  type: "open" as const,
+  city: "Tokyo",
+  slotId: `d${day}-morning`,
+  kind: "morning",
+  start: "09:30",
+  cityKey: "tokyo|japan",
+});
+const view = {
+  blockers: [],
+  pace: "balanced",
+  provisionalDates: false,
+  shelf: [],
+  unplaced: [],
+  days: [1, 2].map((day) => ({
+    day,
+    date: `2027-05-1${day - 1}`,
+    city: "Tokyo",
+    stayNote: null,
+    returnNote: null,
+    entries: [morning(day)],
+  })),
+} as PlanView;
+const plan = (slotId: string, cards: CardDto[]): PlanSnapshot => ({
+  view,
+  chosen: {},
+  proposal: {
+    slotId,
+    cards,
+    short: false,
+    close: false,
+    status: cards.length > 0 ? "ready" : "pending",
+    cityName: "Tokyo",
+  },
+  holding: null,
+  shelfOffer: null,
+  canUndo: false,
+  build: null,
+});
+const show = (initial: PlanSnapshot) =>
+  renderToStaticMarkup(
+    <TripWorkspace
+      tripId="trip-1"
+      revision={1}
+      initial={initial}
+      readOnly={false}
+    />,
+  );
+
+describe("a day named in the conversation", () => {
+  const before = plan("d1-morning", [
+    card("p1", "Tokyo National Museum"),
+    card("p2", "Mori Art Museum"),
+  ]);
+  const named = plan("d2-morning", []);
+
+  it("shows the named slot at once, before its cards are read, with nothing of the slot before", () => {
+    expect(show(before)).toMatch(/>Day 1<\/span> · Morning/);
+    expect(show(before)).toContain('aria-label="Pick Tokyo National Museum"');
+
+    const next = onNewPage("d1-morning", "d2-morning", named, "d1-morning");
+    // The page's plan for the new slot is shown, and its cards are read.
+    expect(next).toEqual({ show: named, read: "d2-morning" });
+    const html = show(next.show!);
+    expect(html).toMatch(/>Day 2<\/span> · Morning/);
+    expect(html).not.toMatch(/>Day 1<\/span> · Morning/);
+    expect(html).not.toContain("Pick Tokyo National Museum");
+    expect(html).not.toContain("Pick Mori Art Museum");
+  });
+
+  it("reads the plan again for the slot the traveller is on after any other change", () => {
+    expect(onNewPage("d1-morning", "d1-morning", named, "d1-lunch")).toEqual({
+      show: null,
+      read: "d1-lunch",
+    });
+    expect(onNewPage(undefined, undefined, named, null)).toEqual({
+      show: null,
+      read: null,
+    });
+  });
+});
+
+describe("what the plan still needs, while the conversation asks", () => {
+  const blocked = {
+    ...plan("d1-morning", []),
+    view: { ...view, blockers: ["nights" as const], days: [] },
+    proposal: null,
+  };
+
+  it("is not said beside a waiting question, and is said once nothing is left to ask", () => {
+    const render = (asking: boolean) =>
+      renderToStaticMarkup(
+        <TripWorkspace
+          tripId="trip-1"
+          revision={1}
+          initial={blocked}
+          readOnly={false}
+          asking={asking}
+        />,
+      );
+    expect(render(true)).not.toContain("Before I can lay out the days");
+    expect(render(false)).toContain(
+      "Before I can lay out the days, I need to know how many nights you spend in each city",
+    );
+  });
+});

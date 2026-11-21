@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 
 import { PACES, type PlanAction } from "@/features/itinerary/contracts";
@@ -17,8 +23,14 @@ import { BuildReportPanel } from "./build-report";
 import { CardRow } from "./card-row";
 import { CloserLook } from "./closer-look";
 import { DiscardReasons } from "./discard-reasons";
-import { dayLabel } from "./format";
-import { PlanItinerary, slotOptions, slotWord } from "./plan-itinerary";
+import { dayLabel, shortDayLabel } from "./format";
+import {
+  currentDay,
+  dayDots,
+  PlanItinerary,
+  slotOptions,
+  slotWord,
+} from "./plan-itinerary";
 import { Postcard } from "./postcard";
 import { Shelf } from "./shelf";
 import { button, buttonSecond, chip, eyebrow, field, quiet } from "./styles";
@@ -49,27 +61,56 @@ const blockerWord = {
   when: "when you are going",
   nights: "how many nights you spend in each city",
 };
-const sheet =
-  "rounded-[14px] bg-card [--notch:var(--color-card)] lg:shadow-sheet";
+const sheet = "bg-card [--notch:var(--color-card)]";
 // Three postcards fanned on a table; a plain row to swipe on a phone.
 const fan =
   "flex w-[84%] shrink-0 snap-start flex-col sm:w-auto sm:nth-1:translate-x-2.5 sm:nth-1:translate-y-3.5 sm:nth-1:-rotate-[2.2deg] sm:nth-2:relative sm:nth-2:z-[2] sm:nth-2:-translate-y-1.5 sm:nth-3:-translate-x-2.5 sm:nth-3:translate-y-4 sm:nth-3:rotate-2";
 
 /**
- * The planning workspace (PRD 6): the cards for the slot being chosen, the
- * live itinerary, and the shelf. The server holds the plan; every action goes
- * to it and the plan it answers is shown.
+ * What the workspace does when the page brings a new plan. A day named in the
+ * conversation (a new `slot`) shows that slot's plan at once, so the slot
+ * before it is never left on screen, and reads its cards; any other change
+ * reads the plan again for the slot the traveller is on.
+ */
+export function onNewPage(
+  shownSlot: string | undefined,
+  slot: string | undefined,
+  initial: PlanSnapshot,
+  wanted: string | null,
+): { show: PlanSnapshot | null; read: string | null } {
+  return shownSlot !== slot
+    ? { show: initial, read: slot ?? null }
+    : { show: null, read: wanted };
+}
+
+/**
+ * The planning workspace (PRD 6) on the desk (D1): the question or the cards
+ * for the slot being chosen on the left, and on the right the itinerary as a
+ * paper sheet, from the first question to the last pick. The server holds the
+ * plan; every action goes to it and the plan it answers is shown.
  */
 export function TripWorkspace({
   tripId,
   revision,
   initial,
   readOnly,
+  slot,
+  ask,
+  tripSoFar,
+  asking = false,
 }: {
   tripId: string;
   revision: number;
   initial: PlanSnapshot;
   readOnly: boolean;
+  /** The slot the page was asked for: a day named in the conversation. */
+  slot?: string;
+  /** The conversation, whose question leads the left column (1B). */
+  ask?: ReactNode;
+  /** The right column while no day can be laid out yet. */
+  tripSoFar?: ReactNode;
+  /** The conversation is waiting on a question: what the plan still needs is not said beside it. */
+  asking?: boolean;
 }) {
   // Not a draft: every action answers with the server's plan, which replaces this copy.
   const [plan, setPlan] = useState(initial);
@@ -163,11 +204,26 @@ export function TripWorkspace({
   // answer in the conversation, a saved fact, something newly decided. The
   // plan is then read again for the slot in focus, so the traveller keeps
   // their place instead of being sent back to the first open slot.
+  // A day named in the conversation moves the workspace to that slot; the
+  // workspace stays mounted so the conversation beside it keeps its place.
   const shown = useRef(initial);
+  const shownSlot = useRef(slot);
   useEffect(() => {
     if (shown.current === initial) return;
     shown.current = initial;
-    void refresh(wanted.current);
+    const next = onNewPage(shownSlot.current, slot, initial, wanted.current);
+    shownSlot.current = slot;
+    if (next.show) {
+      // What belonged to the slot before goes with it, as a remount did.
+      show(next.show);
+      setDiscarding(null);
+      setFound(null);
+      setProblem(null);
+      setHeard(null);
+      setRemoved(null);
+      setSearchNote("");
+    }
+    void refresh(next.read);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the page brings new data
   }, [initial]);
 
@@ -344,29 +400,17 @@ export function TripWorkspace({
     form.reset();
   }
 
-  if (view.blockers.length > 0) {
-    return (
-      <section
-        data-qa="trip-workspace"
-        aria-label="The plan"
-        className="max-w-[620px]"
-      >
-        <AgentMessage>
-          Before I can lay out the days, I need to know{" "}
-          {view.blockers.map((blocker) => blockerWord[blocker]).join(" and ")}.
-          Fill it in under{" "}
-          <a href="#facts-heading" className={quiet}>
-            the facts
-          </a>{" "}
-          below and I will start proposing places.
-        </AgentMessage>
-      </section>
-    );
-  }
-
-  const openSlots = view.days
+  const blocked = view.blockers.length > 0;
+  const slots = view.days
     .flatMap((day) => day.entries)
-    .filter((entry) => entry.type === "open").length;
+    .filter((entry) => entry.type === "open" || entry.type === "place");
+  const openSlots = slots.filter((entry) => entry.type === "open").length;
+  const chosenSlots = slots.length - openSlots;
+  const today = view.days.find((day) => day.day === currentDay(view, focus));
+  const todayOpen = today
+    ? today.entries.filter((entry) => entry.type === "open").length
+    : 0;
+  const sheetName = blocked ? "The trip so far" : "Itinerary";
   const cards = proposal?.cards ?? [];
   const itinerary = (
     <PlanItinerary
@@ -396,7 +440,11 @@ export function TripWorkspace({
   );
 
   return (
-    <section data-qa="trip-workspace" aria-label="The plan">
+    <section
+      data-qa="trip-workspace"
+      aria-label="The plan"
+      className="keepsake-desk -mx-3 rounded-[24px] px-4 pt-6 pb-8 sm:mx-0 md:rounded-[28px] md:px-10 md:pt-11 lg:pb-14"
+    >
       {plan.build && (plan.build.building || !reportHidden) && (
         <BuildReportPanel
           tripId={tripId}
@@ -407,403 +455,513 @@ export function TripWorkspace({
           onHide={() => setReportHidden(true)}
         />
       )}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-16">
-        <div className="min-w-0 space-y-12 pb-24 lg:pb-0">
-          <div className="space-y-5">
-            <div className="max-w-[620px] space-y-3">
-              {view.provisionalDates && view.days[0] && (
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-14">
+        <div className="min-w-0 space-y-12">
+          {ask}
+          {blocked ? (
+            // While a question waits, the conversation is asking for what is
+            // missing; the trip so far shows it on the sheet.
+            !asking && (
+              <div className="max-w-[620px]">
                 <AgentMessage>
-                  You have not set dates, so I am planning as if you arrive on{" "}
-                  {dayLabel(view.days[0].date)}. Change the dates in the facts
-                  at any time.
+                  Before I can lay out the days, I need to know{" "}
+                  {view.blockers
+                    .map((blocker) => blockerWord[blocker])
+                    .join(" and ")}
+                  . Fill it in under{" "}
+                  <a href="#facts-heading" className={quiet}>
+                    the facts
+                  </a>{" "}
+                  below and I will start proposing places.
                 </AgentMessage>
-              )}
-              <div>
-                <p className={eyebrow}>Pace of the days</p>
-                <p className="mt-2.5 flex flex-wrap gap-2">
-                  {PACES.map((pace) => (
-                    <button
-                      key={pace}
-                      type="button"
-                      aria-pressed={view.pace === pace}
-                      disabled={readOnly || busy}
-                      className={chip}
-                      onClick={() => act({ type: "pace", pace }, null)}
-                    >
-                      {pace[0].toUpperCase() + pace.slice(1)}
-                    </button>
-                  ))}
-                </p>
               </div>
-              {!readOnly && openSlots > 0 && !plan.build?.building && (
-                <p className="text-[15.5px] text-ink/80">
-                  {openSlots === 1
-                    ? "One slot is still open."
-                    : `${openSlots} slots are still open.`}{" "}
-                  <button
-                    type="button"
-                    data-qa="build-rest"
-                    className={quiet}
-                    disabled={busy || starting}
-                    onClick={() => void runBuild(true)}
-                  >
-                    {starting ? "Building…" : "Build the rest for me"}
-                  </button>
-                </p>
-              )}
-            </div>
-
-            {focusSlot && (
-              <div className="pt-4">
-                <p className={eyebrow}>
-                  <span className="font-semibold text-terracotta">
-                    Day {focusSlot.day}
-                  </span>{" "}
-                  · {slotWord[focusSlot.kind]} · {focusSlot.start}
-                </p>
-                <h2
-                  id="choosing-heading"
-                  tabIndex={-1}
-                  className="mt-3 text-[32px] leading-[1.06] tracking-[-0.03em] text-balance focus:outline-none md:text-[46px]"
-                >
-                  {focusSlot.type === "place" ? "Swapping" : "Choosing"} your{" "}
-                  <em>{slotWord[focusSlot.kind].toLowerCase()}</em>
-                </h2>
-              </div>
-            )}
-
-            <div
-              id="plan-message"
-              tabIndex={-1}
-              className="max-w-[620px] space-y-3 text-ink/80 focus:outline-none"
-              aria-live="polite"
-            >
-              {removed && <AgentMessage>{removed}</AgentMessage>}
-              {plan.holding === "food" && (
-                <AgentMessage>
-                  I can suggest places to eat once you have told me about food.
-                  Answer or skip that question and I will.
-                </AgentMessage>
-              )}
-              {!proposal && !plan.holding && (
-                <AgentMessage>
-                  Every slot is filled. Swap, move or remove anything in the
-                  itinerary, and I will check the plan again.
-                </AgentMessage>
-              )}
-              {proposal?.status === "pending" && (
-                <AgentMessage>
-                  Looking for places in {proposal.cityName}…
-                </AgentMessage>
-              )}
-              {proposal?.status === "unavailable" && (
-                <AgentMessage>
-                  I could not reach the place provider just now.{" "}
-                  {cards.length > 0
-                    ? "These come from places already saved."
-                    : "Try again in a moment, or add a place of your own."}
-                </AgentMessage>
-              )}
-              {proposal?.status === "capped" && (
-                <AgentMessage>
-                  Today’s place lookups are used up.{" "}
-                  {cards.length > 0
-                    ? "These come from places already saved."
-                    : "Add a place of your own, or come back tomorrow."}
-                </AgentMessage>
-              )}
-              {proposal && focusSlot && cards.length === 3 && (
-                <AgentMessage>
-                  For your {slotWord[focusSlot.kind].toLowerCase()} on day{" "}
-                  {focusSlot.day}, three places that fit. Turn a card over to
-                  see why.
-                </AgentMessage>
-              )}
-              {proposal?.status === "ready" && cards.length === 0 && (
-                <AgentMessage>
-                  I have no more places for this slot.
-                </AgentMessage>
-              )}
-              {cards.length > 0 && cards.length < 3 && (
-                <AgentMessage>
-                  I only found {cards.length} that fit.
-                </AgentMessage>
-              )}
-              {plan.shelfOffer && !readOnly && (
-                <div data-qa="shelf-offer">
-                  <AgentMessage>
-                    {plan.shelfOffer.name} is on your shelf and fits this slot.
-                  </AgentMessage>
-                  <button
-                    type="button"
-                    className={`mt-2.5 ${buttonSecond}`}
-                    disabled={busy}
-                    onClick={() =>
-                      plan.shelfOffer &&
-                      void pick(plan.shelfOffer.placeId, plan.shelfOffer.slotId)
-                    }
-                  >
-                    Put it here
-                  </button>
+            )
+          ) : (
+            <>
+              <div className="space-y-5">
+                <div className="max-w-[620px] space-y-3">
+                  {view.provisionalDates && view.days[0] && (
+                    <AgentMessage>
+                      You have not set dates, so I am planning as if you arrive
+                      on {dayLabel(view.days[0].date)}. Change the dates in the
+                      facts at any time.
+                    </AgentMessage>
+                  )}
+                  <div>
+                    <p className={eyebrow}>Pace of the days</p>
+                    <p className="mt-2.5 flex flex-wrap gap-2">
+                      {PACES.map((pace) => (
+                        <button
+                          key={pace}
+                          type="button"
+                          aria-pressed={view.pace === pace}
+                          disabled={readOnly || busy}
+                          className={chip}
+                          onClick={() => act({ type: "pace", pace }, null)}
+                        >
+                          {pace[0].toUpperCase() + pace.slice(1)}
+                        </button>
+                      ))}
+                    </p>
+                  </div>
                 </div>
-              )}
-              {heard && <AgentMessage>{heard}</AgentMessage>}
-              <p role="alert" className="font-sans text-[14px] text-stamp">
-                {problem}
-              </p>
-            </div>
 
-            {cards.length > 0 && focus && (
-              <CardRow count={cards.length}>
-                {cards.map((card) => (
-                  <li
-                    key={card.placeId}
-                    className={fan}
-                    style={
-                      transit?.placeId === card.placeId
-                        ? { viewTransitionName: "picked-card" }
-                        : undefined
-                    }
-                  >
-                    <div className="min-h-0 flex-1">
-                      <Postcard
-                        place={toCardPlace(card)}
-                        showPhoto
-                        onPick={
-                          readOnly ? undefined : () => pick(card.placeId, focus)
-                        }
-                        onSave={
-                          readOnly
-                            ? undefined
-                            : () =>
-                                act(
-                                  { type: "save", placeId: card.placeId },
-                                  focus,
-                                )
-                        }
-                        onCloserLook={() => setLooking(toCardPlace(card))}
-                      />
-                    </div>
-                    {!readOnly && (
-                      // No hidden text here: inside a sideways scroller it
-                      // would sit outside the row and widen the page.
+                {focusSlot && (
+                  <div className="pt-4">
+                    <p className={eyebrow}>
+                      <span className="font-semibold text-terracotta-deep">
+                        Day {focusSlot.day}
+                      </span>{" "}
+                      · {slotWord[focusSlot.kind]} · {focusSlot.start}
+                    </p>
+                    <h2
+                      id="choosing-heading"
+                      tabIndex={-1}
+                      className="mt-3 text-[32px] leading-[1.06] tracking-[-0.03em] text-balance focus:outline-none md:text-[46px]"
+                    >
+                      {focusSlot.type === "place" ? "Swapping" : "Choosing"}{" "}
+                      your <em>{slotWord[focusSlot.kind].toLowerCase()}</em>
+                    </h2>
+                  </div>
+                )}
+
+                <div
+                  id="plan-message"
+                  tabIndex={-1}
+                  className="max-w-[620px] space-y-3 text-ink/80 focus:outline-none"
+                  aria-live="polite"
+                >
+                  {removed && <AgentMessage>{removed}</AgentMessage>}
+                  {plan.holding === "food" && (
+                    <AgentMessage>
+                      I can suggest places to eat once you have told me about
+                      food. Answer or skip that question and I will.
+                    </AgentMessage>
+                  )}
+                  {!proposal && !plan.holding && (
+                    <AgentMessage>
+                      Every slot is filled. Swap, move or remove anything in the
+                      itinerary, and I will check the plan again.
+                    </AgentMessage>
+                  )}
+                  {proposal?.status === "pending" && (
+                    <AgentMessage>
+                      Looking for places in {proposal.cityName}…
+                    </AgentMessage>
+                  )}
+                  {proposal?.status === "unavailable" && (
+                    <AgentMessage>
+                      I could not reach the place provider just now.{" "}
+                      {cards.length > 0
+                        ? "These come from places already saved."
+                        : "Try again in a moment, or add a place of your own."}
+                    </AgentMessage>
+                  )}
+                  {proposal?.status === "capped" && (
+                    <AgentMessage>
+                      Today’s place lookups are used up.{" "}
+                      {cards.length > 0
+                        ? "These come from places already saved."
+                        : "Add a place of your own, or come back tomorrow."}
+                    </AgentMessage>
+                  )}
+                  {proposal && focusSlot && cards.length === 3 && (
+                    <AgentMessage>
+                      For your {slotWord[focusSlot.kind].toLowerCase()} on day{" "}
+                      {focusSlot.day}, three places that fit. Turn a card over
+                      to see why.
+                    </AgentMessage>
+                  )}
+                  {proposal?.status === "ready" && cards.length === 0 && (
+                    <AgentMessage>
+                      I have no more places for this slot.
+                    </AgentMessage>
+                  )}
+                  {cards.length > 0 && cards.length < 3 && (
+                    <AgentMessage>
+                      I only found {cards.length} that fit.
+                    </AgentMessage>
+                  )}
+                  {plan.shelfOffer && !readOnly && (
+                    <div data-qa="shelf-offer">
+                      <AgentMessage>
+                        {plan.shelfOffer.name} is on your shelf and fits this
+                        slot.
+                      </AgentMessage>
                       <button
                         type="button"
-                        className={`${quiet} mt-2`}
-                        aria-label={`Not this one: ${card.name}`}
-                        onClick={() => setDiscarding([card.placeId])}
+                        className={`mt-2.5 ${buttonSecond}`}
+                        disabled={busy}
+                        onClick={() =>
+                          plan.shelfOffer &&
+                          void pick(
+                            plan.shelfOffer.placeId,
+                            plan.shelfOffer.slotId,
+                          )
+                        }
                       >
-                        Not this one
+                        Put it here
                       </button>
-                    )}
-                  </li>
-                ))}
-              </CardRow>
-            )}
+                    </div>
+                  )}
+                  {heard && <AgentMessage>{heard}</AgentMessage>}
+                  <p role="alert" className="font-sans text-[14px] text-stamp">
+                    {problem}
+                  </p>
+                </div>
 
-            {cards.length > 0 &&
-              focus &&
-              !readOnly &&
-              (discarding ? (
-                <DiscardReasons
-                  onCancel={() => setDiscarding(null)}
-                  onConfirm={async (given) => {
-                    const placeIds = discarding;
-                    setDiscarding(null);
-                    const reasons = given.filter((text) => discardReason(text));
-                    const note = given.filter(
-                      (text) => !discardReason(text),
-                    )[0];
-                    await act(
-                      {
-                        type: "others",
-                        slotId: focus,
-                        placeIds,
-                        reasons,
-                        note: note ?? null,
-                      },
-                      focus,
-                    );
-                    setHeard(
-                      given.length > 0
-                        ? `Noted: ${given.join(", ").toLowerCase()}. I will keep that in mind for this trip.`
-                        : null,
-                    );
-                  }}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className={`${quiet} text-sm`}
-                  onClick={() =>
-                    setDiscarding(cards.map((card) => card.placeId))
-                  }
-                >
-                  None of these?&nbsp;Show me others
-                  <span aria-hidden>&nbsp;→</span>
-                </button>
-              ))}
-
-            {!readOnly && focus && (
-              <details className="max-w-[620px] pt-2">
-                <summary className="cursor-pointer py-0.5 font-sans text-[13px] font-medium text-ink underline decoration-ink/25 decoration-[1.5px] underline-offset-4">
-                  Add a place of my own
-                </summary>
-                <form
-                  onSubmit={searchByName}
-                  className="mt-3 flex flex-wrap items-end gap-2"
-                >
-                  <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
-                    Find a place by name
-                    <input
-                      name="q"
-                      maxLength={80}
-                      className={`${field} mt-1 block w-full`}
-                    />
-                  </label>
-                  <button type="submit" className={buttonSecond}>
-                    Find place
-                  </button>
-                </form>
-                <p
-                  role="status"
-                  className="mt-1.5 font-sans text-[13px] text-muted"
-                >
-                  {searchNote}
-                </p>
-                {found && found.length > 0 && (
-                  <ul className="mt-2 space-y-2">
-                    {found.map((card) => (
+                {cards.length > 0 && focus && (
+                  <CardRow count={cards.length}>
+                    {cards.map((card) => (
                       <li
                         key={card.placeId}
-                        className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-card px-4 py-3 shadow-[0_0_0_1px_rgb(29_26_22/0.12)]"
+                        className={fan}
+                        style={
+                          transit?.placeId === card.placeId
+                            ? { viewTransitionName: "picked-card" }
+                            : undefined
+                        }
                       >
-                        <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                          <span className="block font-serif text-[19px] leading-tight">
-                            {card.name}
-                          </span>
-                          <span className="block font-sans text-[12.5px] text-muted">
-                            {card.essentials}
-                            {card.address ? ` · ${card.address}` : ""}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          className={button}
-                          onClick={() => pick(card.placeId, focus)}
-                        >
-                          Pick
-                          <span className="sr-only"> {card.name}</span>
-                        </button>
-                        <button
-                          aria-label={`Save for later: ${card.name}`}
-                          type="button"
-                          className={quiet}
-                          onClick={() => {
-                            setFound(null);
-                            void act(
-                              { type: "save", placeId: card.placeId },
-                              focus,
-                            );
-                          }}
-                        >
-                          Save for later
-                        </button>
+                        <div className="min-h-0 flex-1">
+                          <Postcard
+                            place={toCardPlace(card)}
+                            showPhoto
+                            onPick={
+                              readOnly
+                                ? undefined
+                                : () => pick(card.placeId, focus)
+                            }
+                            onSave={
+                              readOnly
+                                ? undefined
+                                : () =>
+                                    act(
+                                      { type: "save", placeId: card.placeId },
+                                      focus,
+                                    )
+                            }
+                            onCloserLook={() => setLooking(toCardPlace(card))}
+                          />
+                        </div>
+                        {!readOnly && (
+                          // No hidden text here: inside a sideways scroller it
+                          // would sit outside the row and widen the page.
+                          <button
+                            type="button"
+                            className={`${quiet} mt-2`}
+                            aria-label={`Not this one: ${card.name}`}
+                            onClick={() => setDiscarding([card.placeId])}
+                          >
+                            Not this one
+                          </button>
+                        )}
                       </li>
                     ))}
-                  </ul>
+                  </CardRow>
                 )}
-                <form
-                  onSubmit={addByHand}
-                  className="mt-4 flex flex-wrap items-end gap-2"
-                >
-                  <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
-                    Or add it by hand
-                    <input
-                      name="name"
-                      required
-                      maxLength={160}
-                      className={`${field} mt-1 block w-full`}
-                    />
-                  </label>
-                  <label className="font-sans text-[13px] text-muted">
-                    Kind
-                    <select name="kind" className={`${field} mt-1 block`}>
-                      {PLACE_KINDS.map((kind) => (
-                        <option key={kind} value={kind}>
-                          {kindLabel(kind)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="submit" className={buttonSecond}>
-                    Add
-                  </button>
-                </form>
-              </details>
-            )}
-          </div>
 
-          <Shelf
-            places={view.shelf.flatMap((item) =>
-              plan.chosen[item.placeId]
-                ? [toCardPlace(plan.chosen[item.placeId])]
-                : [],
-            )}
-            showPhoto
-            openSlots={readOnly ? [] : slotOptions(view)}
-            onPlace={(placeId, slotId) => pick(placeId, slotId)}
-            onLook={(placeId) =>
-              plan.chosen[placeId] &&
-              setLooking(toCardPlace(plan.chosen[placeId]))
-            }
-          />
-          <p className="font-sans text-[11px] text-muted">
-            Place data © OpenStreetMap contributors. Travel times and visit
-            lengths are estimates.
-          </p>
+                {cards.length > 0 &&
+                  focus &&
+                  !readOnly &&
+                  (discarding ? (
+                    <DiscardReasons
+                      onCancel={() => setDiscarding(null)}
+                      onConfirm={async (given) => {
+                        const placeIds = discarding;
+                        setDiscarding(null);
+                        const reasons = given.filter((text) =>
+                          discardReason(text),
+                        );
+                        const note = given.filter(
+                          (text) => !discardReason(text),
+                        )[0];
+                        await act(
+                          {
+                            type: "others",
+                            slotId: focus,
+                            placeIds,
+                            reasons,
+                            note: note ?? null,
+                          },
+                          focus,
+                        );
+                        setHeard(
+                          given.length > 0
+                            ? `Noted: ${given.join(", ").toLowerCase()}. I will keep that in mind for this trip.`
+                            : null,
+                        );
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${quiet} text-sm`}
+                      onClick={() =>
+                        setDiscarding(cards.map((card) => card.placeId))
+                      }
+                    >
+                      None of these?&nbsp;Show me others
+                      <span aria-hidden>&nbsp;→</span>
+                    </button>
+                  ))}
+
+                {!readOnly && focus && (
+                  <details className="max-w-[620px] pt-2">
+                    <summary className="cursor-pointer py-0.5 font-sans text-[13px] font-medium text-ink underline decoration-ink/25 decoration-[1.5px] underline-offset-4">
+                      Add a place of my own
+                    </summary>
+                    <form
+                      onSubmit={searchByName}
+                      className="mt-3 flex flex-wrap items-end gap-2"
+                    >
+                      <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
+                        Find a place by name
+                        <input
+                          name="q"
+                          maxLength={80}
+                          className={`${field} mt-1 block w-full`}
+                        />
+                      </label>
+                      <button type="submit" className={buttonSecond}>
+                        Find place
+                      </button>
+                    </form>
+                    <p
+                      role="status"
+                      className="mt-1.5 font-sans text-[13px] text-muted"
+                    >
+                      {searchNote}
+                    </p>
+                    {found && found.length > 0 && (
+                      <ul className="mt-2 space-y-2">
+                        {found.map((card) => (
+                          <li
+                            key={card.placeId}
+                            className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-card px-4 py-3 shadow-[0_0_0_1px_rgb(29_26_22/0.12)]"
+                          >
+                            <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+                              <span className="block font-serif text-[19px] leading-tight">
+                                {card.name}
+                              </span>
+                              <span className="block font-sans text-[12.5px] text-muted">
+                                {card.essentials}
+                                {card.address ? ` · ${card.address}` : ""}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              className={button}
+                              onClick={() => pick(card.placeId, focus)}
+                            >
+                              Pick
+                              <span className="sr-only"> {card.name}</span>
+                            </button>
+                            <button
+                              aria-label={`Save for later: ${card.name}`}
+                              type="button"
+                              className={quiet}
+                              onClick={() => {
+                                setFound(null);
+                                void act(
+                                  { type: "save", placeId: card.placeId },
+                                  focus,
+                                );
+                              }}
+                            >
+                              Save for later
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <form
+                      onSubmit={addByHand}
+                      className="mt-4 flex flex-wrap items-end gap-2"
+                    >
+                      <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
+                        Or add it by hand
+                        <input
+                          name="name"
+                          required
+                          maxLength={160}
+                          className={`${field} mt-1 block w-full`}
+                        />
+                      </label>
+                      <label className="font-sans text-[13px] text-muted">
+                        Kind
+                        <select name="kind" className={`${field} mt-1 block`}>
+                          {PLACE_KINDS.map((kind) => (
+                            <option key={kind} value={kind}>
+                              {kindLabel(kind)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button type="submit" className={buttonSecond}>
+                        Add
+                      </button>
+                    </form>
+                  </details>
+                )}
+              </div>
+
+              <Shelf
+                places={view.shelf.flatMap((item) =>
+                  plan.chosen[item.placeId]
+                    ? [toCardPlace(plan.chosen[item.placeId])]
+                    : [],
+                )}
+                showPhoto
+                openSlots={readOnly ? [] : slotOptions(view)}
+                onPlace={(placeId, slotId) => pick(placeId, slotId)}
+                onLook={(placeId) =>
+                  plan.chosen[placeId] &&
+                  setLooking(toCardPlace(plan.chosen[placeId]))
+                }
+              />
+              <p className="font-sans text-[11px] text-muted">
+                Place data © OpenStreetMap contributors. Travel times and visit
+                lengths are estimates.
+              </p>
+            </>
+          )}
         </div>
 
-        {/* On a phone the itinerary is a sheet at the foot of the screen. */}
+        {/* The itinerary lies on the desk as a paper sheet, two sheets under
+            it (D1). On a phone it is the paper bar at the foot of the screen. */}
         <aside
-          aria-label="Itinerary"
-          className={`fixed inset-x-3 bottom-3 z-10 overflow-hidden rounded-2xl shadow-[0_10px_30px_rgb(29_26_22/0.3)] lg:static lg:overflow-visible lg:p-6 ${sheet}`}
+          aria-label={sheetName}
+          className="fixed inset-x-3 bottom-3 z-10 lg:relative lg:inset-auto lg:z-auto lg:mt-0"
         >
-          <button
-            type="button"
-            data-qa="itinerary-toggle"
-            aria-expanded={sheetOpen}
-            aria-controls="itinerary-sheet"
-            onClick={() => setSheetOpen((open) => !open)}
-            className="flex w-full items-center justify-between bg-ink px-5 py-3.5 font-sans text-sm font-medium text-paper lg:hidden"
-          >
-            <span>Itinerary</span>
-            <span aria-hidden>{sheetOpen ? "▾" : "▴"}</span>
-          </button>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-4 -top-2.5 h-5 rounded-t-xl bg-tint shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:translate-x-1.5 lg:translate-y-1 lg:rotate-1 lg:rounded-[6px] lg:bg-stamp-paper lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-2 -top-[5px] h-5 rounded-t-xl bg-stamp-paper shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:-translate-x-2 lg:translate-y-2.5 lg:-rotate-[1.6deg] lg:rounded-[6px] lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
+          />
           <div
-            id="itinerary-sheet"
-            className={
-              sheetOpen
-                ? "max-h-[65vh] overflow-y-auto overscroll-contain p-4 lg:max-h-none lg:overflow-visible lg:p-0"
-                : "hidden lg:block"
-            }
+            className={`relative overflow-hidden rounded-2xl shadow-[0_10px_30px_rgb(29_26_22/0.3)] lg:overflow-visible lg:rounded-[6px] lg:px-[22px] lg:pt-[22px] lg:pb-[26px] lg:shadow-print ${sheet}`}
           >
-            <div className="mb-6 flex items-center justify-between gap-3">
-              <h2 className="hidden text-[30px] leading-none tracking-[-0.025em] lg:block">
-                Itinerary
-              </h2>
-              {!readOnly && (
-                <button
-                  type="button"
-                  className={quiet}
-                  disabled={!plan.canUndo || busy}
-                  onClick={() => act({ type: "undo" }, focus)}
-                >
-                  Undo
-                </button>
+            <button
+              type="button"
+              data-qa="itinerary-toggle"
+              aria-expanded={sheetOpen}
+              aria-controls="itinerary-sheet"
+              onClick={() => setSheetOpen((open) => !open)}
+              className="flex min-h-12 w-full items-center gap-2.5 border-b border-ink/12 px-[18px] font-sans text-sm font-medium text-ink lg:hidden"
+            >
+              <span>{sheetName}</span>
+              {!blocked && (
+                <small className="ml-auto text-[12px] font-normal text-muted">
+                  {chosenSlots} of {slots.length} chosen
+                </small>
+              )}
+              <svg
+                aria-hidden
+                width="14"
+                height="14"
+                viewBox="0 0 14 14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`${blocked ? "ml-auto" : ""} ${sheetOpen ? "rotate-180" : ""}`}
+              >
+                <path d="M3 9l4-4 4 4" />
+              </svg>
+            </button>
+            {/* The day being chosen peeks out of the closed bar. */}
+            {!sheetOpen && today && (
+              <p
+                aria-hidden
+                className="flex items-center gap-3 px-[18px] py-3 font-sans text-[13px] lg:hidden"
+              >
+                <span className="flex-1 font-mono text-[11px] tracking-[0.14em] uppercase">
+                  Day {today.day} · {shortDayLabel(today.date)}
+                </span>
+                <span className="flex items-center gap-1">
+                  {dayDots(today, focus).map((dot, index) => (
+                    <i
+                      key={index}
+                      className={`block size-2 rounded-full ${dot === "filled" ? "bg-ink" : dot === "active" ? "bg-terracotta" : dot === "open" ? "shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)]" : "h-2 w-[13px] rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--color-terracotta)]"}`}
+                    />
+                  ))}
+                </span>
+                <span className="text-muted">
+                  {todayOpen > 0 ? `${todayOpen} open` : "all chosen"}
+                </span>
+              </p>
+            )}
+            <div
+              id="itinerary-sheet"
+              className={
+                sheetOpen
+                  ? "max-h-[65vh] overflow-y-auto overscroll-contain p-4 lg:max-h-none lg:overflow-visible lg:p-0"
+                  : "hidden lg:block"
+              }
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="hidden text-[30px] leading-none tracking-[-0.025em] lg:block">
+                  {sheetName}
+                </h2>
+                {blocked ? (
+                  <span className="font-sans text-[13px] text-muted">
+                    becomes the itinerary
+                  </span>
+                ) : (
+                  !readOnly && (
+                    <button
+                      type="button"
+                      className={quiet}
+                      disabled={!plan.canUndo || busy}
+                      onClick={() => act({ type: "undo" }, focus)}
+                    >
+                      Undo
+                    </button>
+                  )
+                )}
+              </div>
+              {blocked ? (
+                <div className="mt-4">{tripSoFar}</div>
+              ) : (
+                <>
+                  {/* The count of chosen slots and the build (3A). */}
+                  <div className="mt-2.5 mb-3 grid gap-[7px] font-sans text-[13px] text-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
+                      <span>
+                        {chosenSlots} of {slots.length} slots chosen
+                      </span>
+                      {!readOnly && openSlots > 0 && !plan.build?.building && (
+                        <button
+                          type="button"
+                          data-qa="build-rest"
+                          className={quiet}
+                          disabled={busy || starting}
+                          onClick={() => void runBuild(true)}
+                        >
+                          {starting ? "Building…" : "Build the rest for me"}
+                        </button>
+                      )}
+                    </div>
+                    <span
+                      aria-hidden
+                      className="block h-[3px] overflow-hidden rounded-sm bg-ink/12"
+                    >
+                      <i
+                        className="block h-full bg-ink motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-settle"
+                        style={{
+                          width: `${slots.length ? (chosenSlots / slots.length) * 100 : 0}%`,
+                        }}
+                      />
+                    </span>
+                  </div>
+                  {itinerary}
+                </>
               )}
             </div>
-            {itinerary}
           </div>
         </aside>
       </div>

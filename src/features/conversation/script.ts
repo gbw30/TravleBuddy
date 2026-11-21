@@ -43,6 +43,15 @@ export const QUESTIONS: Record<Topic, Question> = {
     skipSays:
       "I cannot lay out the days without a date or a length. Add it under the facts when you know.",
   },
+  // Its words are filled in with the trip's cities and nights (nightsQuestion).
+  nights: {
+    topic: "nights",
+    stage: "facts",
+    form: "open_text",
+    prompt: "How many nights in each city?",
+    choices: [],
+    skipSays: "I will split the nights evenly. Change them under the facts.",
+  },
   who: {
     topic: "who",
     stage: "facts",
@@ -252,6 +261,17 @@ export type ScriptState = {
   differs?: boolean | null;
 };
 
+/** The trip's nights: from its dates, else its length. */
+export function tripNights(facts: TripFacts): number | null {
+  return facts.startDate && facts.endDate
+    ? Math.round(
+        (Date.parse(`${facts.endDate}T00:00:00Z`) -
+          Date.parse(`${facts.startDate}T00:00:00Z`)) /
+          86_400_000,
+      )
+    : facts.lengthNights;
+}
+
 /** Whether a fact is already known from the trip, its tickets or what was typed (TB-AGT-03). */
 function factKnown(topic: FactTopic, state: ScriptState): boolean {
   const { facts } = state;
@@ -262,6 +282,17 @@ function factKnown(topic: FactTopic, state: ScriptState): boolean {
       return Boolean(
         facts.startDate || (facts.lengthNights && facts.timeOfYear),
       );
+    case "nights": {
+      // Asked only when it can be answered: several cities, a known length
+      // with a night for each, and a city still without nights (2B).
+      const total = tripNights(facts);
+      return !(
+        facts.cities.length > 1 &&
+        total !== null &&
+        total >= facts.cities.length &&
+        facts.cities.some((stay) => stay.nights === null)
+      );
+    }
     case "who":
       return facts.adults !== null;
     case "budget":
@@ -288,11 +319,38 @@ export function nextQuestion(state: ScriptState): Question | null {
     (topic) =>
       !factKnown(topic, state) && !state.profile.skippedFacts.includes(topic),
   );
-  if (fact) return QUESTIONS[fact];
+  if (fact) {
+    // The nights question counts for a trip of several cities: 8 questions, not 7.
+    const asked = FACT_TOPICS.filter(
+      (topic) => topic !== "nights" || state.facts.cities.length > 1,
+    );
+    const step = { at: asked.indexOf(fact) + 1, of: asked.length };
+    return fact === "nights"
+      ? { ...nightsQuestion(state.facts), step }
+      : { ...QUESTIONS[fact], step };
+  }
   const difference = state.differs == null ? differenceQuestion(state) : null;
   if (difference) return difference;
   const taste = TASTE_TOPICS.find((topic) => !state.profile.taste[topic]);
   return taste ? confirming(QUESTIONS[taste], state.remembered ?? []) : null;
+}
+
+/** "How many nights in each city? Lisbon and Porto share 6 nights." */
+function nightsQuestion(facts: TripFacts): Question {
+  const total = tripNights(facts)!;
+  const names = facts.cities.map(({ city }) => city.name);
+  return {
+    ...QUESTIONS.nights,
+    prompt: `${QUESTIONS.nights.prompt} ${words(names)} share ${total} nights.`,
+    share: {
+      cities: facts.cities.map(({ city, nights }) => ({
+        name: city.name,
+        nights,
+      })),
+      total,
+      startDate: facts.startDate,
+    },
+  };
 }
 
 const words = (labels: string[]) =>

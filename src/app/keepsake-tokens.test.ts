@@ -25,8 +25,32 @@ const textPairs = [
   ["paper", "ink"],
 ] as const;
 
+// The desk (D1). Its muted also lands on the paper sheets lying on it, and
+// the problem and day words sit straight on it.
+const deskPairs = [
+  ["desk-ink", "desk"],
+  ["desk-muted", "desk"],
+  ["desk-muted", "card"],
+  ["desk-muted", "stamp-paper"],
+  ["terracotta-deep", "desk"],
+  ["stamp", "desk"],
+  ["desk-ink-dark", "desk-dark"],
+  ["desk-muted-dark", "desk-dark"],
+] as const;
+
 describe("keepsake tokens", () => {
   it.each(textPairs)("%s on %s meets WCAG AA", (fg, bg) => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(deskPairs)("%s on %s meets WCAG AA", (fg, bg) => {
+    expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("deepens muted text on the desk, where the paper's muted falls short", () => {
+    expect(contrastRatio(token("muted"), token("desk"))).toBeLessThan(4.5);
+    expect(css).toMatch(
+      /\.keepsake-desk \.text-muted \{\s*color: var\(--color-desk-muted\);/,
+    );
   });
 });

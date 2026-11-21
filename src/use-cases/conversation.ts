@@ -271,7 +271,12 @@ async function prepare(
         ? "Skip"
         : labelsOf(
             waiting,
-            intent.type === "taste" ? intent.values : turn.values.slice(0, 1),
+            intent.type === "taste"
+              ? intent.values
+              : // The nights slip sends one value per city.
+                waiting.topic === "nights"
+                ? turn.values
+                : turn.values.slice(0, 1),
           ).join(", "),
     decision: decide({
       intent,

@@ -45,3 +45,36 @@ export function leafOf(date: string): { month: string; day: string } {
     day: part(date, { day: "numeric" }),
   };
 }
+
+/** The date `days` after a YYYY-MM-DD date. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Nights from one date to another: 10 to 16 April is 6. */
+export function nightsBetween(start: string, end: string): number {
+  return Math.round(
+    (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) /
+      86_400_000,
+  );
+}
+
+/**
+ * The month a calendar of the trip opens on: its first day, else its first
+ * ticket, else its rough month (the next one to come), else today's month.
+ */
+export function tripMonth(
+  startDate: string | null,
+  ticketDate: string | null,
+  timeOfYear: number | null,
+  today: string,
+): string {
+  const known = startDate ?? ticketDate;
+  if (known) return known.slice(0, 7);
+  if (!timeOfYear) return today.slice(0, 7);
+  const year = Number(today.slice(0, 4));
+  const later = timeOfYear < Number(today.slice(5, 7));
+  return `${later ? year + 1 : year}-${String(timeOfYear).padStart(2, "0")}`;
+}
