@@ -1,7 +1,7 @@
 # Model evaluation
 
 Model: claude-haiku-5-5. Cases: 43. Correct: 41 (95%).
-Tokens: 120489 in, 2785 out. Cost: $0.0134.
+Tokens: 125907 in, 2367 out. Cost: $0.0138.
 
 | Category | Correct | Cases |
 | --- | --- | --- |
