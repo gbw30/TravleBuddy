@@ -85,7 +85,7 @@ export function Postcard({
               once turned, so a long reason never stretches the front. */}
           <span
             aria-hidden={!flipped}
-            data-qa="postcard-back"
+            data-qa="postcard-turned"
             className={`${face} ${flipped ? "[grid-area:1/1]" : "absolute inset-0 overflow-hidden"} rounded-[2px] bg-stamp-paper bg-[repeating-linear-gradient(180deg,transparent_0_27px,rgb(29_26_22/0.1)_27px_28px)] [transform:rotateY(180deg)]`}
           >
             <span

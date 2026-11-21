@@ -37,7 +37,7 @@ describe("keepsake components", () => {
     expect(html).not.toContain(">Save for later<");
     // The card is as tall as its front: the back is out of the flow until turned.
     expect(html).toMatch(
-      /data-qa="postcard-back" class="[^"]*absolute inset-0 overflow-hidden/,
+      /data-qa="postcard-turned" class="[^"]*absolute inset-0 overflow-hidden/,
     );
   });
 
