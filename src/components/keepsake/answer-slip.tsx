@@ -1,45 +1,20 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import {
-  DATES_ORDER_MESSAGE,
-  type TripFacts,
-} from "@/features/trips/contracts";
-import { changeTrip } from "@/lib/trip-api";
+import { shareNights } from "@/features/conversation/contracts";
+import { DATES_ORDER_MESSAGE } from "@/features/trips/contracts";
 
 import { addDays, nightsBetween, shortDayLabel } from "./format";
 import { button } from "./styles";
 
 // The answer slip (2B): a question answered by drawing the answer on a slip
-// of paper. The nights strip saves through the facts' partial edit, as the
-// facts form does; the calendar answers the "when" question in the
-// conversation.
+// of paper. Each slip answers its question as a conversation turn, the same
+// way a tapped choice does; typing and Skip stay beside it.
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const nightWords = (count: number) =>
   `${count} ${count === 1 ? "night" : "nights"}`;
-
-/**
- * The trip's nights shared out among its cities: the nights already set when
- * they add up, otherwise as evenly as can be, earlier cities first. Null when
- * the trip has fewer nights than cities, since each city keeps one night.
- */
-export function shareNights(
-  set: (number | null)[],
-  total: number,
-): number[] | null {
-  const count = set.length;
-  if (count === 0 || total < count) return null;
-  if (set.every((nights) => nights !== null && nights >= 1)) {
-    const known = set as number[];
-    if (sum(known) === total) return known;
-  }
-  return set.map(
-    (_, index) => Math.floor(total / count) + (index < total % count ? 1 : 0),
-  );
-}
 
 /**
  * One night more or fewer in a city. The night comes from, or goes to, a
@@ -113,8 +88,9 @@ export function Stepper({
   onLess: () => void;
   onMore: () => void;
 }) {
+  // At its limit a button stays focusable (aria-disabled), so focus is not lost.
   const step =
-    "grid size-8 place-items-center rounded-full bg-ink/6 text-[17px] leading-none transition-colors duration-150 ease-settle hover:bg-ink/12 disabled:opacity-35 disabled:hover:bg-ink/6";
+    "grid size-8 place-items-center rounded-full bg-ink/6 text-[17px] leading-none transition-colors duration-150 ease-settle hover:bg-ink/12 aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-ink/6";
   return (
     <span className="inline-flex items-center gap-2">
       {name}
@@ -123,8 +99,8 @@ export function Stepper({
           type="button"
           className={step}
           aria-label={`One night fewer in ${name}`}
-          disabled={!canLess}
-          onClick={onLess}
+          aria-disabled={!canLess}
+          onClick={() => canLess && onLess()}
         >
           −
         </button>
@@ -142,8 +118,8 @@ export function Stepper({
           type="button"
           className={step}
           aria-label={`One night more in ${name}`}
-          disabled={!canMore}
-          onClick={onMore}
+          aria-disabled={!canMore}
+          onClick={() => canMore && onMore()}
         >
           +
         </button>
@@ -155,24 +131,24 @@ export function Stepper({
 /**
  * How many nights in each city: the trip's nights as a strip, divided by
  * dragging a line, with a stepper for each city for keyboards and screen
- * readers. The total always stays the trip's nights. Saved through the
- * facts' partial edit: only the cities are sent.
+ * readers. The total always stays the trip's nights. Confirm answers the
+ * nights question with every city's nights.
  */
 export function NightsSlip({
-  tripId,
-  revision,
   cities,
   total,
   startDate,
+  busy,
+  onConfirm,
 }: {
-  tripId: string;
-  revision: number;
-  cities: TripFacts["cities"];
+  /** The trip's cities in order, with the nights each already has. */
+  cities: { name: string; nights: number | null }[];
   /** The trip's nights; at least one per city. */
   total: number;
   startDate: string | null;
+  busy: boolean;
+  onConfirm: (nights: number[]) => void;
 }) {
-  const router = useRouter();
   const strip = useRef<HTMLDivElement>(null);
   const [nights, setNights] = useState(
     () =>
@@ -181,28 +157,8 @@ export function NightsSlip({
         total,
       ) ?? [],
   );
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const names = cities.map((entry) => entry.city.name);
+  const names = cities.map((entry) => entry.name);
   const change = (next: number[] | null) => next && setNights(next);
-
-  async function confirm() {
-    setBusy(true);
-    setProblem(null);
-    // Saving the cities replaces the whole list, so every city is sent.
-    const result = await changeTrip(tripId, revision, "PATCH", {
-      action: "facts",
-      facts: {
-        cities: cities.map((entry, index) => ({
-          city: entry.city,
-          nights: nights[index],
-        })),
-      },
-    });
-    setBusy(false);
-    if (!result.ok) setProblem(result.message);
-    router.refresh();
-  }
 
   // The line after city `at`, where `boundary` nights of the trip are behind it.
   const lineAt = (boundary: number) =>
@@ -331,18 +287,15 @@ export function NightsSlip({
           />
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+      <div>
         <button
           type="button"
           className={button}
           disabled={busy}
-          onClick={() => void confirm()}
+          onClick={() => onConfirm(nights)}
         >
           Confirm
         </button>
-        <p role="alert" className="font-sans text-[14px] text-stamp">
-          {problem}
-        </p>
       </div>
     </Slip>
   );
@@ -405,9 +358,12 @@ export function datesAnswer(start: string, end: string): string {
 
 /** The trip's first and last day, set on a small calendar. */
 export function DatesSlip({
+  month: first,
   busy,
   onConfirm,
 }: {
+  /** The month it opens on ("2027-04"), worked out on the server so both renders agree. */
+  month: string;
   busy: boolean;
   onConfirm: (start: string, end: string) => void;
 }) {
@@ -417,9 +373,7 @@ export function DatesSlip({
     choosing: "start",
     problem: null,
   });
-  const [month, setMonth] = useState(() =>
-    new Date().toISOString().slice(0, 7),
-  );
+  const [month, setMonth] = useState(first);
   const { start, end } = dates;
   const ends = [
     ["start", "First day", start],

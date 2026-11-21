@@ -34,6 +34,7 @@ const render = (initial: ConversationSnapshot, readOnly = false) =>
       revision={3}
       initial={initial}
       readOnly={readOnly}
+      month="2027-04"
     />,
   );
 const count = (html: string, part: string) => html.split(part).length - 1;
@@ -178,13 +179,21 @@ describe("TripConversation", () => {
   });
 
   it("makes the question the headline, with the step of planning it belongs to (1B)", () => {
-    const html = render(snapshot({ waiting: QUESTIONS.who }));
+    const html = render(
+      snapshot({ waiting: { ...QUESTIONS.who, step: { at: 3, of: 7 } } }),
+    );
     expect(html).toMatch(
       /<legend[^>]*>[\s\S]*<h2[^>]*>Who is <em>travelling\?<\/em><\/h2>/,
     );
     expect(html).toMatch(
       /aria-current="step"[^>]*>[\s\S]*?The trip<span[^>]*> · 3 of 7/,
     );
+    // The count is the script's: eight trip questions when the nights are asked.
+    expect(
+      render(
+        snapshot({ waiting: { ...QUESTIONS.who, step: { at: 4, of: 8 } } }),
+      ),
+    ).toMatch(/The trip<span[^>]*> · 4 of 8/);
     expect(words(html)).toContain("✓Tickets");
     // What comes after the question sentence is said small, under it.
     const day = render(snapshot({ waiting: QUESTIONS.day_shape }));
@@ -213,6 +222,42 @@ describe("TripConversation", () => {
     expect(render(snapshot({ waiting: QUESTIONS.who }))).not.toContain(
       "Next month",
     );
+  });
+
+  it("opens the calendar on the month the page works out", () => {
+    expect(render(snapshot({ waiting: QUESTIONS.when }))).toContain(
+      "April 2027",
+    );
+  });
+
+  it("asks the nights in each city on a strip, beside typing and skipping (2B)", () => {
+    const html = render(
+      snapshot({
+        waiting: {
+          ...QUESTIONS.nights,
+          prompt:
+            "How many nights in each city? Lisbon and Porto share 6 nights.",
+          share: {
+            cities: [
+              { name: "Lisbon", nights: null },
+              { name: "Porto", nights: null },
+            ],
+            total: 6,
+            startDate: "2027-04-10",
+          },
+          step: { at: 3, of: 8 },
+        },
+      }),
+    );
+    expect(html).toMatch(
+      /<h2[^>]*>How many nights in each <em>city\?<\/em><\/h2><span[^>]*>Lisbon and Porto share 6 nights\.<\/span>/,
+    );
+    expect(html).toContain('role="slider"');
+    expect(html).toContain('aria-label="One night more in Porto"');
+    expect(html).toContain(">Confirm</button>");
+    expect(html).toContain('name="say"');
+    expect(html).toContain("Skip this question");
+    expect(html).toMatch(/The trip<span[^>]*> · 3 of 8/);
   });
 
   it("shows an archived trip's thread with nothing to answer", () => {

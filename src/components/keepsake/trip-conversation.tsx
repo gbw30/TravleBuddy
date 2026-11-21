@@ -10,7 +10,6 @@ import {
 } from "react";
 
 import {
-  FACT_TOPICS,
   TASTE_TOPICS,
   type ConversationMessage,
   type ConversationSnapshot,
@@ -20,7 +19,7 @@ import {
 } from "@/features/conversation/contracts";
 import { changeTrip } from "@/lib/trip-api";
 
-import { datesAnswer, DatesSlip } from "./answer-slip";
+import { datesAnswer, DatesSlip, NightsSlip } from "./answer-slip";
 import { ProgressSteps } from "./progress-steps";
 import { button, chipLarge, quiet } from "./styles";
 
@@ -86,12 +85,17 @@ const STEPS = ["Tickets", "The trip", "Your taste", "Places"];
 /** Which step of planning a question belongs to, and where it is in that step. */
 function stepOf(waiting: Question | null) {
   if (!waiting) return { current: 3, count: null };
-  const topics: readonly string[] =
-    waiting.stage === "facts" ? FACT_TOPICS : TASTE_TOPICS;
-  const at = topics.indexOf(waiting.topic);
+  // A fact question says where it sits: the nights question makes eight.
+  const at = (TASTE_TOPICS as readonly string[]).indexOf(waiting.topic);
+  const step =
+    waiting.stage === "facts"
+      ? waiting.step
+      : at < 0
+        ? undefined
+        : { at: at + 1, of: TASTE_TOPICS.length };
   return {
     current: waiting.stage === "facts" ? 1 : 2,
-    count: at < 0 ? null : `${at + 1} of ${topics.length}`,
+    count: step ? `${step.at} of ${step.of}` : null,
   };
 }
 
@@ -109,11 +113,14 @@ export function TripConversation({
   revision,
   initial,
   readOnly,
+  month,
 }: {
   tripId: string;
   revision: number;
   initial: ConversationSnapshot;
   readOnly: boolean;
+  /** The month the dates calendar opens on, worked out on the server. */
+  month: string;
 }) {
   const router = useRouter();
   // The conversation as the last turn answered it. The page's own copy is
@@ -372,12 +379,33 @@ export function TripConversation({
                   typed answer to this question is. */}
               {waiting.topic === "when" && (
                 <DatesSlip
+                  month={month}
                   busy={busy}
                   onConfirm={(start, end) =>
                     void take({
                       type: "answer",
                       topic: "when",
                       values: [datesAnswer(start, end)],
+                    })
+                  }
+                />
+              )}
+              {/* The nights on a strip (2B): one value per city, read by
+                  the same rule as a typed answer. */}
+              {waiting.share && (
+                <NightsSlip
+                  cities={waiting.share.cities}
+                  total={waiting.share.total}
+                  startDate={waiting.share.startDate}
+                  busy={busy}
+                  onConfirm={(nights) =>
+                    void take({
+                      type: "answer",
+                      topic: waiting.topic,
+                      values: nights.map(
+                        (count, index) =>
+                          `${count} in ${waiting.share!.cities[index].name}`,
+                      ),
                     })
                   }
                 />

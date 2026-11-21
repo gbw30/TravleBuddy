@@ -6,6 +6,7 @@ import {
   emptyTripProfile,
   FACT_TOPICS,
   intentSchema,
+  shareNights,
   TASTE_TOPICS,
   type Intent,
   type TripProfile,
@@ -396,6 +397,132 @@ describe("readiness", () => {
     expect(readiness(state({ facts: allFacts, profile: skipped })).meals).toBe(
       true,
     );
+  });
+});
+
+describe("the nights in each city (2B)", () => {
+  const place = (name: string) => ({ ...tokyo, name, country: "Portugal" });
+  const twoCities: TripFacts = {
+    ...noFacts,
+    cities: [
+      { city: place("Lisbon"), nights: null },
+      { city: place("Porto"), nights: null },
+    ],
+    startDate: "2027-04-10",
+    endDate: "2027-04-16",
+  };
+
+  it("is asked right after when, of a trip with several cities and a known length", () => {
+    const question = nextQuestion(state({ facts: twoCities }));
+    expect(question).toMatchObject({
+      topic: "nights",
+      stage: "facts",
+      prompt: "How many nights in each city? Lisbon and Porto share 6 nights.",
+      share: {
+        cities: [
+          { name: "Lisbon", nights: null },
+          { name: "Porto", nights: null },
+        ],
+        total: 6,
+        startDate: "2027-04-10",
+      },
+      // The trip part has eight questions when this one applies.
+      step: { at: 3, of: 8 },
+    });
+    // A length without dates is enough.
+    expect(
+      nextQuestion(
+        state({
+          facts: {
+            ...twoCities,
+            startDate: null,
+            endDate: null,
+            lengthNights: 5,
+            timeOfYear: 4,
+          },
+        }),
+      )?.share?.total,
+    ).toBe(5);
+  });
+
+  it("is not asked with one city, an unknown length, fewer nights than cities, or every city's nights set", () => {
+    const after = (facts: TripFacts) => nextQuestion(state({ facts }))?.topic;
+    expect(after({ ...twoCities, cities: twoCities.cities.slice(0, 1) })).toBe(
+      "who",
+    );
+    expect(
+      after({ ...twoCities, startDate: null, endDate: null, timeOfYear: 4 }),
+    ).toBe("when");
+    expect(after({ ...twoCities, endDate: "2027-04-11" })).toBe("who");
+    expect(
+      after({
+        ...twoCities,
+        cities: twoCities.cities.map((stay) => ({ ...stay, nights: 3 })),
+      }),
+    ).toBe("who");
+  });
+
+  it("counts seven trip questions for one city and eight for several", () => {
+    expect(nextQuestion(state())?.step).toEqual({ at: 1, of: 7 });
+    expect(
+      nextQuestion(
+        state({
+          facts: {
+            ...twoCities,
+            cities: twoCities.cities.map((stay) => ({ ...stay, nights: 3 })),
+          },
+        }),
+      )?.step,
+    ).toEqual({ at: 4, of: 8 });
+    expect(
+      nextQuestion(state({ facts: { ...allFacts, adults: null } }))?.step,
+    ).toEqual({ at: 3, of: 7 });
+  });
+
+  it("shares the nights evenly, the earlier cities taking any extra, keeping nights already set", () => {
+    expect(shareNights([null, null], 6)).toEqual([3, 3]);
+    expect(shareNights([null, null, null], 7)).toEqual([3, 2, 2]);
+    expect(shareNights([4, null], 6)).toEqual([4, 2]);
+    expect(shareNights([null, 1, null], 6)).toEqual([3, 1, 2]);
+    expect(shareNights([4, 2], 6)).toEqual([4, 2]);
+    // Set nights that leave too few for the rest, or that no longer add up,
+    // are shared out afresh.
+    expect(shareNights([5, null, null], 6)).toEqual([2, 2, 2]);
+    expect(shareNights([4, 1], 6)).toEqual([3, 3]);
+    expect(shareNights([null, null, null], 2)).toBeNull();
+  });
+
+  it("reads a number next to each city, in words or digits", () => {
+    const question = nextQuestion(state({ facts: twoCities }))!;
+    const read = (text: string) => readAnswerByRule(question, text);
+    const both = {
+      type: "facts",
+      nights: [
+        { city: "Lisbon", nights: 4 },
+        { city: "Porto", nights: 2 },
+      ],
+    };
+    expect(read("four in Lisbon, two in Porto")).toEqual(both);
+    expect(read("Lisbon 4, Porto 2")).toEqual(both);
+    expect(read("4 nights in Lisbon and 2 nights in Porto.")).toEqual(both);
+    expect(read("Porto: two, Lisbon: four")).toEqual({
+      type: "facts",
+      nights: [
+        { city: "Porto", nights: 2 },
+        { city: "Lisbon", nights: 4 },
+      ],
+    });
+    expect(
+      intentSchema.safeParse(read("four in Lisbon, two in Porto")).success,
+    ).toBe(true);
+    // A city with no number is left out, for the agent to ask about.
+    expect(read("four in Lisbon")).toEqual({
+      type: "facts",
+      nights: [{ city: "Lisbon", nights: 4 }],
+    });
+    // Bare numbers name no city: nothing is guessed from their order.
+    expect(read("4 and 2")).toEqual({ type: "none" });
+    expect(read("skip")).toEqual({ type: "skip" });
   });
 });
 

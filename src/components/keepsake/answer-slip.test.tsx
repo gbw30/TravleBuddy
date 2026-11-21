@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { QUESTIONS } from "@/features/conversation/script";
 import { intentOfTap } from "@/features/conversation/turn";
-import type { City } from "@/features/places/contracts";
 import { DATES_ORDER_MESSAGE } from "@/features/trips/contracts";
 
+import { tripMonth } from "./format";
 import {
   datesAnswer,
   DatesSlip,
@@ -13,36 +13,13 @@ import {
   moveLine,
   NightsSlip,
   pickDate,
-  shareNights,
   Stepper,
   stepNights,
 } from "./answer-slip";
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
-}));
-
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const city = (name: string): City => ({
-  name,
-  region: null,
-  country: "Portugal",
-  latitude: null,
-  longitude: null,
-  timeZone: "Europe/Lisbon",
-});
 
 describe("the nights strip (2B)", () => {
-  it("shares the trip's nights out, keeping nights already set when they add up", () => {
-    expect(shareNights([null, null], 6)).toEqual([3, 3]);
-    expect(shareNights([4, 2], 6)).toEqual([4, 2]);
-    // Set nights that no longer add up to the trip are shared out afresh.
-    expect(shareNights([4, 1], 6)).toEqual([3, 3]);
-    expect(shareNights([null, null, null], 7)).toEqual([3, 2, 2]);
-    // Every city keeps a night, so fewer nights than cities cannot be shared.
-    expect(shareNights([null, null, null], 2)).toBeNull();
-  });
-
   it("moves a night between cities with a stepper, never changing the total or dropping a city below one night", () => {
     expect(stepNights([4, 2], 0, 1)).toEqual([5, 1]);
     expect(stepNights([4, 2], 0, -1)).toEqual([3, 3]);
@@ -84,13 +61,14 @@ describe("the nights strip (2B)", () => {
         onMore={vi.fn()}
       />,
     );
+    // At its limit the button stays in the Tab order, so focus is not lost.
     expect(html).toMatch(
-      /<button[^>]*aria-label="One night fewer in Lisbon"[^>]*disabled=""/,
+      /<button[^>]*aria-label="One night fewer in Lisbon" aria-disabled="true"/,
     );
-    expect(html).toContain('aria-label="One night more in Lisbon"');
-    expect(html).not.toMatch(
-      /aria-label="One night more in Lisbon"[^>]*disabled/,
+    expect(html).toMatch(
+      /aria-label="One night more in Lisbon" aria-disabled="false"/,
     );
+    expect(html).not.toMatch(/disabled=""/);
     expect(html).toMatch(
       /aria-live="polite"[^>]*>1<span class="sr-only"> night in Lisbon/,
     );
@@ -99,14 +77,14 @@ describe("the nights strip (2B)", () => {
   it("draws the strip with a line to drag, a stepper per city, and the day each city is reached", () => {
     const html = renderToStaticMarkup(
       <NightsSlip
-        tripId="trip-1"
-        revision={3}
         cities={[
-          { city: city("Lisbon"), nights: null },
-          { city: city("Porto"), nights: null },
+          { name: "Lisbon", nights: null },
+          { name: "Porto", nights: null },
         ]}
         total={6}
         startDate="2027-04-10"
+        busy={false}
+        onConfirm={vi.fn()}
       />,
     );
     expect(html).toContain('role="slider"');
@@ -115,10 +93,59 @@ describe("the nights strip (2B)", () => {
     expect(html).toContain("You reach Porto on Tue 13 Apr.");
     expect(html).toContain(">Confirm</button>");
     expect(html.match(/h-\[46px\]/g)).toHaveLength(6);
+    // Nights a city already has are kept; only the rest is shared.
+    const kept = renderToStaticMarkup(
+      <NightsSlip
+        cities={[
+          { name: "Lisbon", nights: 5 },
+          { name: "Porto", nights: null },
+          { name: "Faro", nights: null },
+        ]}
+        total={9}
+        startDate={null}
+        busy={false}
+        onConfirm={vi.fn()}
+      />,
+    );
+    expect(kept).toContain('aria-valuetext="Lisbon 5 nights, Porto 2 nights"');
+  });
+
+  it("is the tap answer to the nights question, read by the same rule as typing", () => {
+    const question = {
+      ...QUESTIONS.nights,
+      share: {
+        cities: [
+          { name: "Lisbon", nights: null },
+          { name: "Porto", nights: null },
+        ],
+        total: 6,
+        startDate: null,
+      },
+    };
+    // The values the slip sends on Confirm: one per city.
+    expect(intentOfTap(question, ["4 in Lisbon", "2 in Porto"])).toEqual({
+      type: "facts",
+      nights: [
+        { city: "Lisbon", nights: 4 },
+        { city: "Porto", nights: 2 },
+      ],
+    });
   });
 });
 
 describe("the calendar (2B)", () => {
+  it("opens on the trip's month: its first day, else its first ticket, else its rough month, else today", () => {
+    expect(tripMonth("2027-04-10", "2027-03-01", 6, "2026-11-21")).toBe(
+      "2027-04",
+    );
+    expect(tripMonth(null, "2027-03-01", 6, "2026-11-21")).toBe("2027-03");
+    // A rough month is the next one to come.
+    expect(tripMonth(null, null, 6, "2026-11-21")).toBe("2027-06");
+    expect(tripMonth(null, null, 12, "2026-11-21")).toBe("2026-12");
+    expect(tripMonth(null, null, 11, "2026-11-21")).toBe("2026-11");
+    expect(tripMonth(null, null, null, "2026-11-21")).toBe("2026-11");
+  });
+
   const none = {
     start: null,
     end: null,
@@ -189,8 +216,11 @@ describe("the calendar (2B)", () => {
 
   it("offers each day as a button named by its full date, and nothing to confirm until both days are set", () => {
     const html = renderToStaticMarkup(
-      <DatesSlip busy={false} onConfirm={vi.fn()} />,
+      <DatesSlip month="2027-04" busy={false} onConfirm={vi.fn()} />,
     );
+    // It opens on the month it is given: the same on the server and in the browser.
+    expect(html).toContain("April 2027");
+    expect(html).toMatch(/aria-label="Thursday,? 1 April 2027"/);
     expect(html).toMatch(/aria-label="\w+day,? \d{1,2} \w+ \d{4}"/);
     expect(html).toContain('aria-label="Next month"');
     expect(html).toContain("First day");

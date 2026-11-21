@@ -26,6 +26,10 @@ const numberWords: Record<string, number> = {
   eight: 8,
   nine: 9,
   ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
   no: 0,
   zero: 0,
 };
@@ -169,6 +173,42 @@ function readBudget(text: string): Intent {
   };
 }
 
+/**
+ * "Four in Lisbon, two in Porto", "Lisbon 4, Porto 2": a number next to each
+ * city the question names, in the order typed. A part with a city and no
+ * number is left out, so the agent can say which city is missing; it never
+ * guesses one from the order of bare numbers.
+ */
+function readNights(question: Question, text: string): Intent {
+  const names = question.share?.cities.map((city) => city.name) ?? [];
+  // Each name becomes a marker first, so a name with "and" in it stays whole.
+  let marked = text;
+  [...new Set(names)]
+    .map((name) => ({ name, at: names.indexOf(name) }))
+    .sort((a, b) => b.name.length - a.name.length)
+    .forEach(({ name, at }) => {
+      // Letters on either side would make it part of another word ("Évora").
+      const exact = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      marked = marked.replace(
+        new RegExp(`(?<![\\p{L}\\p{N}])${exact}(?![\\p{L}\\p{N}])`, "gu"),
+        ` #${at}# `,
+      );
+    });
+  const nights: { city: string; nights: number }[] = [];
+  for (const part of marked.split(/[,;\n]|\band\b|\bthen\b/)) {
+    const city = /#(\d+)#/.exec(part);
+    const number = /\b(\d+|[a-z]+)\s*(?:nights?\b)?/g;
+    let found: number | undefined;
+    for (const match of part.replace(/#\d+#/g, " ").matchAll(number)) {
+      found ??= count(match[1]);
+    }
+    if (city && found !== undefined) {
+      nights.push({ city: names[Number(city[1])], nights: found });
+    }
+  }
+  return nights.length > 0 ? { type: "facts", nights } : NONE;
+}
+
 /** The choices a typed answer names, by label or value. */
 function matchChoices(question: Question, text: string): string[] {
   const parts =
@@ -209,6 +249,8 @@ function readFact(
     }
     case "when":
       return readWhen(text);
+    case "nights":
+      return readNights(question, text);
     case "who": {
       const [tapped] = matchChoices(question, text);
       if (tapped) {

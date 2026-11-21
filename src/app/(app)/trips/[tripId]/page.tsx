@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { NightsSlip } from "@/components/keepsake/answer-slip";
-import { dateRange, nightsBetween } from "@/components/keepsake/format";
+import {
+  dateRange,
+  nightsBetween,
+  tripMonth,
+} from "@/components/keepsake/format";
 import { PlanStateButton } from "@/components/keepsake/plan-state-button";
 import { eyebrow, quiet, sectionTitle } from "@/components/keepsake/styles";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
@@ -12,7 +15,7 @@ import { TripFactsForm } from "@/components/keepsake/trip-facts-form";
 import { TripSoFar } from "@/components/keepsake/trip-so-far";
 import { TripWorkspace } from "@/components/keepsake/trip-workspace";
 import { positionedCities } from "@/features/places/contracts";
-import { getTrip } from "@/features/trips";
+import { getTrip, todayIn } from "@/features/trips";
 import { requireUser } from "@/lib/authorization";
 import { loadConversation } from "@/use-cases/conversation";
 import { loadPlan } from "@/use-cases/plan";
@@ -51,6 +54,11 @@ export default async function TripPage({
     facts.startDate && facts.endDate
       ? nightsBetween(facts.startDate, facts.endDate)
       : facts.lengthNights;
+  const ticket = commitments
+    .flatMap((item) =>
+      item.kind === "TRANSPORT" && item.date ? [item.date] : [],
+    )
+    .sort()[0];
   const ask = conversation && (
     <TripConversation
       key={trip.id}
@@ -58,6 +66,12 @@ export default async function TripPage({
       revision={trip.revision}
       initial={conversation}
       readOnly={trip.archived}
+      month={tripMonth(
+        facts.startDate,
+        ticket ?? null,
+        facts.timeOfYear,
+        todayIn(facts.cities[0]?.city.timeZone ?? null),
+      )}
     />
   );
 
@@ -121,21 +135,8 @@ export default async function TripPage({
                 asking={conversation?.waiting?.topic ?? null}
               />
             }
-            nightsSlip={
-              !trip.archived &&
-              facts.cities.length > 1 &&
-              nights !== null &&
-              nights >= facts.cities.length && (
-                <NightsSlip
-                  key={trip.revision}
-                  tripId={trip.id}
-                  revision={trip.revision}
-                  cities={facts.cities}
-                  total={nights}
-                  startDate={facts.startDate}
-                />
-              )
-            }
+            // Plan blockers wait until the conversation has nothing left to ask.
+            asking={Boolean(conversation?.waiting)}
           />
         </div>
       ) : (

@@ -16,6 +16,8 @@ import { CURRENCIES } from "@/lib/currency";
 export const FACT_TOPICS = [
   "where",
   "when",
+  // Asked only of a trip with several cities and a known length (2B).
+  "nights",
   "who",
   "budget",
   "firmness",
@@ -53,7 +55,40 @@ export type Question = {
    * to confirm it instead of asking from scratch (TB-AGT-06).
    */
   remembered?: string[];
+  /** Where a fact question sits among the trip's questions: "3 of 8". */
+  step?: { at: number; of: number };
+  /** The nights question: the cities in order, the nights each already has, and the trip's nights. */
+  share?: {
+    cities: { name: string; nights: number | null }[];
+    total: number;
+    startDate: string | null;
+  };
 };
+
+/**
+ * The trip's nights shared among its cities, at least one each: nights a
+ * city already has are kept while the rest can still be shared; the rest is
+ * split evenly, the earlier cities taking any extra. Null when there are
+ * fewer nights than cities.
+ */
+export function shareNights(
+  set: (number | null)[],
+  total: number,
+): number[] | null {
+  if (total < set.length) return null;
+  const even = (count: number, nights: number) =>
+    Array.from(
+      { length: count },
+      (_, index) =>
+        Math.floor(nights / count) + (index < nights % count ? 1 : 0),
+    );
+  const open = set.filter((nights) => nights === null).length;
+  const rest =
+    total - set.reduce<number>((sum, nights) => sum + (nights ?? 0), 0);
+  if (open === 0 ? rest !== 0 : rest < open) return even(set.length, total);
+  const split = even(open, rest);
+  return set.map((nights) => nights ?? split.shift()!);
+}
 
 /**
  * What the script goes by: the traveller's taste for this trip, by topic, and
@@ -91,6 +126,16 @@ export const intentSchema = z.discriminatedUnion("type", [
     datesFirmness: z.enum(["FIXED", "FLEXIBLE"]).optional(),
     budgetFirmness: z.enum(["FIXED", "FLEXIBLE"]).optional(),
     purpose: text(120).optional(),
+    /** The nights in each city, by name as typed: "four in Lisbon, two in Porto". */
+    nights: z
+      .array(
+        z.object({
+          city: text(80),
+          nights: z.number().int().min(0).max(90),
+        }),
+      )
+      .max(12)
+      .optional(),
   }),
   z.object({
     type: z.literal("taste"),
@@ -177,7 +222,8 @@ export const turnSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("answer"),
     topic: z.enum(ALL_TOPICS),
-    values: z.array(text(80)).min(1).max(8),
+    // Up to 12: the nights question sends one value per city.
+    values: z.array(text(80)).min(1).max(12),
   }),
   z.object({
     type: z.literal("skip"),

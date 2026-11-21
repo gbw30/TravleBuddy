@@ -80,7 +80,7 @@ export function TripWorkspace({
   slot,
   ask,
   tripSoFar,
-  nightsSlip,
+  asking = false,
 }: {
   tripId: string;
   revision: number;
@@ -92,8 +92,8 @@ export function TripWorkspace({
   ask?: ReactNode;
   /** The right column while no day can be laid out yet. */
   tripSoFar?: ReactNode;
-  /** The slip that shares the nights among the cities, when the plan waits for them. */
-  nightsSlip?: ReactNode;
+  /** The conversation is waiting on a question: what the plan still needs is not said beside it. */
+  asking?: boolean;
 }) {
   // Not a draft: every action answers with the server's plan, which replaces this copy.
   const [plan, setPlan] = useState(initial);
@@ -378,10 +378,6 @@ export function TripWorkspace({
   }
 
   const blocked = view.blockers.length > 0;
-  // What the agent still needs, said in words; the nights have their own slip.
-  const missing = view.blockers.filter(
-    (blocker) => !(blocker === "nights" && nightsSlip),
-  );
   const slots = view.days
     .flatMap((day) => day.entries)
     .filter((entry) => entry.type === "open" || entry.type === "place");
@@ -440,31 +436,23 @@ export function TripWorkspace({
         <div className="min-w-0 space-y-12">
           {ask}
           {blocked ? (
-            <div className="space-y-8">
-              {missing.length > 0 && (
-                <div className="max-w-[620px]">
-                  <AgentMessage>
-                    Before I can lay out the days, I need to know{" "}
-                    {missing
-                      .map((blocker) => blockerWord[blocker])
-                      .join(" and ")}
-                    . Fill it in under{" "}
-                    <a href="#facts-heading" className={quiet}>
-                      the facts
-                    </a>{" "}
-                    below and I will start proposing places.
-                  </AgentMessage>
-                </div>
-              )}
-              {nightsSlip && view.blockers.includes("nights") && (
-                <div className="space-y-5">
-                  <h2 className="text-[32px] leading-[1.06] tracking-[-0.03em] text-balance md:text-[46px]">
-                    How many nights in <em>each city?</em>
-                  </h2>
-                  {nightsSlip}
-                </div>
-              )}
-            </div>
+            // While a question waits, the conversation is asking for what is
+            // missing; the trip so far shows it on the sheet.
+            !asking && (
+              <div className="max-w-[620px]">
+                <AgentMessage>
+                  Before I can lay out the days, I need to know{" "}
+                  {view.blockers
+                    .map((blocker) => blockerWord[blocker])
+                    .join(" and ")}
+                  . Fill it in under{" "}
+                  <a href="#facts-heading" className={quiet}>
+                    the facts
+                  </a>{" "}
+                  below and I will start proposing places.
+                </AgentMessage>
+              </div>
+            )
           ) : (
             <>
               <div className="space-y-5">
