@@ -4,12 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { QUESTIONS } from "../script";
 import { costUsd, monthlyCapUsd, underCap, usageMonth } from "./budget";
 import { aiMode, modelCall, type ModelCall } from "./mode";
-import {
-  MODEL,
-  readTypedInput,
-  REPLY_FORMAT,
-  type TypedInput,
-} from "./read-typed";
+import { MODEL, readTypedInput, type TypedInput } from "./read-typed";
 
 const env = (values: Record<string, string>) => values as NodeJS.ProcessEnv;
 
@@ -111,7 +106,8 @@ describe("reading a typed message with the model", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].model).toBe(MODEL);
     expect(MODEL).toBe("claude-haiku-5-5");
-    expect(sent[0].output_config?.format).toBe(REPLY_FORMAT);
+    expect(sent[0].output_config?.format).toBeUndefined();
+    expect(sent[0].output_config?.effort).toBe("low");
   });
 
   it("reads a general statement about the traveller, with whether it is a rule", async () => {
@@ -228,26 +224,33 @@ describe("reading a typed message with the model", () => {
     expect(await readTypedInput(input(), call)).toEqual({ status: "failed" });
   });
 
-  it("sends a schema inside the limits of structured outputs", () => {
-    // 24 optional properties and 16 unions at most; the root must be an object.
-    let optional = 0;
-    let unions = 0;
-    const walk = (node: unknown) => {
-      if (Array.isArray(node)) return node.forEach(walk);
-      if (!node || typeof node !== "object") return;
-      const schema = node as Record<string, unknown>;
-      if (schema.anyOf) unions += 1;
-      if (schema.type === "object") {
-        expect(schema.additionalProperties).toBe(false);
-        const properties = Object.keys((schema.properties ?? {}) as object);
-        optional +=
-          properties.length - ((schema.required as string[]) ?? []).length;
-      }
-      Object.values(schema).forEach(walk);
-    };
-    walk(REPLY_FORMAT.schema);
-    expect(REPLY_FORMAT.schema.type).toBe("object");
-    expect(optional).toBeLessThanOrEqual(24);
-    expect(unions).toBeLessThanOrEqual(16);
+  it("puts the reply's JSON Schema in the instructions", async () => {
+    const { call, sent } = standIn({ intent: { type: "none" } });
+    await readTypedInput(input(), call);
+    const system = String(sent[0].system);
+    expect(system).toContain("no prose and no code fence");
+    expect(system).toContain('"statement"');
+    expect(system).toContain('"$schema"');
+  });
+
+  it("reads a reply wrapped in a code fence", async () => {
+    const fenced = '```json\n{"intent":{"type":"none"}}\n```';
+    expect(await readTypedInput(input(), standIn(fenced).call)).toEqual({
+      status: "read",
+      intent: { type: "none" },
+      usage,
+    });
+  });
+
+  it("discards prose with no JSON, and a reply with a wrong field type", async () => {
+    for (const reply of [
+      "Sorry, I cannot help with that.",
+      { intent: { type: "facts", adults: "two" } },
+    ]) {
+      expect(await readTypedInput(input(), standIn(reply).call)).toEqual({
+        status: "discarded",
+        usage,
+      });
+    }
   });
 });

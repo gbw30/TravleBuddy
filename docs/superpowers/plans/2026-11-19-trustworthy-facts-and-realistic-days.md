@@ -27,10 +27,10 @@ The milestone branch is `milestone/9-trustworthy-wording`. It exists at `9a06c3e
 | 8. Where you stay                         | `feature/m9-stay`              | TB-FIX-07, TB-ITN-22, TB-ITN-06                                  | #88          |
 | 9. The private record of card reasons     | `feature/m9-reason-record`     | TB-RSN-03, TB-TRU-02, TB-CRD-03                                  | #93          |
 | 10. The private record of agent messages  | `feature/m9-message-record`    | TB-RSN-01, TB-TRU-02, TB-QPL-10                                  | #95          |
-| 11. The wording check, and reasons worded | `feature/m9-word-reasons`      | TB-RSN-03, TB-TRU-03, TB-TRU-04, TB-AGT-15, TB-SYS-10, TB-SYS-11 |              |
-| 12. Replies and confirmations worded      | `feature/m9-word-replies`      | TB-TRU-03, TB-AGT-15, TB-SYS-10, TB-SYS-11                       |              |
-| 13. Proposal messages worded              | `feature/m9-word-proposals`    | TB-AGT-09, TB-TRU-03                                             |              |
-| 14. Quick plan report worded              | `feature/m9-word-report`       | TB-QPL-10, TB-TRU-03                                             |              |
+| 11. The wording check, and reasons worded | `feature/m9-word-reasons`      | TB-RSN-03, TB-TRU-03, TB-TRU-04, TB-AGT-15, TB-SYS-10, TB-SYS-11 | #97          |
+| 12. Replies and confirmations worded      | `feature/m9-word-replies`      | TB-TRU-03, TB-AGT-15, TB-SYS-10, TB-SYS-11                       | #99          |
+| 13. Proposal messages worded              | `feature/m9-word-replies`      | TB-AGT-09, TB-TRU-03                                             | #99          |
+| 14. Quick plan report worded              | `feature/m9-word-replies`      | TB-QPL-10, TB-TRU-03                                             | #99          |
 | 15. Evidence                              | `feature/m9-evidence`          | all of the above, re-checked                                     |              |
 | 16. The rest of the review                | `feature/m9-day-order`         | TB-ITN-06, TB-ITN-21 to 24, TB-FIX-07, TB-TRU-05, TB-SYS-15      | #90          |
 | 17. Traveller choices                     | `feature/m9-traveller-choices` | TB-ITN-21, TB-FIX-08, TB-CRD-13                                  | #92          |
@@ -653,6 +653,12 @@ The developer approved five changes to speed up the remaining pieces:
 - **End-to-end tests.** The local `@critical` run happens only for pieces that touch those journeys.
 - **Pieces 12 to 14.** They are built together on one branch and merged by one pull request.
 - **Worktrees.** Independent pieces build side by side, each in its own worktree outside the repository folder. Track A, in the main checkout: 18, 19, 21, 22. Track B, in a worktree: 9, 10, 11, then 12 to 14, then 15. Each track uses its own dev-server port: 3100 for A, 3101 for B.
+
+**Streamlined (developer, 2026-11-21, later the same day).** Per-piece time went to fix rounds, full local checks and builders' full runs, not to pull requests (about two minutes each). So from piece 22 on:
+
+- **No more feature branches.** Pieces are committed straight to `milestone/9-trustworthy-wording`, with their requirement IDs in the commit messages; the remaining table rows record commit ranges, not pull request numbers. Piece 22a, already on `feature/m9-trip-page`, joins the milestone by one local merge.
+- **Selective checks.** Each change runs `scripts/changed-checks.sh`: lint on the changed files, the type check, and the related tests; the sample travellers, design checks and `@critical` only when the change can affect them. `Verify` runs on each push to the milestone branch. Everything runs in full before the pull request into `main`.
+- **Reviews for risky pieces only.** 22b (the trip page) keeps its review; 15 (evidence) goes straight to the final whole-branch review.
 
 ## Waiting for the developer
 
