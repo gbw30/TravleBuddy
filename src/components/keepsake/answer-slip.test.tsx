@@ -69,6 +69,22 @@ describe("the nights strip (2B)", () => {
       /aria-label="One night more in Lisbon" aria-disabled="false"/,
     );
     expect(html).not.toMatch(/disabled=""/);
+    // A press at the limit does nothing; the other button still steps.
+    const onLess = vi.fn();
+    const onMore = vi.fn();
+    const tree = Stepper({
+      name: "Lisbon",
+      value: 1,
+      canLess: false,
+      canMore: true,
+      onLess,
+      onMore,
+    });
+    const [less, , more] = tree.props.children[1].props.children;
+    less.props.onClick();
+    more.props.onClick();
+    expect(onLess).not.toHaveBeenCalled();
+    expect(onMore).toHaveBeenCalledOnce();
     expect(html).toMatch(
       /aria-live="polite"[^>]*>1<span class="sr-only"> night in Lisbon/,
     );
