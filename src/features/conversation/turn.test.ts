@@ -331,8 +331,68 @@ describe("the nights in each city (2B)", () => {
           ],
         },
       },
-      says: "I split the nights evenly: 2 in Lisbon, 2 in Porto and 2 in Faro. Change it under the facts.",
+      says: "The nights you set did not fit the trip, so I split them all evenly: 2 in Lisbon, 2 in Porto and 2 in Faro. Change it under the facts.",
     });
+    // A set value that happens to match the fresh split is no reason to say
+    // "kept" while another set value is dropped.
+    const dropped = {
+      ...facts,
+      cities: [
+        { city: place("Lisbon"), nights: 2 },
+        { city: place("Porto"), nights: null },
+        { city: place("Faro"), nights: 9 },
+      ],
+    };
+    expect(
+      run(
+        { type: "skip" },
+        { waiting, trip: { facts: dropped, commitments: [] } },
+      ).says,
+    ).toBe(
+      "The nights you set did not fit the trip, so I split them all evenly: 2 in Lisbon, 2 in Porto and 2 in Faro. Change it under the facts.",
+    );
+  });
+
+  it("sets the nights aside, and says so, when they cannot be split", () => {
+    // 200 nights over two cities would put 100 in each, past the 90 a city may have.
+    const long = {
+      ...facts,
+      startDate: null,
+      endDate: null,
+      lengthNights: 200,
+      timeOfYear: 4,
+    };
+    expect(
+      run(
+        { type: "skip" },
+        { waiting, trip: { facts: long, commitments: [] } },
+      ),
+    ).toEqual({
+      change: { type: "skip_fact", topic: "nights" },
+      says: "I could not split the nights between the cities, so I left them unset. Set them under the facts.",
+    });
+  });
+
+  it("never rewords what it says about the nights: each sentence names the facts or asks again", () => {
+    const fixedOnly = (decision: { sentences?: { fixed?: boolean }[] }) =>
+      decision.sentences?.every((said) => said.fixed === true);
+    expect(fixedOnly(runFull({ type: "skip" }, { waiting, trip }))).toBe(true);
+    for (const pairs of [
+      [["Lisbon", 4]],
+      [
+        ["Lisbon", 4],
+        ["Porto", 3],
+      ],
+      [
+        ["Lisbon", 3],
+        ["Porto", 2],
+        ["Faro", 1],
+      ],
+    ] as [string, number][][]) {
+      expect(fixedOnly(runFull(nights(...pairs), { waiting, trip }))).toBe(
+        true,
+      );
+    }
   });
 
   it("saves nights that name every city and add up to the trip", () => {
@@ -460,9 +520,7 @@ describe("facts", () => {
         ],
       },
     });
-    expect(decision.says).toBe(
-      "Got it: Tokyo, Japan, then Kyoto, Japan. Set the nights in each city under the facts.",
-    );
+    expect(decision.says).toBe("Got it: Tokyo, Japan, then Kyoto, Japan.");
   });
 
   it("saves no city when one of them was not found, and says which", () => {

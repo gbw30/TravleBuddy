@@ -276,19 +276,42 @@ function skipNights(trip: Trip): Decision {
     tripFactsSchema.safeParse({
       cities: cities.map((stay, index) => ({ ...stay, nights: split[index] })),
     });
-  if (!split || !checked?.success) return skip(QUESTIONS.nights);
-  // Set nights that no longer fit are shared out afresh; only say "kept" when some survive.
-  const kept = cities.some(
-    (stay, index) => stay.nights !== null && stay.nights === split[index],
-  );
+  // Nothing is split when it cannot be (a city would pass 90 nights): the
+  // question is set aside and the agent says so, not that it split them.
+  if (!split || !checked?.success) {
+    return {
+      change: { type: "skip_fact", topic: "nights" },
+      ...reply(
+        fixed(
+          "skip-nights-unsplit",
+          "I could not split the nights between the cities, so I left them unset. Set them under the facts.",
+        ),
+      ),
+    };
+  }
+  const set = cities.filter((stay) => stay.nights !== null);
+  const how =
+    set.length === 0
+      ? "even"
+      : cities.every(
+            (stay, index) =>
+              stay.nights === null || stay.nights === split[index],
+          )
+        ? "kept"
+        : "afresh";
+  const says = {
+    even: "I split the nights evenly: {split}. Change it under the facts.",
+    kept: "I kept the nights you set and split the rest evenly: {split}. Change it under the facts.",
+    afresh:
+      "The nights you set did not fit the trip, so I split them all evenly: {split}. Change it under the facts.",
+  }[how];
   return {
     change: { type: "facts", facts: checked.data },
     ...reply(
-      sentence(
-        kept ? "skip-nights-kept" : "skip-nights",
-        kept
-          ? "I kept the nights you set and split the rest evenly: {split}. Change it under the facts."
-          : "I split the nights evenly: {split}. Change it under the facts.",
+      // Names the facts label, so it is never reworded.
+      fixedSentence(
+        how === "even" ? "skip-nights" : `skip-nights-${how}`,
+        says,
         [
           computed(
             "split",
@@ -323,7 +346,7 @@ function nightsFor(
   });
   const missing = cities.filter((stay) => stay.nights === null);
   if (missing.length > 0) {
-    return sentence(
+    return fixedSentence(
       "nights-missing",
       "I need the nights in {names} as well. Please give a number for every city.",
       [
@@ -337,7 +360,7 @@ function nightsFor(
     );
   }
   if (left.length > 0) {
-    return sentence(
+    return fixedSentence(
       "nights-unknown-city",
       "I could not match {names} to a city of this trip. Please give the nights again.",
       [told("names", list(left.map((item) => item.city)))],
@@ -352,7 +375,7 @@ function nightsFor(
   const total = tripNights(facts);
   const sum = cities.reduce((all, stay) => all + stay.nights!, 0);
   if (total !== null && sum !== total) {
-    return sentence(
+    return fixedSentence(
       "nights-total",
       "Those add up to {sum}, but the trip has {total}. Please give them again.",
       [
@@ -469,15 +492,8 @@ function facts(
           ),
         );
       } else {
+        // Several cities: the nights question follows once the length is known.
         input.cities = cities.map((city) => ({ city: city!, nights: null }));
-        if (cities.length > 1) {
-          notes.push(
-            fixed(
-              "facts-cities-nights",
-              "Set the nights in each city under the facts.",
-            ),
-          );
-        }
       }
     }
   }
