@@ -15,7 +15,7 @@ export function ratingLabel(rating: number | null): string {
 }
 
 // The article is the white print; the photo and caption turn over inside it.
-const face = "[grid-area:1/1] block min-w-0 [backface-visibility:hidden]";
+const face = "block min-w-0 [backface-visibility:hidden]";
 
 export function Postcard({
   place,
@@ -48,9 +48,12 @@ export function Postcard({
         className="block w-full flex-1 cursor-pointer text-left text-ink [perspective:1000px]"
       >
         <span
-          className={`grid h-full transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+          className={`relative grid h-full transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
         >
-          <span aria-hidden={flipped} className={`${face} relative bg-card`}>
+          <span
+            aria-hidden={flipped}
+            className={`${face} relative bg-card [grid-area:1/1]`}
+          >
             <PlaceArt
               place={place}
               showPhoto={showPhoto}
@@ -78,9 +81,12 @@ export function Postcard({
               </span>
             </span>
           </span>
+          {/* The card is as tall as its front; the back takes room only
+              once turned, so a long reason never stretches the front. */}
           <span
             aria-hidden={!flipped}
-            className={`${face} rounded-[2px] bg-stamp-paper bg-[repeating-linear-gradient(180deg,transparent_0_27px,rgb(29_26_22/0.1)_27px_28px)] [transform:rotateY(180deg)]`}
+            data-qa="postcard-back"
+            className={`${face} ${flipped ? "[grid-area:1/1]" : "absolute inset-0 overflow-hidden"} rounded-[2px] bg-stamp-paper bg-[repeating-linear-gradient(180deg,transparent_0_27px,rgb(29_26_22/0.1)_27px_28px)] [transform:rotateY(180deg)]`}
           >
             <span
               id={backId}
