@@ -67,6 +67,23 @@ const fan =
   "flex w-[84%] shrink-0 snap-start flex-col sm:w-auto sm:nth-1:translate-x-2.5 sm:nth-1:translate-y-3.5 sm:nth-1:-rotate-[2.2deg] sm:nth-2:relative sm:nth-2:z-[2] sm:nth-2:-translate-y-1.5 sm:nth-3:-translate-x-2.5 sm:nth-3:translate-y-4 sm:nth-3:rotate-2";
 
 /**
+ * What the workspace does when the page brings a new plan. A day named in the
+ * conversation (a new `slot`) shows that slot's plan at once, so the slot
+ * before it is never left on screen, and reads its cards; any other change
+ * reads the plan again for the slot the traveller is on.
+ */
+export function onNewPage(
+  shownSlot: string | undefined,
+  slot: string | undefined,
+  initial: PlanSnapshot,
+  wanted: string | null,
+): { show: PlanSnapshot | null; read: string | null } {
+  return shownSlot !== slot
+    ? { show: initial, read: slot ?? null }
+    : { show: null, read: wanted };
+}
+
+/**
  * The planning workspace (PRD 6) on the desk (D1): the question or the cards
  * for the slot being chosen on the left, and on the right the itinerary as a
  * paper sheet, from the first question to the last pick. The server holds the
@@ -194,13 +211,19 @@ export function TripWorkspace({
   useEffect(() => {
     if (shown.current === initial) return;
     shown.current = initial;
-    const moved = shownSlot.current !== slot;
+    const next = onNewPage(shownSlot.current, slot, initial, wanted.current);
     shownSlot.current = slot;
-    if (moved) {
+    if (next.show) {
+      // What belonged to the slot before goes with it, as a remount did.
+      show(next.show);
       setDiscarding(null);
       setFound(null);
+      setProblem(null);
+      setHeard(null);
+      setRemoved(null);
+      setSearchNote("");
     }
-    void refresh(moved ? (slot ?? null) : wanted.current);
+    void refresh(next.read);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the page brings new data
   }, [initial]);
 
