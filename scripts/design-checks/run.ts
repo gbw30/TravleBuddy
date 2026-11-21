@@ -101,6 +101,14 @@ async function unfoldDays(page: Page) {
   }
 }
 
+/** Opens a place's row options, where its Details, Swap, Move, Length and Remove wait. */
+async function openRowTools(page: Page, name: string) {
+  const tools = page.getByRole("button", { name: `Options for ${name}` });
+  if ((await tools.first().getAttribute("aria-expanded")) !== "true") {
+    await tools.first().click();
+  }
+}
+
 /** Opens the trip at a slot that has cards to show. */
 async function showCards(page: Page, call: Call, tripId: string) {
   const plan: PlanSnapshot = (await call("get", `/trips/${tripId}/plan`)).json
@@ -709,6 +717,48 @@ async function motionRows(
   ];
 }
 
+/**
+ * A place's row keeps its menus behind one button (TB-ITN-09); Enter opens
+ * it, and Tab reaches each menu in turn.
+ */
+async function rowToolsByKeyboard(page: Page, name: string): Promise<Row> {
+  const problems: string[] = [];
+  await unfoldDays(page);
+  const tools = page.getByRole("button", { name: `Options for ${name}` });
+  await tools.first().focus();
+  await page.keyboard.press("Enter");
+  if ((await tools.first().getAttribute("aria-expanded")) !== "true") {
+    problems.push(`Enter on “Options for ${name}” did not open them`);
+  }
+  const reached: string[] = [];
+  for (let press = 0; press < 6; press += 1) {
+    await page.keyboard.press("Tab");
+    reached.push(
+      await page.evaluate(
+        () => document.activeElement?.getAttribute("aria-label") ?? "",
+      ),
+    );
+  }
+  for (const label of [
+    `Details for ${name}`,
+    `Swap ${name}`,
+    `Move ${name} to…`,
+    `Visit length for ${name}`,
+    `Remove ${name}`,
+  ]) {
+    if (!reached.includes(label)) problems.push(`Tab did not reach “${label}”`);
+  }
+  await tools.first().focus();
+  await page.keyboard.press("Enter");
+  return row(
+    "Trip",
+    "A place's row menus open and are walked with the keyboard",
+    "TB-ITN-09",
+    problems,
+    "Enter on the row's options opens them; Tab reaches Details, Swap, Move, Length and Remove",
+  );
+}
+
 /** Three actions done with the keyboard alone: a card, a slider, a step. */
 async function keyboardActions(
   page: Page,
@@ -747,6 +797,7 @@ async function keyboardActions(
     }
     if (!landed)
       problems.push(`Enter on “Pick ${name}” did not put it in the plan`);
+    else rows.push(await rowToolsByKeyboard(page, name));
   } else {
     problems.push("no cards were offered, so nothing could be checked");
   }
@@ -1001,6 +1052,7 @@ async function checkItYourself(
 
   await open(page, `/trips/${data.kyoto}`);
   await unfoldDays(page);
+  await openRowTools(page, name);
   await page.getByRole("button", { name: `Details for ${name}` }).click();
   const dialog = page.getByRole("dialog");
   const maps = dialog.getByRole("link", {
@@ -1244,6 +1296,7 @@ async function removeOwnPlace(
   const name = "Walk Test Gallery";
   await open(page, `/trips/${data.kyoto}`);
   await unfoldDays(page);
+  await openRowTools(page, name);
   await page.getByRole("button", { name: `Details for ${name}` }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Remove this place" }).click();
@@ -1300,13 +1353,9 @@ async function dragMove(page: Page, call: Call, data: Data): Promise<Row[]> {
       problems.push("the page lists a different number of items than the plan");
     } else {
       const name = plan.chosen[source.placeId]?.name;
-      // A traveller grabs the row by the place's name. In the desk's narrow
-      // sheet the row's middle is its "Move to" menu, and a press on a
-      // <select> opens it instead of starting a drag.
-      const handle = name
-        ? items.nth(from).getByText(name, { exact: true }).first()
-        : items.nth(from);
-      await handle.dragTo(items.nth(to));
+      // The row is pressed in its middle, as a traveller grabs it: its menus
+      // wait behind its options button, out of the way of a drag.
+      await items.nth(from).dragTo(items.nth(to));
       let moved = false;
       for (let attempt = 0; attempt < 20 && !moved; attempt += 1) {
         await page.waitForTimeout(500);

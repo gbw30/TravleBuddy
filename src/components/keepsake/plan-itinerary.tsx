@@ -6,7 +6,7 @@ import {
   type PlanView,
   type TravelLeg,
 } from "@/features/itinerary/contracts";
-import { walkWords } from "@/features/places/contracts";
+import { kindLabel, walkWords } from "@/features/places/contracts";
 import { windowWords } from "@/features/trips/contracts";
 import type { CardDto } from "@/features/recommendations/contracts";
 
@@ -17,6 +17,7 @@ import { DayStamp } from "./day-stamp";
 import { dayLabel, shortDayLabel, weekdayName } from "./format";
 import { ItineraryRow } from "./itinerary-row";
 import { MoveMenu } from "./move-menu";
+import { RowTools } from "./row-tools";
 import { eyebrow, field, quiet } from "./styles";
 import { TicketStub } from "./ticket-stub";
 import { WindowRow } from "./window-row";
@@ -407,11 +408,12 @@ export function PlanItinerary({
                         : null
                     }
                   >
-                    <span className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="font-sans text-xs text-muted">
-                        {hours(entry.minutes)}
-                        {entry.minutesEstimated ? " (estimate)" : ""}
-                      </span>
+                    <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[12.5px] text-muted">
+                      {card && `${kindLabel(card.kind)} · `}
+                      {hours(entry.minutes)}
+                      {entry.minutesEstimated ? " (estimate)" : ""}
+                    </span>
+                    <RowTools name={card?.name ?? "this place"}>
                       <button
                         type="button"
                         className={quiet}
@@ -468,7 +470,7 @@ export function PlanItinerary({
                           </button>
                         </>
                       )}
-                    </span>
+                    </RowTools>
                   </ItineraryRow>
                 ) : (
                   <ItineraryRow

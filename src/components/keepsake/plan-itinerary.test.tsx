@@ -235,6 +235,19 @@ describe("PlanItinerary", () => {
     }
   });
 
+  it("keeps a place's row compact: its changes wait behind one button, still in the page", () => {
+    const html = render();
+    expect(html).toContain("Museum · 2 h (estimate)");
+    const tools = html.match(
+      /<button[^>]*aria-expanded="false"[^>]*aria-label="Options for Tokyo National Museum"[^>]*>[\s\S]*?<\/button><span id="([^"]+)" hidden=""/,
+    );
+    expect(tools).not.toBeNull();
+    // The menus are in the hidden part, out of the row's middle.
+    const hidden = html.slice(html.indexOf(`id="${tools![1]}"`));
+    expect(hidden).toContain("Move Tokyo National Museum to…");
+    expect(hidden).toContain("Details for Tokyo National Museum");
+  });
+
   it("marks the open slot being chosen, and offers the others", () => {
     const html = render();
     expect(html).toContain("choosing now");
