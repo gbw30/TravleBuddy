@@ -14,6 +14,7 @@ import { callApi } from "@/lib/trip-api";
 
 import { Stamp } from "./day-stamp";
 import { NoteChip } from "./note-chip";
+import { ProgressSteps } from "./progress-steps";
 import {
   button,
   buttonArrow,
@@ -133,32 +134,12 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
           will rebuild around it.
         </p>
 
-        <ol
-          aria-label="Progress"
-          className="rise mt-10 flex items-center gap-1 text-[12.5px] whitespace-nowrap text-muted sm:gap-3.5 sm:text-[13.5px]"
+        <ProgressSteps
+          steps={["Tickets", "How to plan", "Begin"]}
+          current={1}
+          className="rise mt-10"
           style={rise(3)}
-        >
-          {["Tickets", "How to plan", "Begin"].map((step, index) => (
-            <li
-              key={step}
-              aria-current={index === 1 ? "step" : undefined}
-              className="flex items-center gap-1 aria-[current=step]:font-medium aria-[current=step]:text-ink sm:gap-3.5"
-            >
-              {index > 0 && (
-                <span
-                  aria-hidden
-                  className={`h-[1.5px] w-2 sm:w-14 ${index === 1 ? "bg-ink" : "bg-ink/20"}`}
-                />
-              )}
-              <span
-                className={`grid size-[22px] shrink-0 sm:size-[26px] place-items-center rounded-full font-mono text-[11px] ${index === 0 ? "bg-ink text-paper" : index === 1 ? "shadow-[inset_0_0_0_1.5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.25)]"}`}
-              >
-                {index === 0 ? "✓" : index + 1}
-              </span>
-              {step}
-            </li>
-          ))}
-        </ol>
+        />
 
         <section
           aria-label="Your tickets"
