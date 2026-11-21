@@ -305,6 +305,34 @@ describe("the nights in each city (2B)", () => {
     ).toBe(
       "I kept the nights you set and split the rest evenly: 5 in Lisbon and 1 in Porto. Change it under the facts.",
     );
+    // Nights set that leave too few for the rest are shared out afresh, and
+    // the agent does not claim to have kept them.
+    const three = {
+      ...facts,
+      cities: [
+        { city: place("Lisbon"), nights: 5 },
+        { city: place("Porto"), nights: null },
+        { city: place("Faro"), nights: null },
+      ],
+    };
+    expect(
+      run(
+        { type: "skip" },
+        { waiting, trip: { facts: three, commitments: [] } },
+      ),
+    ).toEqual({
+      change: {
+        type: "facts",
+        facts: {
+          cities: [
+            { city: place("Lisbon"), nights: 2 },
+            { city: place("Porto"), nights: 2 },
+            { city: place("Faro"), nights: 2 },
+          ],
+        },
+      },
+      says: "I split the nights evenly: 2 in Lisbon, 2 in Porto and 2 in Faro. Change it under the facts.",
+    });
   });
 
   it("saves nights that name every city and add up to the trip", () => {

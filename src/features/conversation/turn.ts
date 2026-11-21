@@ -277,7 +277,10 @@ function skipNights(trip: Trip): Decision {
       cities: cities.map((stay, index) => ({ ...stay, nights: split[index] })),
     });
   if (!split || !checked?.success) return skip(QUESTIONS.nights);
-  const kept = cities.some((stay) => stay.nights !== null);
+  // Set nights that no longer fit are shared out afresh; only say "kept" when some survive.
+  const kept = cities.some(
+    (stay, index) => stay.nights !== null && stay.nights === split[index],
+  );
   return {
     change: { type: "facts", facts: checked.data },
     ...reply(
