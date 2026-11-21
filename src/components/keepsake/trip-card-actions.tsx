@@ -13,10 +13,12 @@ type Trip = { id: string; title: string; revision: number; archived: boolean };
 export function TripCardActions({
   trip,
   afterDelete,
+  className = "mt-2",
 }: {
   trip: Trip;
   /** Where to go once the trip is deleted, when the page showing it is the trip itself. */
   afterDelete?: string;
+  className?: string;
 }) {
   const router = useRouter();
   const confirm = useRef<HTMLDialogElement>(null);
@@ -46,7 +48,7 @@ export function TripCardActions({
   }
 
   return (
-    <div className="mt-2">
+    <div className={className}>
       {renaming ? (
         <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
           <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">

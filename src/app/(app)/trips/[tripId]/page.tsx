@@ -1,18 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { dateRange } from "@/components/keepsake/format";
+import { NightsSlip } from "@/components/keepsake/answer-slip";
+import { dateRange, nightsBetween } from "@/components/keepsake/format";
 import { PlanStateButton } from "@/components/keepsake/plan-state-button";
-import {
-  buttonSecond,
-  eyebrow,
-  pageTitle,
-  sectionTitle,
-} from "@/components/keepsake/styles";
+import { eyebrow, quiet, sectionTitle } from "@/components/keepsake/styles";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
 import { TripCommitments } from "@/components/keepsake/trip-commitments";
 import { TripConversation } from "@/components/keepsake/trip-conversation";
 import { TripFactsForm } from "@/components/keepsake/trip-facts-form";
+import { TripSoFar } from "@/components/keepsake/trip-so-far";
 import { TripWorkspace } from "@/components/keepsake/trip-workspace";
 import { positionedCities } from "@/features/places/contracts";
 import { getTrip } from "@/features/trips";
@@ -50,52 +47,62 @@ export default async function TripPage({
       ? await loadConversation(userId, tripId)
       : null;
 
-  return (
-    <main className="py-10 md:py-14">
-      <p className={eyebrow}>
-        {trip.archived ? "Archived" : stateLabel[trip.state]} ·{" "}
-        {dateRange(trip.startDate, trip.endDate)}
-      </p>
-      <h1 className={`mt-4 ${pageTitle} [overflow-wrap:anywhere]`}>
-        {trip.title}
-      </h1>
-      <p className="mt-5 max-w-[36rem] text-lg text-ink/80">
-        {trip.archived
-          ? "This trip is archived. Restore it to change anything."
-          : trip.planningMode === "QUICK"
-            ? "You asked me to build this one for you. Tell me the essentials in the trip brief. You can also choose each slot from three places yourself."
-            : "We are planning this one together: for each slot I offer three places, and what you pick lands in the itinerary."}
-      </p>
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
-        {!trip.archived && (
-          <PlanStateButton
-            tripId={trip.id}
-            revision={trip.revision}
-            finished={trip.state !== "planning"}
-          />
-        )}
-        {!trip.archived && (
-          <Link href={`/trips/${trip.id}/brief`} className={buttonSecond}>
-            Open the trip brief
-          </Link>
-        )}
-        <TripCardActions trip={summary} afterDelete="/home" />
-      </div>
+  const nights =
+    facts.startDate && facts.endDate
+      ? nightsBetween(facts.startDate, facts.endDate)
+      : facts.lengthNights;
+  const ask = conversation && (
+    <TripConversation
+      key={trip.id}
+      tripId={trip.id}
+      revision={trip.revision}
+      initial={conversation}
+      readOnly={trip.archived}
+    />
+  );
 
-      {conversation && (
-        <div className="mt-12 border-t border-ink/12 pt-10">
-          <TripConversation
-            key={trip.id}
-            tripId={trip.id}
-            revision={trip.revision}
-            initial={conversation}
-            readOnly={trip.archived}
-          />
+  return (
+    // On a phone the itinerary bar is fixed at the foot; with the layout's
+    // own padding the page ends above it.
+    <main className="pt-8 pb-6 md:pt-12 lg:pb-0">
+      {/* The trip's name is small: the question below is the headline (1B). */}
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="min-w-0">
+          <p className={eyebrow}>
+            {trip.archived ? "Archived" : stateLabel[trip.state]} ·{" "}
+            {dateRange(trip.startDate, trip.endDate)}
+            {nights ? ` · ${nights} ${nights === 1 ? "night" : "nights"}` : ""}
+          </p>
+          <h1 className="mt-2 font-serif text-[21px] leading-[1.15] font-normal tracking-[-0.01em] text-balance [overflow-wrap:anywhere] md:text-[26px]">
+            {trip.title}
+          </h1>
         </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {!trip.archived && (
+            <PlanStateButton
+              tripId={trip.id}
+              revision={trip.revision}
+              finished={trip.state !== "planning"}
+            />
+          )}
+          {!trip.archived && (
+            <Link href={`/trips/${trip.id}/brief`} className={quiet}>
+              Open the trip brief
+            </Link>
+          )}
+          <TripCardActions trip={summary} afterDelete="/home" className="" />
+        </div>
+      </header>
+      {(trip.archived || trip.planningMode === "QUICK") && (
+        <p className="mt-4 max-w-[36rem] text-[15.5px] text-ink/80">
+          {trip.archived
+            ? "This trip is archived. Restore it to change anything."
+            : "You asked me to build this one for you. Tell me the essentials in the trip brief. You can also choose each slot from three places yourself."}
+        </p>
       )}
 
-      {plan && (
-        <div className="mt-12 border-t border-ink/12 pt-10">
+      {plan ? (
+        <div className="mt-6 md:mt-8">
           {/* The workspace stays in place when the trip changes and reads the
               plan again itself. A day named in conversation starts it on that slot. */}
           <TripWorkspace
@@ -104,8 +111,33 @@ export default async function TripPage({
             revision={trip.revision}
             initial={plan}
             readOnly={trip.archived}
+            ask={ask}
+            tripSoFar={
+              <TripSoFar
+                facts={facts}
+                commitments={commitments}
+                asking={conversation?.waiting?.topic ?? null}
+              />
+            }
+            nightsSlip={
+              !trip.archived &&
+              facts.cities.length > 1 &&
+              nights !== null &&
+              nights >= facts.cities.length && (
+                <NightsSlip
+                  key={trip.revision}
+                  tripId={trip.id}
+                  revision={trip.revision}
+                  cities={facts.cities}
+                  total={nights}
+                  startDate={facts.startDate}
+                />
+              )
+            }
           />
         </div>
+      ) : (
+        ask && <div className="mt-10">{ask}</div>
       )}
 
       <div className="mt-16 grid items-start gap-12 border-t border-ink/12 pt-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16">
