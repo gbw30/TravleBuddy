@@ -12,6 +12,7 @@ import {
   monthDays,
   moveLine,
   NightsSlip,
+  nightsSlipKey,
   pickDate,
   Stepper,
   stepNights,
@@ -124,6 +125,31 @@ describe("the nights strip (2B)", () => {
       />,
     );
     expect(kept).toContain('aria-valuetext="Lisbon 5 nights, Porto 2 nights"');
+  });
+
+  it("is drawn afresh when the trip's total, cities or set nights change while the question waits", () => {
+    const share = {
+      cities: [
+        { name: "Lisbon", nights: null },
+        { name: "Porto", nights: null },
+      ],
+      total: 6,
+      startDate: "2027-04-10",
+    };
+    const key = nightsSlipKey(share);
+    // The same share, read again by a page refresh, keeps the strip as it is.
+    expect(nightsSlipKey({ ...share, cities: [...share.cities] })).toBe(key);
+    expect(nightsSlipKey({ ...share, startDate: "2027-04-11" })).toBe(key);
+    // A new total, one city fewer, another city, or a city's nights set in
+    // the facts form each give a new strip, opened from the new share.
+    for (const changed of [
+      { ...share, total: 7 },
+      { ...share, cities: share.cities.slice(0, 1) },
+      { ...share, cities: [share.cities[0], { name: "Faro", nights: null }] },
+      { ...share, cities: [{ name: "Lisbon", nights: 4 }, share.cities[1]] },
+    ]) {
+      expect(nightsSlipKey(changed)).not.toBe(key);
+    }
   });
 
   it("is the tap answer to the nights question, read by the same rule as typing", () => {

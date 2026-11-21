@@ -2,7 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { shareNights } from "@/features/conversation/contracts";
+import { shareNights, type Question } from "@/features/conversation/contracts";
 import { DATES_ORDER_MESSAGE } from "@/features/trips/contracts";
 
 import { addDays, nightsBetween, shortDayLabel } from "./format";
@@ -126,6 +126,15 @@ export function Stepper({
       </span>
     </span>
   );
+}
+
+/**
+ * The key a nights strip is drawn under. The strip keeps the nights it was
+ * opened with, so a change to the trip's total, its cities or the nights they
+ * have (saved in the facts form while the question waits) draws it afresh.
+ */
+export function nightsSlipKey(share: NonNullable<Question["share"]>): string {
+  return `${share.total}:${share.cities.map((city) => `${city.name}=${city.nights ?? ""}`).join("|")}`;
 }
 
 /**

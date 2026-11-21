@@ -19,7 +19,12 @@ import {
 } from "@/features/conversation/contracts";
 import { changeTrip } from "@/lib/trip-api";
 
-import { datesAnswer, DatesSlip, NightsSlip } from "./answer-slip";
+import {
+  datesAnswer,
+  DatesSlip,
+  NightsSlip,
+  nightsSlipKey,
+} from "./answer-slip";
 import { ProgressSteps } from "./progress-steps";
 import { button, chipLarge, quiet } from "./styles";
 
@@ -394,6 +399,7 @@ export function TripConversation({
                   the same rule as a typed answer. */}
               {waiting.share && (
                 <NightsSlip
+                  key={nightsSlipKey(waiting.share)}
                   cities={waiting.share.cities}
                   total={waiting.share.total}
                   startDate={waiting.share.startDate}
