@@ -184,11 +184,12 @@ async function main() {
   type Result = { c: Case; got: string; bad: string[] };
   const results: Result[] = [];
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
-  for (const c of CASES) {
+  for (const [n, c] of CASES.entries()) {
     const call: ModelCall = real
       ? (request) => real!({ ...request, model })
       : standIn(c);
     const reading = await readTypedInput(c.input, call);
+    console.log(`${n + 1}/${CASES.length} ${reading.status}`);
     if (reading.status !== "failed") {
       usage.inputTokens += reading.usage.inputTokens;
       usage.outputTokens += reading.usage.outputTokens;

@@ -1,5 +1,4 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import {
@@ -20,9 +19,13 @@ import type { ModelCall } from "./mode";
 
 export const MODEL = "claude-haiku-5-5";
 
-/** The reply's shape. The root is an object, as structured outputs expect. */
+/**
+ * The reply's shape. It is given to the model in the instructions, not as a
+ * strict output format: the API takes over a minute to compile this union into
+ * a grammar and then refuses it as too complex. intentFrom() is the guarantee.
+ */
 const replySchema = z.object({ intent: intentSchema });
-export const REPLY_FORMAT = zodOutputFormat(replySchema);
+const REPLY_JSON_SCHEMA = JSON.stringify(z.toJSONSchema(replySchema));
 
 const tasteChoices = TASTE_TOPICS.map(
   (topic) =>
@@ -49,7 +52,10 @@ Report exactly one intent:
 Taste topics and their values:
 ${tasteChoices}
 
-Never report a fact the message does not state. Do not guess a year, a currency, a city, a date or a time. When in doubt, report "none": the app then asks the traveller to say it another way, which is better than a wrong change to their trip.`;
+Never report a fact the message does not state. Do not guess a year, a currency, a city, a date or a time. When in doubt, report "none": the app then asks the traveller to say it another way, which is better than a wrong change to their trip.
+
+Reply with only one JSON object that fits this JSON Schema, with no prose and no code fence:
+${REPLY_JSON_SCHEMA}`;
 
 export type TypedInput = {
   text: string;
@@ -72,9 +78,13 @@ export type ModelReading =
 
 /** The intent in a reply, or null when the reply does not fit. */
 function intentFrom(text: string | undefined): Intent | null {
+  // Tolerate a code fence or spaces: take the first "{" to the last "}".
+  const start = text?.indexOf("{") ?? -1;
+  const end = text?.lastIndexOf("}") ?? -1;
+  if (!text || start < 0 || end < start) return null;
   let json: unknown;
   try {
-    json = JSON.parse(text ?? "");
+    json = JSON.parse(text.slice(start, end + 1));
   } catch {
     return null;
   }
@@ -121,7 +131,7 @@ export async function readTypedInput(
           }),
         },
       ],
-      output_config: { effort: "low", format: REPLY_FORMAT },
+      output_config: { effort: "low" },
     });
   } catch {
     return { status: "failed" };
