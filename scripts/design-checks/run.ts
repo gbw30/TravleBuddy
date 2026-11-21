@@ -1300,7 +1300,13 @@ async function dragMove(page: Page, call: Call, data: Data): Promise<Row[]> {
       problems.push("the page lists a different number of items than the plan");
     } else {
       const name = plan.chosen[source.placeId]?.name;
-      await items.nth(from).dragTo(items.nth(to));
+      // A traveller grabs the row by the place's name. In the desk's narrow
+      // sheet the row's middle is its "Move to" menu, and a press on a
+      // <select> opens it instead of starting a drag.
+      const handle = name
+        ? items.nth(from).getByText(name, { exact: true }).first()
+        : items.nth(from);
+      await handle.dragTo(items.nth(to));
       let moved = false;
       for (let attempt = 0; attempt < 20 && !moved; attempt += 1) {
         await page.waitForTimeout(500);
