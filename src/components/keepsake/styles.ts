@@ -39,4 +39,7 @@ export const lift =
   "transition-[translate,box-shadow] duration-300 ease-settle hover:-translate-y-1 hover:shadow-lift motion-reduce:transition-[box-shadow] motion-reduce:hover:translate-y-0";
 
 /** An answer you can switch on and off. */
-export const chip = `inline-flex min-h-9 items-center rounded-full px-4 font-sans text-[13px] text-ink shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)] transition-[background-color,color,box-shadow,scale] ${settle} hover:shadow-[inset_0_0_0_1px_rgb(29_26_22/0.7)] active:scale-[0.96] aria-pressed:bg-ink aria-pressed:text-paper`;
+const chipBase = `inline-flex items-center rounded-full font-sans text-ink shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)] transition-[background-color,color,box-shadow,scale] ${settle} hover:shadow-[inset_0_0_0_1px_rgb(29_26_22/0.7)] active:scale-[0.96] aria-pressed:bg-ink aria-pressed:text-paper`;
+export const chip = `${chipBase} min-h-9 px-4 text-[13px]`;
+/** The answers to the question that is the page's headline. */
+export const chipLarge = `${chipBase} min-h-11 px-5 text-[15px]`;
