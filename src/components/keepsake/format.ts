@@ -45,3 +45,18 @@ export function leafOf(date: string): { month: string; day: string } {
     day: part(date, { day: "numeric" }),
   };
 }
+
+/** The date `days` after a YYYY-MM-DD date. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Nights from one date to another: 10 to 16 April is 6. */
+export function nightsBetween(start: string, end: string): number {
+  return Math.round(
+    (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) /
+      86_400_000,
+  );
+}

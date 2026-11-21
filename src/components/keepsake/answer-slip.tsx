@@ -1,0 +1,528 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+
+import {
+  DATES_ORDER_MESSAGE,
+  type TripFacts,
+} from "@/features/trips/contracts";
+import { changeTrip } from "@/lib/trip-api";
+
+import { addDays, nightsBetween, shortDayLabel } from "./format";
+import { button } from "./styles";
+
+// The answer slip (2B): a question answered by drawing the answer on a slip
+// of paper. The nights strip saves through the facts' partial edit, as the
+// facts form does; the calendar answers the "when" question in the
+// conversation.
+
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+const nightWords = (count: number) =>
+  `${count} ${count === 1 ? "night" : "nights"}`;
+
+/**
+ * The trip's nights shared out among its cities: the nights already set when
+ * they add up, otherwise as evenly as can be, earlier cities first. Null when
+ * the trip has fewer nights than cities, since each city keeps one night.
+ */
+export function shareNights(
+  set: (number | null)[],
+  total: number,
+): number[] | null {
+  const count = set.length;
+  if (count === 0 || total < count) return null;
+  if (set.every((nights) => nights !== null && nights >= 1)) {
+    const known = set as number[];
+    if (sum(known) === total) return known;
+  }
+  return set.map(
+    (_, index) => Math.floor(total / count) + (index < total % count ? 1 : 0),
+  );
+}
+
+/**
+ * One night more or fewer in a city. The night comes from, or goes to, a
+ * neighbour, so the total never changes and no city drops below one night.
+ * Null when it cannot.
+ */
+export function stepNights(
+  nights: number[],
+  at: number,
+  by: 1 | -1,
+): number[] | null {
+  // The cities after it first, then the ones before, nearest first.
+  const all = [...nights.keys()];
+  const others = [
+    ...all.filter((index) => index > at),
+    ...all.filter((index) => index < at).reverse(),
+  ];
+  const other =
+    by === -1
+      ? nights[at] > 1
+        ? others[0]
+        : undefined
+      : others.find((index) => nights[index] > 1);
+  if (other === undefined) return null;
+  const next = [...nights];
+  next[at] += by;
+  next[other] -= by;
+  return next;
+}
+
+/**
+ * The line after city `at` moved to `boundary` nights from the start of the
+ * trip. Only the two cities beside the line change, and each keeps a night.
+ */
+export function moveLine(
+  nights: number[],
+  at: number,
+  boundary: number,
+): number[] {
+  const before = sum(nights.slice(0, at));
+  const pair = nights[at] + nights[at + 1];
+  const left = Math.min(Math.max(boundary - before, 1), pair - 1);
+  const next = [...nights];
+  next[at] = left;
+  next[at + 1] = pair - left;
+  return next;
+}
+
+/** A slip of paper, handed over by the agent. */
+function Slip({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid max-w-[560px] gap-3 rounded-[6px] bg-stamp-paper p-4 shadow-print sm:p-[18px]">
+      {children}
+    </div>
+  );
+}
+
+/** − and + around a number, each named for the screen reader. */
+export function Stepper({
+  name,
+  value,
+  canLess,
+  canMore,
+  onLess,
+  onMore,
+}: {
+  name: string;
+  value: number;
+  canLess: boolean;
+  canMore: boolean;
+  onLess: () => void;
+  onMore: () => void;
+}) {
+  const step =
+    "grid size-8 place-items-center rounded-full bg-ink/6 text-[17px] leading-none transition-colors duration-150 ease-settle hover:bg-ink/12 disabled:opacity-35 disabled:hover:bg-ink/6";
+  return (
+    <span className="inline-flex items-center gap-2">
+      {name}
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-white p-[3px] shadow-[inset_0_0_0_1px_rgb(29_26_22/0.3)]">
+        <button
+          type="button"
+          className={step}
+          aria-label={`One night fewer in ${name}`}
+          disabled={!canLess}
+          onClick={onLess}
+        >
+          −
+        </button>
+        <span
+          aria-live="polite"
+          className="min-w-7 text-center font-mono text-[15px] font-medium tabular-nums"
+        >
+          {value}
+          <span className="sr-only">
+            {" "}
+            {value === 1 ? "night" : "nights"} in {name}
+          </span>
+        </span>
+        <button
+          type="button"
+          className={step}
+          aria-label={`One night more in ${name}`}
+          disabled={!canMore}
+          onClick={onMore}
+        >
+          +
+        </button>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * How many nights in each city: the trip's nights as a strip, divided by
+ * dragging a line, with a stepper for each city for keyboards and screen
+ * readers. The total always stays the trip's nights. Saved through the
+ * facts' partial edit: only the cities are sent.
+ */
+export function NightsSlip({
+  tripId,
+  revision,
+  cities,
+  total,
+  startDate,
+}: {
+  tripId: string;
+  revision: number;
+  cities: TripFacts["cities"];
+  /** The trip's nights; at least one per city. */
+  total: number;
+  startDate: string | null;
+}) {
+  const router = useRouter();
+  const strip = useRef<HTMLDivElement>(null);
+  const [nights, setNights] = useState(
+    () =>
+      shareNights(
+        cities.map((entry) => entry.nights),
+        total,
+      ) ?? [],
+  );
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const names = cities.map((entry) => entry.city.name);
+  const change = (next: number[] | null) => next && setNights(next);
+
+  async function confirm() {
+    setBusy(true);
+    setProblem(null);
+    // Saving the cities replaces the whole list, so every city is sent.
+    const result = await changeTrip(tripId, revision, "PATCH", {
+      action: "facts",
+      facts: {
+        cities: cities.map((entry, index) => ({
+          city: entry.city,
+          nights: nights[index],
+        })),
+      },
+    });
+    setBusy(false);
+    if (!result.ok) setProblem(result.message);
+    router.refresh();
+  }
+
+  // The line after city `at`, where `boundary` nights of the trip are behind it.
+  const lineAt = (boundary: number) =>
+    `calc((100% - ${(total - 1) * 4}px) * ${boundary / total} + ${boundary * 4 - 2}px)`;
+  const owner = nights.flatMap((count, index) =>
+    Array<number>(count).fill(index),
+  );
+
+  function drag(at: number, x: number) {
+    const box = strip.current?.getBoundingClientRect();
+    if (!box) return;
+    setNights((current) =>
+      moveLine(current, at, Math.round(((x - box.left) / box.width) * total)),
+    );
+  }
+
+  function keys(at: number, event: KeyboardEvent) {
+    const before = sum(nights.slice(0, at));
+    const moves: Record<string, number> = {
+      ArrowRight: 1,
+      ArrowUp: 1,
+      ArrowLeft: -1,
+      ArrowDown: -1,
+      Home: -total,
+      End: total,
+    };
+    if (!(event.key in moves)) return;
+    event.preventDefault();
+    setNights(moveLine(nights, at, before + nights[at] + moves[event.key]));
+  }
+
+  const arrivals = startDate
+    ? names
+        .slice(1)
+        .map(
+          (name, index) =>
+            `${name} on ${shortDayLabel(addDays(startDate, sum(nights.slice(0, index + 1))))}`,
+        )
+    : [];
+
+  return (
+    <Slip>
+      <div
+        aria-hidden
+        className="grid gap-1"
+        style={{ gridTemplateColumns: nights.map((n) => `${n}fr`).join(" ") }}
+      >
+        {names.map((name, index) => (
+          <span
+            key={index}
+            className={`truncate border-t-2 pt-1.5 font-mono text-[11px] font-medium tracking-[0.12em] uppercase ${index % 2 ? "border-ink text-ink" : "border-terracotta text-terracotta-deep"}`}
+          >
+            {name} · {nightWords(nights[index])}
+          </span>
+        ))}
+      </div>
+      <div
+        ref={strip}
+        className="relative grid"
+        style={{
+          gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`,
+          gap: "4px",
+        }}
+      >
+        {owner.map((city, night) => (
+          <span key={night} aria-hidden className="grid gap-1.5 text-center">
+            {startDate && total <= 14 && (
+              <small className="font-mono text-[10px] leading-tight tracking-[0.06em] text-muted uppercase">
+                {shortDayLabel(addDays(startDate, night))
+                  .split(" ")
+                  .slice(0, 2)
+                  .map((word) => (
+                    <span key={word} className="block">
+                      {word}
+                    </span>
+                  ))}
+              </small>
+            )}
+            <i
+              className={`block h-[46px] rounded-[5px] ${city % 2 ? "bg-ink/12 shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)]" : "bg-terracotta/18 shadow-[inset_0_0_0_1px_rgb(164_80_44/0.32)]"}`}
+            />
+          </span>
+        ))}
+        {nights.slice(0, -1).map((_, at) => (
+          <span
+            key={at}
+            role="slider"
+            tabIndex={0}
+            aria-label={`Where ${names[at]} ends and ${names[at + 1]} begins`}
+            aria-valuemin={1}
+            aria-valuemax={nights[at] + nights[at + 1] - 1}
+            aria-valuenow={nights[at]}
+            aria-valuetext={`${names[at]} ${nightWords(nights[at])}, ${names[at + 1]} ${nightWords(nights[at + 1])}`}
+            onKeyDown={(event) => keys(at, event)}
+            onPointerDown={(event) =>
+              event.currentTarget.setPointerCapture(event.pointerId)
+            }
+            onPointerMove={(event) =>
+              event.currentTarget.hasPointerCapture(event.pointerId) &&
+              drag(at, event.clientX)
+            }
+            className="absolute -bottom-1.5 grid h-[58px] w-6 -translate-x-1/2 cursor-ew-resize touch-none place-items-center"
+            style={{ left: lineAt(sum(nights.slice(0, at + 1))) }}
+          >
+            <span className="grid h-full w-3.5 place-items-center rounded-full bg-ink shadow-[0_2px_8px_rgb(29_26_22/0.3)]">
+              <span className="h-[7px] w-1.5 border-y-[1.5px] border-paper" />
+            </span>
+          </span>
+        ))}
+      </div>
+      <p className="mt-1 text-[13.5px]">
+        Drag a line to the night you move on.
+        {arrivals.length > 0 && ` You reach ${arrivals.join(", then ")}.`}
+      </p>
+      <hr className="w-full border-0 border-t-[1.5px] border-dashed border-ink/15" />
+      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 text-[13.5px]">
+        {names.map((name, index) => (
+          <Stepper
+            key={index}
+            name={name}
+            value={nights[index]}
+            canLess={stepNights(nights, index, -1) !== null}
+            canMore={stepNights(nights, index, 1) !== null}
+            onLess={() => change(stepNights(nights, index, -1))}
+            onMore={() => change(stepNights(nights, index, 1))}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+        <button
+          type="button"
+          className={button}
+          disabled={busy}
+          onClick={() => void confirm()}
+        >
+          Confirm
+        </button>
+        <p role="alert" className="font-sans text-[14px] text-stamp">
+          {problem}
+        </p>
+      </div>
+    </Slip>
+  );
+}
+
+type Dates = {
+  start: string | null;
+  end: string | null;
+  /** Which of the two the next date sets. */
+  choosing: "start" | "end";
+  problem: string | null;
+};
+
+/**
+ * A date picked on the calendar. The first day comes first; an end before
+ * the start is refused by the same rule as the trip's facts (end ≥ start).
+ */
+export function pickDate(dates: Dates, date: string): Dates {
+  if (dates.choosing === "start" || !dates.start) {
+    return {
+      start: date,
+      end: dates.end && dates.end >= date ? dates.end : null,
+      choosing: "end",
+      problem: null,
+    };
+  }
+  if (date < dates.start) return { ...dates, problem: DATES_ORDER_MESSAGE };
+  return { ...dates, end: date, problem: null };
+}
+
+/** The days of a month ("2027-04"), with the Mondays-first blanks before day 1. */
+export function monthDays(month: string): (string | null)[] {
+  const [year, number] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(year, number - 1, 1)).getUTCDay();
+  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return [
+    ...Array<null>((first + 6) % 7).fill(null),
+    ...Array.from(
+      { length },
+      (_, day) => `${month}-${String(day + 1).padStart(2, "0")}`,
+    ),
+  ];
+}
+
+const shiftMonth = (month: string, by: number) =>
+  addDays(`${month}-15`, by * 30).slice(0, 7);
+const long = (date: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+
+/**
+ * The dates as an answer to "When are you going?": words the rule-based
+ * reader takes, so the answer reads the same with the model off.
+ */
+export function datesAnswer(start: string, end: string): string {
+  const words = { day: "numeric", month: "long", year: "numeric" } as const;
+  return `${long(start, words)} to ${long(end, words)}`;
+}
+
+/** The trip's first and last day, set on a small calendar. */
+export function DatesSlip({
+  busy,
+  onConfirm,
+}: {
+  busy: boolean;
+  onConfirm: (start: string, end: string) => void;
+}) {
+  const [dates, setDates] = useState<Dates>({
+    start: null,
+    end: null,
+    choosing: "start",
+    problem: null,
+  });
+  const [month, setMonth] = useState(() =>
+    new Date().toISOString().slice(0, 7),
+  );
+  const { start, end } = dates;
+  const ends = [
+    ["start", "First day", start],
+    ["end", "Last day", end],
+  ] as const;
+
+  return (
+    <Slip>
+      <div className="flex flex-wrap gap-2">
+        {ends.map(([which, label, value]) => (
+          <button
+            key={which}
+            type="button"
+            aria-pressed={dates.choosing === which}
+            disabled={which === "end" && !start}
+            onClick={() => setDates({ ...dates, choosing: which })}
+            className="inline-flex min-h-9 items-center gap-2 rounded-full px-4 font-sans text-[13px] shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)] transition-[background-color,color] duration-150 ease-settle aria-pressed:bg-ink aria-pressed:text-paper aria-pressed:shadow-none disabled:opacity-40"
+          >
+            {label}
+            <span className="font-mono text-[12px]">
+              {value ? shortDayLabel(value) : "—"}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          aria-label="Previous month"
+          className="grid size-9 place-items-center rounded-full text-[18px] hover:bg-ink/6"
+          onClick={() => setMonth(shiftMonth(month, -1))}
+        >
+          ‹
+        </button>
+        <p aria-live="polite" className="font-serif text-[19px]">
+          {long(`${month}-01`, { month: "long", year: "numeric" })}
+        </p>
+        <button
+          type="button"
+          aria-label="Next month"
+          className="grid size-9 place-items-center rounded-full text-[18px] hover:bg-ink/6"
+          onClick={() => setMonth(shiftMonth(month, 1))}
+        >
+          ›
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-y-1 text-center">
+        {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((day) => (
+          <span
+            key={day}
+            aria-hidden
+            className="pb-1 font-mono text-[10px] tracking-[0.06em] text-muted uppercase"
+          >
+            {day}
+          </span>
+        ))}
+        {monthDays(month).map((date, index) => {
+          if (!date) return <span key={`blank-${index}`} />;
+          const chosen = date === start || date === end;
+          const inside = start && end && date > start && date < end;
+          return (
+            <span
+              key={date}
+              className={`grid h-9 place-items-center ${inside || (chosen && end && start !== end) ? "bg-terracotta/12" : ""} ${date === start && end && end !== start ? "rounded-l-full" : ""} ${date === end && start !== end ? "rounded-r-full" : ""}`}
+            >
+              <button
+                type="button"
+                aria-pressed={chosen}
+                aria-label={long(date, {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+                onClick={() => setDates(pickDate(dates, date))}
+                className="grid size-8 place-items-center rounded-full font-mono text-[13px] tabular-nums transition-colors duration-150 ease-settle hover:bg-ink/8 aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-paper"
+              >
+                {Number(date.slice(8))}
+              </button>
+            </span>
+          );
+        })}
+      </div>
+      <p role="status" className="text-[13.5px]">
+        {start && end
+          ? `${shortDayLabel(start)} to ${shortDayLabel(end)} · ${nightWords(nightsBetween(start, end))}`
+          : start
+            ? "Now the last day."
+            : "Pick the first day."}
+      </p>
+      <p role="alert" className="font-sans text-[14px] text-stamp">
+        {dates.problem}
+      </p>
+      <div>
+        <button
+          type="button"
+          className={button}
+          disabled={busy || !start || !end}
+          onClick={() => start && end && onConfirm(start, end)}
+        >
+          Confirm
+        </button>
+      </div>
+    </Slip>
+  );
+}
