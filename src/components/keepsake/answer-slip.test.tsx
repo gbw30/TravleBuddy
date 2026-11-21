@@ -9,6 +9,7 @@ import { tripMonth } from "./format";
 import {
   datesAnswer,
   DatesSlip,
+  fitNights,
   monthDays,
   moveLine,
   NightsSlip,
@@ -21,6 +22,15 @@ import {
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 describe("the nights strip (2B)", () => {
+  it("fits the nights to a new length of trip: the first cities keep theirs, the last take the change", () => {
+    expect(fitNights([4, 2], 7)).toEqual([4, 3]);
+    expect(fitNights([4, 2], 5)).toEqual([4, 1]);
+    expect(fitNights([4, 2], 3)).toEqual([2, 1]);
+    expect(fitNights([2, 2, 2], 4)).toEqual([2, 1, 1]);
+    expect(fitNights([4, 2], 6)).toEqual([4, 2]);
+    expect(fitNights([4, 2], 1)).toBeNull();
+  });
+
   it("moves a night between cities with a stepper, never changing the total or dropping a city below one night", () => {
     expect(stepNights([4, 2], 0, 1)).toEqual([5, 1]);
     expect(stepNights([4, 2], 0, -1)).toEqual([3, 3]);

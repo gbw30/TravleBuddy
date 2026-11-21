@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { cityLabel } from "@/features/places/contracts";
 import type { Firmness, TripFacts } from "@/features/trips/contracts";
 import { CURRENCIES } from "@/lib/currency";
@@ -344,19 +346,21 @@ export const PURPOSES = [
 ];
 
 export function PurposeField({ facts, set }: Fields) {
+  // Its own list: the trip facts drawer and the facts form share a page.
+  const list = useId();
   return (
     <>
       <label className={fieldLabel}>
         What is the trip for?
         <input
-          list="trip-purposes"
+          list={list}
           maxLength={120}
           value={facts.purpose ?? ""}
           onChange={(event) => set({ purpose: event.target.value || null })}
           className={fieldControl}
         />
       </label>
-      <datalist id="trip-purposes">
+      <datalist id={list}>
         {PURPOSES.map((purpose) => (
           <option key={purpose} value={purpose} />
         ))}

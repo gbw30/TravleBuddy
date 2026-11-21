@@ -63,6 +63,23 @@ export function moveLine(
   return next;
 }
 
+/**
+ * The nights per city for a trip that is now `total` nights long: the cities
+ * keep their nights from the first on, and the last cities take the change,
+ * each keeping a night. Null when the trip is shorter than its cities.
+ */
+export function fitNights(nights: number[], total: number): number[] | null {
+  if (total < nights.length) return null;
+  const next = [...nights];
+  let rest = total - sum(next);
+  for (let at = next.length - 1; rest !== 0 && at >= 0; at--) {
+    const by = rest > 0 ? rest : Math.max(rest, 1 - next[at]);
+    next[at] += by;
+    rest -= by;
+  }
+  return next;
+}
+
 /** A slip of paper, handed over by the agent. */
 function Slip({ children }: { children: ReactNode }) {
   return (
@@ -72,7 +89,10 @@ function Slip({ children }: { children: ReactNode }) {
   );
 }
 
-/** − and + around a number, each named for the screen reader. */
+/**
+ * − and + around a number, each named for the screen reader. Without
+ * `words` it counts a city's nights.
+ */
 export function Stepper({
   name,
   value,
@@ -80,13 +100,20 @@ export function Stepper({
   canMore,
   onLess,
   onMore,
+  words = {
+    less: `One night fewer in ${name}`,
+    more: `One night more in ${name}`,
+    unit: `${value === 1 ? "night" : "nights"} in ${name}`,
+  },
 }: {
   name: string;
-  value: number;
+  /** Null shows a dash: nothing is set yet. */
+  value: number | null;
   canLess: boolean;
   canMore: boolean;
   onLess: () => void;
   onMore: () => void;
+  words?: { less: string; more: string; unit: string };
 }) {
   // At its limit a button stays focusable (aria-disabled), so focus is not lost.
   const step =
@@ -98,7 +125,7 @@ export function Stepper({
         <button
           type="button"
           className={step}
-          aria-label={`One night fewer in ${name}`}
+          aria-label={words.less}
           aria-disabled={!canLess}
           onClick={() => canLess && onLess()}
         >
@@ -108,16 +135,13 @@ export function Stepper({
           aria-live="polite"
           className="min-w-7 text-center font-mono text-[15px] font-medium tabular-nums"
         >
-          {value}
-          <span className="sr-only">
-            {" "}
-            {value === 1 ? "night" : "nights"} in {name}
-          </span>
+          {value ?? "—"}
+          <span className="sr-only"> {words.unit}</span>
         </span>
         <button
           type="button"
           className={step}
-          aria-label={`One night more in ${name}`}
+          aria-label={words.more}
           aria-disabled={!canMore}
           onClick={() => canMore && onMore()}
         >
@@ -158,7 +182,6 @@ export function NightsSlip({
   busy: boolean;
   onConfirm: (nights: number[]) => void;
 }) {
-  const strip = useRef<HTMLDivElement>(null);
   const [nights, setNights] = useState(
     () =>
       shareNights(
@@ -166,8 +189,49 @@ export function NightsSlip({
         total,
       ) ?? [],
   );
-  const names = cities.map((entry) => entry.name);
-  const change = (next: number[] | null) => next && setNights(next);
+  return (
+    <Slip>
+      <NightsControl
+        names={cities.map((entry) => entry.name)}
+        startDate={startDate}
+        nights={nights}
+        onNights={setNights}
+      />
+      <div>
+        <button
+          type="button"
+          className={button}
+          disabled={busy}
+          onClick={() => onConfirm(nights)}
+        >
+          Confirm
+        </button>
+      </div>
+    </Slip>
+  );
+}
+
+/**
+ * The nights strip and its steppers, on the answer slip and in the trip
+ * facts drawer (F2). The total is the sum of `nights` and never changes here.
+ */
+export function NightsControl({
+  names,
+  startDate,
+  nights,
+  onNights,
+}: {
+  names: string[];
+  startDate: string | null;
+  /** Every city's nights, at least one each. */
+  nights: number[];
+  onNights: (nights: number[]) => void;
+}) {
+  const strip = useRef<HTMLDivElement>(null);
+  const total = sum(nights);
+  const setNights = (next: (current: number[]) => number[]) =>
+    onNights(next(nights));
+  const change = (next: number[] | null) => next && onNights(next);
 
   // The line after city `at`, where `boundary` nights of the trip are behind it.
   const lineAt = (boundary: number) =>
@@ -196,7 +260,7 @@ export function NightsSlip({
     };
     if (!(event.key in moves)) return;
     event.preventDefault();
-    setNights(moveLine(nights, at, before + nights[at] + moves[event.key]));
+    onNights(moveLine(nights, at, before + nights[at] + moves[event.key]));
   }
 
   const arrivals = startDate
@@ -209,7 +273,7 @@ export function NightsSlip({
     : [];
 
   return (
-    <Slip>
+    <>
       <div
         aria-hidden
         className="grid gap-1"
@@ -296,21 +360,11 @@ export function NightsSlip({
           />
         ))}
       </div>
-      <div>
-        <button
-          type="button"
-          className={button}
-          disabled={busy}
-          onClick={() => onConfirm(nights)}
-        >
-          Confirm
-        </button>
-      </div>
-    </Slip>
+    </>
   );
 }
 
-type Dates = {
+export type Dates = {
   start: string | null;
   end: string | null;
   /** Which of the two the next date sets. */
@@ -367,7 +421,7 @@ export function datesAnswer(start: string, end: string): string {
 
 /** The trip's first and last day, set on a small calendar. */
 export function DatesSlip({
-  month: first,
+  month,
   busy,
   onConfirm,
 }: {
@@ -382,6 +436,34 @@ export function DatesSlip({
     choosing: "start",
     problem: null,
   });
+  const { start, end } = dates;
+  return (
+    <Slip>
+      <DatesControl month={month} dates={dates} onDates={setDates} />
+      <div>
+        <button
+          type="button"
+          className={button}
+          disabled={busy || !start || !end}
+          onClick={() => start && end && onConfirm(start, end)}
+        >
+          Confirm
+        </button>
+      </div>
+    </Slip>
+  );
+}
+
+/** The small calendar, on the answer slip and in the trip facts drawer (F2). */
+export function DatesControl({
+  month: first,
+  dates,
+  onDates: setDates,
+}: {
+  month: string;
+  dates: Dates;
+  onDates: (dates: Dates) => void;
+}) {
   const [month, setMonth] = useState(first);
   const { start, end } = dates;
   const ends = [
@@ -390,7 +472,7 @@ export function DatesSlip({
   ] as const;
 
   return (
-    <Slip>
+    <>
       <div className="flex flex-wrap gap-2">
         {ends.map(([which, label, value]) => (
           <button
@@ -476,16 +558,6 @@ export function DatesSlip({
       <p role="alert" className="font-sans text-[14px] text-stamp">
         {dates.problem}
       </p>
-      <div>
-        <button
-          type="button"
-          className={button}
-          disabled={busy || !start || !end}
-          onClick={() => start && end && onConfirm(start, end)}
-        >
-          Confirm
-        </button>
-      </div>
-    </Slip>
+    </>
   );
 }

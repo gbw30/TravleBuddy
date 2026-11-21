@@ -11,6 +11,7 @@ import { eyebrow, quiet, sectionTitle } from "@/components/keepsake/styles";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
 import { TripCommitments } from "@/components/keepsake/trip-commitments";
 import { TripConversation } from "@/components/keepsake/trip-conversation";
+import { TripFactsDrawer } from "@/components/keepsake/trip-facts-drawer";
 import { TripFactsForm } from "@/components/keepsake/trip-facts-form";
 import { TripSoFar } from "@/components/keepsake/trip-so-far";
 import { TripWorkspace } from "@/components/keepsake/trip-workspace";
@@ -59,6 +60,12 @@ export default async function TripPage({
       item.kind === "TRANSPORT" && item.date ? [item.date] : [],
     )
     .sort()[0];
+  const month = tripMonth(
+    facts.startDate,
+    ticket ?? null,
+    facts.timeOfYear,
+    todayIn(facts.cities[0]?.city.timeZone ?? null),
+  );
   const ask = conversation && (
     <TripConversation
       key={trip.id}
@@ -66,12 +73,7 @@ export default async function TripPage({
       revision={trip.revision}
       initial={conversation}
       readOnly={trip.archived}
-      month={tripMonth(
-        facts.startDate,
-        ticket ?? null,
-        facts.timeOfYear,
-        todayIn(facts.cities[0]?.city.timeZone ?? null),
-      )}
+      month={month}
     />
   );
 
@@ -92,6 +94,15 @@ export default async function TripPage({
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {!trip.archived && (
+            <TripFactsDrawer
+              tripId={trip.id}
+              revision={trip.revision}
+              facts={facts}
+              pace={plan?.view.pace ?? null}
+              month={month}
+            />
+          )}
           {!trip.archived && (
             <PlanStateButton
               tripId={trip.id}
