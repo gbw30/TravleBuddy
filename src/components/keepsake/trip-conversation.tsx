@@ -97,7 +97,7 @@ function stepOf(waiting: Question | null) {
 
 /** The agent's mark. */
 const avatar =
-  "grid size-[34px] shrink-0 place-items-center rounded-full border-[1.5px] border-terracotta font-serif text-[14px] text-terracotta italic md:size-11 md:text-[18px]";
+  "grid size-[34px] shrink-0 place-items-center rounded-full border-[1.5px] border-terracotta font-serif text-[14px] text-terracotta-deep italic md:size-11 md:text-[18px]";
 
 /**
  * The guided conversation (PRD 7): the agent's question with its choices to

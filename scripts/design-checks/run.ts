@@ -94,7 +94,7 @@ async function open(page: Page, path: string) {
  */
 async function unfoldDays(page: Page) {
   const folded = page.locator(
-    '[data-qa="live-itinerary"] details:not([open]) > summary',
+    '[data-qa="live-itinerary"] section[aria-label^="Day "] > details:not([open]) > summary',
   );
   for (let left = await folded.count(); left > 0; left -= 1) {
     await folded.first().click();

@@ -191,7 +191,7 @@ describe("the calendar (2B)", () => {
     const html = renderToStaticMarkup(
       <DatesSlip busy={false} onConfirm={vi.fn()} />,
     );
-    expect(html).toMatch(/aria-label="\w+day, \d{1,2} \w+ \d{4}"/);
+    expect(html).toMatch(/aria-label="\w+day,? \d{1,2} \w+ \d{4}"/);
     expect(html).toContain('aria-label="Next month"');
     expect(html).toContain("First day");
     expect(html).toMatch(

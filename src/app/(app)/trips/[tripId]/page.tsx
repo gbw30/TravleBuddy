@@ -104,9 +104,11 @@ export default async function TripPage({
       {plan ? (
         <div className="mt-6 md:mt-8">
           {/* The workspace stays in place when the trip changes and reads the
-              plan again itself. A day named in conversation starts it on that slot. */}
+              plan again itself. A day named in conversation moves it to that
+              slot; the conversation inside it is never remounted mid-turn. */}
           <TripWorkspace
-            key={`${trip.id}-${focus ?? ""}`}
+            key={trip.id}
+            slot={focus}
             tripId={trip.id}
             revision={trip.revision}
             initial={plan}

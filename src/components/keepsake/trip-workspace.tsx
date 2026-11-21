@@ -77,6 +77,7 @@ export function TripWorkspace({
   revision,
   initial,
   readOnly,
+  slot,
   ask,
   tripSoFar,
   nightsSlip,
@@ -85,6 +86,8 @@ export function TripWorkspace({
   revision: number;
   initial: PlanSnapshot;
   readOnly: boolean;
+  /** The slot the page was asked for: a day named in the conversation. */
+  slot?: string;
   /** The conversation, whose question leads the left column (1B). */
   ask?: ReactNode;
   /** The right column while no day can be laid out yet. */
@@ -184,11 +187,20 @@ export function TripWorkspace({
   // answer in the conversation, a saved fact, something newly decided. The
   // plan is then read again for the slot in focus, so the traveller keeps
   // their place instead of being sent back to the first open slot.
+  // A day named in the conversation moves the workspace to that slot; the
+  // workspace stays mounted so the conversation beside it keeps its place.
   const shown = useRef(initial);
+  const shownSlot = useRef(slot);
   useEffect(() => {
     if (shown.current === initial) return;
     shown.current = initial;
-    void refresh(wanted.current);
+    const moved = shownSlot.current !== slot;
+    shownSlot.current = slot;
+    if (moved) {
+      setDiscarding(null);
+      setFound(null);
+    }
+    void refresh(moved ? (slot ?? null) : wanted.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the page brings new data
   }, [initial]);
 
@@ -808,15 +820,15 @@ export function TripWorkspace({
             it (D1). On a phone it is the paper bar at the foot of the screen. */}
         <aside
           aria-label={sheetName}
-          className="fixed inset-x-3 bottom-3 z-10 lg:static lg:mt-0"
+          className="fixed inset-x-3 bottom-3 z-10 lg:relative lg:inset-auto lg:z-auto lg:mt-0"
         >
           <span
             aria-hidden
-            className="absolute inset-x-4 -top-2.5 h-5 rounded-t-xl bg-tint shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:translate-x-1.5 lg:translate-y-1 lg:rotate-1 lg:rounded-[6px] lg:bg-stamp-paper lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
+            className="pointer-events-none absolute inset-x-4 -top-2.5 h-5 rounded-t-xl bg-tint shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:translate-x-1.5 lg:translate-y-1 lg:rotate-1 lg:rounded-[6px] lg:bg-stamp-paper lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
           />
           <span
             aria-hidden
-            className="absolute inset-x-2 -top-[5px] h-5 rounded-t-xl bg-stamp-paper shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:-translate-x-2 lg:translate-y-2.5 lg:-rotate-[1.6deg] lg:rounded-[6px] lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
+            className="pointer-events-none absolute inset-x-2 -top-[5px] h-5 rounded-t-xl bg-stamp-paper shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:-translate-x-2 lg:translate-y-2.5 lg:-rotate-[1.6deg] lg:rounded-[6px] lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
           />
           <div
             className={`relative overflow-hidden rounded-2xl shadow-[0_10px_30px_rgb(29_26_22/0.3)] lg:overflow-visible lg:rounded-[6px] lg:px-[22px] lg:pt-[22px] lg:pb-[26px] lg:shadow-print ${sheet}`}
