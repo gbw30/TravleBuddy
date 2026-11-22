@@ -1280,7 +1280,7 @@ async function setUp(call: Call): Promise<Data> {
     facts: {
       cities: [
         { city: await city("Lisbon"), nights: null },
-        { city: await city("Porto"), nights: null },
+        { city: await city("Sintra"), nights: null },
       ],
       startDate: "2027-09-01",
       endDate: "2027-09-07",
