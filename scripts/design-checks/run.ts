@@ -1151,11 +1151,6 @@ async function setUp(call: Call): Promise<Data> {
 }
 
 /**
- * The trip facts drawer (F2): it opens beside the title, reads correctly,
- * keeps the keyboard inside it, names the picks a change takes off their day
- * before the save, saves only that change, and says so in conversation.
- */
-/**
  * On a phone the itinerary is folded into its bar: a picked card flies to
  * the bar, and the postmark is pressed there, in sight (M1, finding 7).
  */
@@ -1246,6 +1241,11 @@ async function phonePick(
   ];
 }
 
+/**
+ * The trip facts drawer (F2): it opens beside the title, reads correctly,
+ * keeps the keyboard inside it, names the picks a change takes off their day
+ * before the save, saves only that change, and says so in conversation.
+ */
 async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
   const trip = data.drawer;
   const facts = async () =>
