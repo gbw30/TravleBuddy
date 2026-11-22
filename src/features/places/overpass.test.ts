@@ -45,6 +45,26 @@ describe("runOverpass", () => {
     );
   });
 
+  it("stops trying endpoints once 25 s are spent, inside the plan route's 30 s", async () => {
+    // Every endpoint hangs until its own time runs out.
+    fetchMock.mockImplementation(
+      (_url: string, init: { signal: AbortSignal }) =>
+        new Promise((_, reject) =>
+          init.signal.addEventListener("abort", () =>
+            reject(new DOMException("t", "TimeoutError")),
+          ),
+        ),
+    );
+    let outcome: unknown = "running";
+    void runOverpass("q", reach).then(
+      (v) => (outcome = v),
+      (e) => (outcome = e),
+    );
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(outcome).toBeInstanceOf(Error);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("throws the last error when every endpoint fails", async () => {
     fetchMock.mockResolvedValue(new Response("", { status: 503 }));
     const result = await run();

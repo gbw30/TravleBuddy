@@ -361,8 +361,8 @@ describe("politeFetch", () => {
     });
 
     const both = Promise.all([
-      politeFetch("https://example.test/a", { timeoutMs: 1000 }),
-      politeFetch("https://example.test/b", { timeoutMs: 1000 }),
+      politeFetch("https://example.test/a", { timeoutMs: 5000 }),
+      politeFetch("https://example.test/b", { timeoutMs: 5000 }),
     ]);
     await vi.advanceTimersByTimeAsync(3000);
     await both;
@@ -376,17 +376,17 @@ describe("politeFetch", () => {
   it("pauses for 30 seconds after being told to slow down", async () => {
     fetchMock.mockResolvedValue(new Response("slow down", { status: 429 }));
     await expect(
-      politeFetch("https://example.test/a", { timeoutMs: 1000 }),
+      politeFetch("https://example.test/a", { timeoutMs: 5000 }),
     ).rejects.toBeInstanceOf(ProviderBusyError);
 
     fetchMock.mockResolvedValue(Response.json([]));
     await expect(
-      politeFetch("https://example.test/b", { timeoutMs: 1000 }),
+      politeFetch("https://example.test/b", { timeoutMs: 5000 }),
     ).rejects.toBeInstanceOf(ProviderBusyError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(31_000);
-    const again = politeFetch("https://example.test/c", { timeoutMs: 1000 });
+    const again = politeFetch("https://example.test/c", { timeoutMs: 5000 });
     await vi.advanceTimersByTimeAsync(2000);
     expect((await again).ok).toBe(true);
   });

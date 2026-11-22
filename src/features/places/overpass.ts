@@ -1,5 +1,5 @@
 import { dietsFromOsmTags, keptTags, kindFromOsmTags } from "./kinds";
-import { politeFetch } from "./osm-http";
+import { politeFetch, ProviderBusyError } from "./osm-http";
 import type { FoundPlace, Gathered, Point, Reach } from "./place-source";
 
 // OpenStreetMap's Overpass API: one area query per city and kind of place,
@@ -164,19 +164,28 @@ export function readOverpass(reply: unknown, reach: Reply): Gathered {
   return { places: placesFromOverpass(reply), reach: whole ? reach : null };
 }
 
-/** Runs one query. Tries each endpoint in turn; throws the last error when all fail. */
+/**
+ * All endpoints together, queue included: a slot read stays inside its
+ * route's 30 seconds (plan/route.ts maxDuration) with time left to answer.
+ */
+const OVERPASS_BUDGET_MS = 25_000;
+
+/** Runs one query. Tries each endpoint in turn, within the budget; throws the last error when all fail. */
 export async function runOverpass(
   query: string,
   reach: Reply,
 ): Promise<Gathered> {
-  let lastError: unknown;
+  const deadline = Date.now() + OVERPASS_BUDGET_MS;
+  let lastError: unknown = new ProviderBusyError();
   for (const endpoint of OVERPASS_ENDPOINTS) {
+    const left = deadline - Date.now();
+    if (left <= 0) break;
     try {
       const response = await politeFetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ data: query }),
-        timeoutMs: 25_000,
+        timeoutMs: left,
       });
       return readOverpass(await response.json(), reach);
     } catch (error) {

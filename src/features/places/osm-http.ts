@@ -26,17 +26,22 @@ const pausedUntil = new Map<string, number>(); // by host
 /**
  * Sends one request at a time, at least a second apart. After HTTP 429 or 406
  * that host fails fast for 30 seconds instead of waiting inside a page load.
+ * `timeoutMs` counts from the call, the wait in the queue included: a call
+ * whose turn does not come in time fails as busy, and is never sent.
  * Refusals and failures are logged as host and status (or error name) only.
  */
 export function politeFetch(
   url: string | URL,
   init: RequestInit & { timeoutMs: number },
 ): Promise<Response> {
+  const deadline = Date.now() + init.timeoutMs;
   const run = async () => {
     const host = new URL(url).host;
     if (Date.now() < (pausedUntil.get(host) ?? 0))
       throw new ProviderBusyError();
     const wait = nextSlot - Date.now();
+    if (Date.now() + Math.max(wait, 0) >= deadline)
+      throw new ProviderBusyError();
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     nextSlot = Date.now() + GAP_MS;
 
@@ -49,7 +54,7 @@ export function politeFetch(
           "User-Agent": USER_AGENT,
           Accept: "application/json",
         },
-        signal: AbortSignal.timeout(init.timeoutMs),
+        signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
       });
     } catch (error) {
       // Never log the URL, body or headers: only who failed and how.
@@ -68,9 +73,16 @@ export function politeFetch(
     if (!response.ok) throw new Error(`Provider answered ${response.status}`);
     return response;
   };
-  const result = queue.then(run, run);
-  queue = result.catch(() => undefined);
-  return result;
+  const turn = queue.then(run, run);
+  queue = turn.catch(() => undefined);
+  // Waiting behind a slow call ends at the deadline too.
+  return new Promise<Response>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new ProviderBusyError()),
+      init.timeoutMs,
+    );
+    void turn.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 /** For tests: forget any pause and queue. */
