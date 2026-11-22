@@ -74,6 +74,7 @@ describe("plan versions", () => {
       canUndo: false,
       // Nobody has chosen anything yet, the pace included.
       fresh: true,
+      restores: null,
     });
     expect(await undoPlan(client, "trip-1")).toBe(false);
   });
@@ -91,6 +92,7 @@ describe("plan versions", () => {
       state: withPick("b"),
       canUndo: true,
       fresh: false,
+      restores: null,
     });
   });
 
@@ -104,12 +106,31 @@ describe("plan versions", () => {
       state: withPick("a"),
       canUndo: false,
       fresh: false,
+      restores: null,
     });
     expect(versions).toHaveLength(2);
 
     // A change after an undo is a new version built on the one undone to.
     await writePlanVersion(client, "trip-1", withPick("c"), "Picked c");
     expect(versions[2]).toMatchObject({ version: 3, parentVersionId: "v1" });
+  });
+
+  it("keeps the facts a facts save replaced on its own version only, for Undo to put back", async () => {
+    const { client } = fakeClient();
+    await writePlanVersion(client, "trip-1", withPick("a"), "Picked a");
+    const dates = { startDate: "2027-05-10", endDate: "2027-05-12" };
+    await writePlanVersion(
+      client,
+      "trip-1",
+      withPick("a"),
+      "Changed the trip facts",
+      dates,
+    );
+    expect((await readPlanState(client, "trip-1")).restores).toEqual(dates);
+    await writePlanVersion(client, "trip-1", withPick("b"), "Picked b");
+    expect((await readPlanState(client, "trip-1")).restores).toBeNull();
+    await undoPlan(client, "trip-1");
+    expect((await readPlanState(client, "trip-1")).restores).toEqual(dates);
   });
 
   it("does not trust a saved state that no longer fits the schema", async () => {
@@ -142,6 +163,7 @@ describe("plan versions", () => {
       state: withPick("a"),
       canUndo: false,
       fresh: false,
+      restores: null,
     });
     expect(versions[1]).toMatchObject({
       tripId: "trip-2",

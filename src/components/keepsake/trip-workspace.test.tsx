@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { PlanView } from "@/features/itinerary/contracts";
 import type { CardDto } from "@/features/recommendations/contracts";
 import type { PlanSnapshot } from "@/use-cases/plan-snapshot";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 import { onNewPage, TripWorkspace } from "./trip-workspace";
 

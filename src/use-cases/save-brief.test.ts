@@ -12,10 +12,10 @@ const mocks = vi.hoisted(() => ({
   readTripSaid: vi.fn(),
   saveTripAnswer: vi.fn(),
   saveTripSaid: vi.fn(),
-  setPlanPace: vi.fn(),
   runTripAction: vi.fn(),
   planChange: vi.fn(),
   settleFactsChange: vi.fn(),
+  tellFactsChange: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: { name: "db" } }));
 vi.mock("@/features/trips", () => ({
@@ -31,12 +31,16 @@ vi.mock("@/features/memory", async (actual) => ({
   saveTripAnswer: mocks.saveTripAnswer,
   saveTripSaid: mocks.saveTripSaid,
 }));
-vi.mock("./plan", () => ({ setPlanPace: mocks.setPlanPace }));
-vi.mock("./facts-change", () => ({
+vi.mock("./facts-change", async (actual) => ({
+  ...(await actual<typeof import("./facts-change")>()),
   planChange: mocks.planChange,
   settleFactsChange: mocks.settleFactsChange,
+  tellFactsChange: mocks.tellFactsChange,
 }));
-vi.mock("./trip-action", () => ({ runTripAction: mocks.runTripAction }));
+vi.mock("./trip-action", async (actual) => ({
+  ...(await actual<typeof import("./trip-action")>()),
+  runTripAction: mocks.runTripAction,
+}));
 
 import { loadBrief, saveBrief } from "./save-brief";
 
@@ -79,7 +83,9 @@ beforeEach(() => {
   mocks.readProfile.mockResolvedValue({ entries: [] });
   mocks.readTripTaste.mockResolvedValue({});
   mocks.readTripSaid.mockResolvedValue(null);
-  mocks.setPlanPace.mockResolvedValue(true);
+  mocks.planChange.mockResolvedValue(null);
+  mocks.settleFactsChange.mockResolvedValue([]);
+  mocks.tellFactsChange.mockResolvedValue(null);
 });
 
 describe("reading a trip's brief", () => {
@@ -144,7 +150,7 @@ describe("saving a step of the brief", () => {
       control,
       request: part,
     });
-    expect(applied).toEqual({ saved: true });
+    expect(applied).toEqual({ saved: true, moved: null });
   });
 
   it("saves facts, each style answer and the box inside that action", async () => {
@@ -183,7 +189,10 @@ describe("saving a step of the brief", () => {
     await save({ style: { stay: ["hotel"] } });
     expect(mocks.saveTripFacts).not.toHaveBeenCalled();
     expect(mocks.saveTripSaid).not.toHaveBeenCalled();
-    expect(mocks.setPlanPace).not.toHaveBeenCalled();
+    expect(mocks.planChange).toHaveBeenLastCalledWith(tx, "user-1", trip, {
+      facts: undefined,
+      pace: undefined,
+    });
     await save({ said: null });
     expect(mocks.saveTripSaid).toHaveBeenCalledWith(tx, "trip-1", null);
   });
@@ -200,18 +209,14 @@ describe("saving a step of the brief", () => {
   });
 
   it("has the plan follow the pace the trip now goes by", async () => {
+    const paced = () => mocks.planChange.mock.calls.at(-1)![3].pace;
     // The answer just saved.
     mocks.readTripTaste.mockResolvedValue({
       pace: { values: ["packed"], source: "told" },
     });
     await save({ style: { pace: ["packed"] } });
     expect(mocks.readProfile).toHaveBeenCalledWith(tx, "user-1");
-    expect(mocks.setPlanPace).toHaveBeenLastCalledWith(
-      tx,
-      trip,
-      "user-1",
-      "packed",
-    );
+    expect(paced()).toBe("packed");
 
     // Taken away again: the remembered pace applies.
     mocks.readTripTaste.mockResolvedValue({});
@@ -226,18 +231,12 @@ describe("saving a step of the brief", () => {
       ],
     });
     await save({ style: { pace: [] } });
-    expect(mocks.setPlanPace).toHaveBeenLastCalledWith(
-      tx,
-      trip,
-      "user-1",
-      "relaxed",
-    );
+    expect(paced()).toBe("relaxed");
 
     // Nothing answered and nothing remembered: the plan keeps its pace.
-    mocks.setPlanPace.mockClear();
     mocks.readProfile.mockResolvedValue({ entries: [] });
     await save({ style: { pace: [] } });
-    expect(mocks.setPlanPace).not.toHaveBeenCalled();
+    expect(paced()).toBeUndefined();
   });
 
   it("writes nothing to a trip that cannot be changed", async () => {
@@ -256,48 +255,92 @@ describe("saving a step of the brief", () => {
     expect((await save({ facts: { adults: 2 } })).applied).toBe("not_found");
   });
 
-  it("from the trip facts drawer, lays the plan out before saving and settles it after, in the same action (F2)", async () => {
-    const planned = { displaced: [] };
+  it("from the trip facts drawer, lays the plan out before anything is written and settles it after, in the same action (F2)", async () => {
+    const planned = {
+      displaced: [{ slotId: "d4-dinner", placeId: "l1" }],
+      state: { pace: "balanced" },
+      next: { pace: "relaxed" },
+    };
     mocks.planChange.mockResolvedValue(planned);
     const calls: string[] = [];
+    mocks.saveTripAnswer.mockImplementation(async () => calls.push("taste"));
     mocks.saveTripFacts.mockImplementation(async () => {
       calls.push("facts");
       return { saved: true };
     });
     mocks.settleFactsChange.mockImplementation(async () => {
       calls.push("settle");
+      return [];
     });
     const part = {
       facts: { adults: 3 },
       style: { pace: ["relaxed"] },
-      drawer: true as const,
+      named: [{ slotId: "d4-dinner", placeId: "l1" }],
     };
     const { action, applied } = await save(part);
-    expect(applied).toEqual({ saved: true });
+    expect(applied).toEqual({ saved: true, moved: null });
     expect(action.transactionOptions).toEqual({
       maxWait: 10_000,
       timeout: 20_000,
     });
+    // Laid out once, before the taste answer, with the pace the drawer chose.
+    expect(mocks.planChange).toHaveBeenCalledTimes(1);
     expect(mocks.planChange).toHaveBeenCalledWith(tx, "user-1", trip, {
       facts: { adults: 3 },
       pace: "relaxed",
     });
     expect(mocks.settleFactsChange).toHaveBeenCalledWith(tx, trip, planned);
-    expect(calls).toEqual(["facts", "settle"]);
-    // The pace goes into the drawer's one plan version, not one of its own.
-    expect(mocks.setPlanPace).not.toHaveBeenCalled();
-    expect(mocks.saveTripAnswer).toHaveBeenCalledWith(
-      tx,
-      "trip-1",
-      "pace",
-      { values: ["relaxed"], source: "told" },
-      "brief",
-    );
+    expect(calls).toEqual(["taste", "facts", "settle"]);
   });
 
-  it("from the brief page, leaves the plan to the pace step alone", async () => {
-    await save({ facts: { adults: 3 } });
-    expect(mocks.planChange).not.toHaveBeenCalled();
+  it("refuses a drawer save that would move other picks than it named, before writing anything (finding 1)", async () => {
+    mocks.planChange.mockResolvedValue({
+      displaced: [
+        { slotId: "d4-dinner", placeId: "l1" },
+        { slotId: "d5-morning", placeId: "l2" },
+      ],
+    });
+    const named = [{ slotId: "d4-dinner", placeId: "l1" }];
+    const { applied } = await save({ facts: { adults: 3 }, named });
+    expect(applied).toMatchObject({
+      message: expect.stringMatching(/Check what this changes again/),
+    });
+    // The same slot holding another place is another pick.
+    mocks.planChange.mockResolvedValue({
+      displaced: [{ slotId: "d4-dinner", placeId: "l9" }],
+    });
+    expect((await save({ named })).applied).toMatchObject({
+      message: expect.stringMatching(/again/),
+    });
+    // Named none and none moves: saved.
+    mocks.planChange.mockResolvedValue(null);
+    expect((await save({ facts: { adults: 3 }, named: [] })).applied).toEqual({
+      saved: true,
+      moved: null,
+    });
+    expect(mocks.saveTripAnswer).not.toHaveBeenCalled();
+    expect(mocks.saveTripFacts).toHaveBeenCalledTimes(1);
     expect(mocks.settleFactsChange).not.toHaveBeenCalled();
+  });
+
+  it("from the brief page, moves the picks the facts displace and names them after the save", async () => {
+    const planned = { displaced: [{ slotId: "d4-dinner", placeId: "l1" }] };
+    mocks.planChange.mockResolvedValue(planned);
+    const said = [{ text: "x" }];
+    mocks.settleFactsChange.mockResolvedValue(said);
+    mocks.tellFactsChange.mockResolvedValue(
+      "Mosteiro dos Jerónimos went back to Saved for later.",
+    );
+    const facts = { startDate: "2027-04-11", endDate: "2027-04-17" };
+    const { applied } = await save({ facts });
+    expect(mocks.planChange).toHaveBeenCalledWith(tx, "user-1", trip, {
+      facts,
+      pace: undefined,
+    });
+    expect(mocks.tellFactsChange).toHaveBeenCalledWith(tx, trip, said);
+    expect(applied).toEqual({
+      saved: true,
+      moved: "Mosteiro dos Jerónimos went back to Saved for later.",
+    });
   });
 });

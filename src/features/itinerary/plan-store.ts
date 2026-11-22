@@ -21,7 +21,7 @@ async function activeVersion(client: Client, tripId: string) {
   if (!plan?.activeVersionId) return null;
   return client.planVersion.findUnique({
     where: { id: plan.activeVersionId },
-    select: { id: true, parentVersionId: true, state: true },
+    select: { id: true, parentVersionId: true, state: true, restores: true },
   });
 }
 
@@ -29,7 +29,13 @@ async function activeVersion(client: Client, tripId: string) {
 export async function readPlanState(
   client: Client,
   tripId: string,
-): Promise<{ state: PlanState; canUndo: boolean; fresh: boolean }> {
+): Promise<{
+  state: PlanState;
+  canUndo: boolean;
+  fresh: boolean;
+  /** The trip facts undoing this version puts back, unchecked: Trips' schema reads them. */
+  restores: unknown;
+}> {
   const version = await activeVersion(client, tripId);
   // A saved state that no longer fits the schema is not trusted.
   const parsed = planStateSchema.safeParse(version?.state);
@@ -38,15 +44,20 @@ export async function readPlanState(
     canUndo: Boolean(version?.parentVersionId),
     // No version yet: nobody has chosen anything, the pace included.
     fresh: !version,
+    restores: version?.restores ?? null,
   };
 }
 
-/** Saves the choices as a new version and makes it the one in force. */
+/**
+ * Saves the choices as a new version and makes it the one in force. A facts
+ * save passes the facts it replaced, for Undo to put back with the picks.
+ */
 export async function writePlanVersion(
   tx: Client,
   tripId: string,
   state: PlanState,
   summary: string,
+  restores?: object,
 ): Promise<void> {
   const [current, newest] = await Promise.all([
     activeVersion(tx, tripId),
@@ -68,6 +79,8 @@ export async function writePlanVersion(
       parentVersionId: current?.id ?? null,
       state: planStateSchema.parse(state),
       summary: summary.slice(0, 200),
+      // Plain facts as Trips' schema reads them: valid JSON.
+      ...(restores ? { restores: restores as Prisma.InputJsonObject } : {}),
     },
     select: { id: true },
   });

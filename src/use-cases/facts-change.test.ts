@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   writePlanVersion: vi.fn(),
   appendMessages: vi.fn(),
   getTrip: vi.fn(),
+  findEditable: vi.fn(),
+  saveTripFacts: vi.fn(),
+  runTripAction: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: { name: "db" } }));
 vi.mock("@/features/itinerary", async (actual) => ({
@@ -20,7 +23,12 @@ vi.mock("@/features/itinerary", async (actual) => ({
 vi.mock("@/features/conversation", () => ({
   appendMessages: mocks.appendMessages,
 }));
-vi.mock("@/features/trips", () => ({ getTrip: mocks.getTrip }));
+vi.mock("@/features/trips", () => ({
+  getTrip: mocks.getTrip,
+  findEditable: mocks.findEditable,
+  saveTripFacts: mocks.saveTripFacts,
+}));
+vi.mock("./trip-action", () => ({ runTripAction: mocks.runTripAction }));
 vi.mock("./plan", () => ({
   tasteOf: async () => ({}),
   startingState: (saved: { state: unknown }) => saved.state,
@@ -32,10 +40,14 @@ vi.mock("./plan", () => ({
 }));
 
 import {
+  changedSentence,
   changedWords,
   planChange,
   previewFactsChange,
+  saveFacts,
   settleFactsChange,
+  tellFactsChange,
+  type Planned,
 } from "./facts-change";
 
 const city = (name: string, latitude: number, longitude: number) => ({
@@ -119,6 +131,7 @@ beforeEach(() => {
     },
     canUndo: true,
     fresh: false,
+    restores: null,
   });
 });
 
@@ -142,15 +155,15 @@ describe("a change from the trip facts drawer", () => {
     expect(await previewFactsChange("user-1", "trip-9", {})).toBeNull();
   });
 
-  it("on save, shelves them in one plan version and says what changed in fixed words", async () => {
-    const planned = await planChange(tx, "user-1", trip, {
+  it("on save, shelves them in one plan version that keeps the facts it replaced, and says what happened to each", async () => {
+    const planned = (await planChange(tx, "user-1", trip, {
       facts: threeAndThree,
       pace: "relaxed",
-    });
-    await settleFactsChange(tx, trip, planned);
+    }))!;
+    const said = await settleFactsChange(tx, trip, planned);
 
     expect(mocks.writePlanVersion).toHaveBeenCalledTimes(1);
-    const [, , state] = mocks.writePlanVersion.mock.calls[0];
+    const [, , state, , restores] = mocks.writePlanVersion.mock.calls[0];
     expect(state.pace).toBe("relaxed");
     expect(state.picks).toEqual({
       "d2-morning": { placeId: "l2", minutes: null },
@@ -158,45 +171,146 @@ describe("a change from the trip facts drawer", () => {
     expect(state.shelf).toEqual([
       { placeId: "l1", reason: "Day 4's dinner is now in Porto." },
     ]);
+    // Undo puts these back with the picks (finding 8).
+    expect(restores).toEqual({ cities: facts.cities });
+    expect(said.map(fill)).toEqual([
+      "Mosteiro dos Jerónimos went back to Saved for later.",
+    ]);
+    expect(said.every((made) => made.fixed)).toBe(true);
+  });
 
+  it("says a place chosen on another day too stays there, not that it went back (finding 4)", async () => {
+    const planned = (await planChange(tx, "user-1", trip, {
+      facts: threeAndThree,
+    }))!;
+    const kept = {
+      ...planned,
+      displaced: [{ ...planned.displaced[0], stays: 2 }],
+    } as Planned;
+    expect((await settleFactsChange(tx, trip, kept)).map(fill)).toEqual([
+      "Mosteiro dos Jerónimos came off day 4 and stays chosen for day 2.",
+    ]);
+  });
+
+  it("writes a version for dates that move no pick, so Undo never skips the save; none while there is no plan", async () => {
+    const moved = { startDate: "2027-04-11", endDate: "2027-04-17" };
+    const planned = (await planChange(tx, "user-1", trip, { facts: moved }))!;
+    expect(planned.displaced).toEqual([]);
+    expect(await settleFactsChange(tx, trip, planned)).toEqual([]);
+    expect(mocks.writePlanVersion).toHaveBeenCalledTimes(1);
+    expect(mocks.writePlanVersion.mock.calls[0][3]).toBe(
+      "Changed the trip facts",
+    );
+    expect(mocks.writePlanVersion.mock.calls[0][4]).toEqual({
+      startDate: "2027-04-10",
+      endDate: "2027-04-16",
+    });
+
+    // No plan yet: nothing chosen, nothing laid out, nothing written.
+    mocks.readPlanState.mockResolvedValueOnce({
+      state: { pace: "balanced", picks: {}, shelf: [] },
+      canUndo: false,
+      fresh: true,
+      restores: null,
+    });
+    expect(await planChange(tx, "user-1", trip, { facts: moved })).toBeNull();
+  });
+
+  it("lays nothing out for a change that cannot move a day", async () => {
+    expect(
+      await planChange(tx, "user-1", trip, {
+        facts: { adults: 3, children: 1, purpose: "Holiday" },
+      }),
+    ).toBeNull();
+    expect(mocks.readPlanState).not.toHaveBeenCalled();
+  });
+});
+
+describe("what a save says", () => {
+  it("in the drawer's line, names only the facts whose value differs", async () => {
+    const planned = await planChange(tx, "user-1", trip, {
+      facts: { ...threeAndThree, adults: 2 },
+      pace: "relaxed",
+    });
+    expect(
+      changedSentence(
+        trip,
+        { facts: { ...threeAndThree, adults: 2 } },
+        planned,
+      ).map(fill),
+    ).toEqual([
+      "You changed the nights in each city and the pace. I kept everything else you told me.",
+    ]);
+    expect(changedSentence(trip, { facts: { adults: 2 } }, null)).toEqual([]);
+  });
+
+  it("is one agent message in guided planning, recorded as fixed words; text for the screen either way", async () => {
+    const planned = (await planChange(tx, "user-1", trip, {
+      facts: threeAndThree,
+    }))!;
+    const said = await settleFactsChange(tx, trip, planned);
+    const text = await tellFactsChange(tx, trip, said);
+    expect(text).toBe("Mosteiro dos Jerónimos went back to Saved for later.");
     const [, tripId, [message]] = mocks.appendMessages.mock.calls[0];
     expect(tripId).toBe("trip-1");
-    expect(message).toMatchObject({ from: "agent", body: { kind: "text" } });
-    expect(message.body.text).toBe(
-      "You changed the nights in each city and the pace. I kept everything else you told me. Mosteiro dos Jerónimos went back to Saved for later.",
-    );
-    expect(
-      message.sentences.every((made: { fixed?: true }) => made.fixed),
-    ).toBe(true);
-    expect(message.sentences.map(fill).join(" ")).toBe(message.body.text);
-  });
-
-  it("writes no plan version when the days stay as they were, and says only what changed", async () => {
-    const planned = await planChange(tx, "user-1", trip, {
-      facts: { adults: 3, children: 1 },
+    expect(message).toMatchObject({
+      from: "agent",
+      body: { kind: "text", text },
+      wording: { fallback: "fixed" },
     });
-    await settleFactsChange(tx, trip, planned);
-    expect(mocks.writePlanVersion).not.toHaveBeenCalled();
-    expect(mocks.appendMessages.mock.calls[0][2][0].body.text).toBe(
-      "You changed who is travelling. I kept everything else you told me.",
-    );
+    expect(message.sentences.map(fill).join(" ")).toBe(text);
+
+    const quick = { ...trip, planningMode: "QUICK" } as TripDetail;
+    expect(await tellFactsChange(tx, quick, said)).toBe(text);
+    expect(await tellFactsChange(tx, trip, [])).toBeNull();
+    expect(mocks.appendMessages).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the facts form under the plan", () => {
+  const control = { operationId: "op-1", expectedRevision: 4 };
+  const run = async (input: Parameters<typeof saveFacts>[0]["facts"]) => {
+    await saveFacts({
+      userId: "user-1",
+      tripId: "trip-1",
+      control,
+      facts: input,
+    });
+    const action = mocks.runTripAction.mock.calls.at(-1)![0];
+    return { action, applied: await action.apply(tx) };
+  };
+
+  beforeEach(() => {
+    mocks.findEditable.mockResolvedValue(null);
+    mocks.saveTripFacts.mockResolvedValue({ saved: true });
   });
 
-  it("says nothing when nothing changed, or when the trip is not planned in conversation", async () => {
-    await settleFactsChange(
+  it("saves the facts, moves the picks they displace and names them, in one action (finding 9)", async () => {
+    const { action, applied } = await run(threeAndThree);
+    expect(action).toMatchObject({
+      kind: "trip_facts_save",
+      request: { action: "facts", facts: threeAndThree },
+      transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+    });
+    expect(mocks.saveTripFacts).toHaveBeenCalledWith(
       tx,
-      trip,
-      await planChange(tx, "user-1", trip, { facts: { adults: 2 } }),
+      "user-1",
+      "trip-1",
+      threeAndThree,
     );
-    const quick = { ...trip, planningMode: "QUICK" } as TripDetail;
-    await settleFactsChange(
-      tx,
-      quick,
-      await planChange(tx, "user-1", quick, { facts: threeAndThree }),
-    );
-    expect(mocks.appendMessages).not.toHaveBeenCalled();
-    // The quick trip's displaced pick is still shelved.
     expect(mocks.writePlanVersion).toHaveBeenCalledTimes(1);
+    expect(applied).toEqual({
+      saved: true,
+      moved: "Mosteiro dos Jerónimos went back to Saved for later.",
+    });
+  });
+
+  it("writes no plan when the facts are refused", async () => {
+    mocks.saveTripFacts.mockResolvedValue("bad_dates");
+    expect((await run(threeAndThree)).applied).toBe("bad_dates");
+    expect(mocks.writePlanVersion).not.toHaveBeenCalled();
+    mocks.findEditable.mockResolvedValue("archived");
+    expect((await run(threeAndThree)).applied).toBe("archived");
   });
 });
 

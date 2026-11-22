@@ -340,6 +340,10 @@ model PlanVersion {
   /// The traveller's choices, checked against a schema on every read and write.
   state           Json
   summary         String   @db.VarChar(200)
+  /// The trip facts a facts save replaced, put back when this version is
+  /// undone, so Undo restores the facts and the picks together. Trips' facts
+  /// schema reads them. Null for a change of picks only.
+  restores        Json?
   createdAt       DateTime @default(now()) @map("created_at")
 
   plan Plan @relation(fields: [tripId], references: [tripId], onDelete: Cascade)

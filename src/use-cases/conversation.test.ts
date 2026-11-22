@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fillAll, type Sentence } from "@/lib/wording";
+import { computed, fillAll, fixedSentence, type Sentence } from "@/lib/wording";
 import type { TripDetail, TripFacts } from "@/features/trips/contracts";
 
 // The stores, the model and the ledger are stand-ins. The script, the rules
@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => ({
   aiShareLeft: vi.fn(),
   addAiSpend: vi.fn(),
   wordingMode: vi.fn(),
+  planChange: vi.fn(),
+  settleFactsChange: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: { name: "db" } }));
 vi.mock("@/features/fair-use", () => ({
@@ -68,6 +70,11 @@ vi.mock("./plan", () => ({
   setPlanPace: mocks.setPlanPace,
 }));
 vi.mock("./profile", () => ({ tellProfileIn: mocks.tellProfileIn }));
+vi.mock("./facts-change", async (actual) => ({
+  ...(await actual<typeof import("./facts-change")>()),
+  planChange: mocks.planChange,
+  settleFactsChange: mocks.settleFactsChange,
+}));
 vi.mock("./trip-action", async (actual) => ({
   ...(await actual<typeof import("./trip-action")>()),
   runTripAction: mocks.runTripAction,
@@ -800,6 +807,48 @@ describe("a typed message with the model off", () => {
         "Got it: Mon, 10 May 2027 to Fri, 14 May 2027. I know enough to start suggesting places for your days.",
       ],
     ]);
+  });
+
+  it("moves the picks a dates answer takes off their day and names them in the reply (finding 9)", async () => {
+    mocks.getTrip.mockResolvedValue(
+      trip({ facts: { ...noFacts, cities: allFacts.cities }, commitments: [] }),
+    );
+    const planned = { displaced: [{ slotId: "d1-dinner" }] };
+    const calls: string[] = [];
+    mocks.planChange.mockImplementation(async () => {
+      calls.push("plan");
+      return planned;
+    });
+    mocks.saveTripFacts.mockImplementation(async () => {
+      calls.push("facts");
+      return { saved: true };
+    });
+    mocks.settleFactsChange.mockImplementation(async () => {
+      calls.push("settle");
+      return [
+        fixedSentence(
+          "facts-shelved",
+          "{places} went back to Saved for later.",
+          [computed("places", "Den", "picks-displaced")],
+        ),
+      ];
+    });
+    await say("10 May 2027 to 14 May 2027");
+    const action = mocks.runTripAction.mock.calls.at(-1)![0];
+    expect(action.transactionOptions).toEqual({
+      maxWait: 10_000,
+      timeout: 20_000,
+    });
+    expect(mocks.planChange).toHaveBeenCalledWith(
+      tx,
+      "user-1",
+      expect.objectContaining({ id: "trip-1" }),
+      { facts: { startDate: "2027-05-10", endDate: "2027-05-14" } },
+    );
+    expect(calls).toEqual(["plan", "facts", "settle"]);
+    expect(saved().at(-1)?.[2]).toMatch(
+      /\. Den went back to Saved for later\.$/,
+    );
   });
 
   it("looks the typed city up before saving it, and saves nothing when it is not found", async () => {

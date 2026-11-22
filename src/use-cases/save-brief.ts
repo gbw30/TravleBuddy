@@ -1,4 +1,4 @@
-import { PACES } from "@/features/itinerary/contracts";
+import { PACES, type Pace } from "@/features/itinerary/contracts";
 import {
   readProfile,
   readTripSaid,
@@ -13,9 +13,17 @@ import { db } from "@/lib/db";
 
 import { briefOf } from "./brief";
 import type { BriefSave, BriefView } from "./brief-view";
-import { planChange, settleFactsChange } from "./facts-change";
-import { setPlanPace } from "./plan";
-import { runTripAction, type TripActionOutcome } from "./trip-action";
+import {
+  changedSentence,
+  CHECK_AGAIN,
+  LAYOUT_TIME,
+  namedDiffers,
+  planChange,
+  settleFactsChange,
+  tellFactsChange,
+  type Planned,
+} from "./facts-change";
+import { Refusal, runTripAction, type TripActionOutcome } from "./trip-action";
 
 // Reading and saving the trip brief of Quick plan (PRD 11). The brief has no
 // table of its own: a save writes the trip's facts (Trips) and its taste for
@@ -48,29 +56,32 @@ export async function saveBrief(input: {
   tripId: string;
   control: { operationId: string; expectedRevision: number };
   save: BriefSave;
-}): Promise<TripActionOutcome<{ saved: true }>> {
+}): Promise<TripActionOutcome<{ saved: true; moved: string | null }>> {
   const { userId, tripId, save } = input;
   const trip = await getTrip(userId, tripId);
-  return runTripAction<{ saved: true }>({
+  return runTripAction<{ saved: true; moved: string | null }>({
     userId,
     tripId,
     kind: "brief_save",
     control: input.control,
     request: save,
-    // The drawer lays the plan out twice inside the transaction.
-    transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+    // The plan is laid out twice inside the transaction.
+    transactionOptions: LAYOUT_TIME,
     apply: async (tx) => {
       const refused = await findEditable(tx, userId, tripId);
       if (refused) return refused;
-      // The trip facts drawer (F2): the plan before and after the change,
-      // laid out from the same facts and pace the save writes.
-      const planned =
-        save.drawer && trip
-          ? await planChange(tx, userId, trip, {
-              facts: save.facts,
-              pace: PACES.find((item) => item === save.style?.pace?.[0]),
-            })
-          : null;
+      if (!trip) return "not_found";
+      // The trip facts drawer (F2) named the picks this change moves before
+      // the save. A change that would now move others (a pick added since)
+      // is refused before anything is written (finding 1).
+      let planned: Planned | null | undefined;
+      if (save.named) {
+        planned = await planChange(tx, userId, trip, {
+          facts: save.facts,
+          pace: PACES.find((item) => item === save.style?.pace?.[0]),
+        });
+        if (namedDiffers(planned, save.named)) return new Refusal(CHECK_AGAIN);
+      }
 
       for (const topic of TASTE_TOPICS) {
         const values = save.style?.[topic];
@@ -83,24 +94,37 @@ export async function saveBrief(input: {
           "brief",
         );
       }
-      // As in conversation, the plan follows the pace the trip now goes by:
-      // the one just answered, or the remembered one when it was taken away.
-      if (save.style?.pace && trip && !planned) {
-        const [profile, taste] = [
-          await readProfile(tx, userId),
-          await readTripTaste(tx, tripId),
-        ];
-        const inUse = tasteInUse(profile.entries, taste).pace?.values[0];
-        const pace = PACES.find((item) => item === inUse);
-        if (pace) await setPlanPace(tx, trip, userId, pace);
+      if (planned === undefined) {
+        // As in conversation, the plan follows the pace the trip now goes by:
+        // the one just answered, or the remembered one when it was taken away.
+        let pace: Pace | undefined;
+        if (save.style?.pace) {
+          const [profile, taste] = [
+            await readProfile(tx, userId),
+            await readTripTaste(tx, tripId),
+          ];
+          const inUse = tasteInUse(profile.entries, taste).pace?.values[0];
+          pace = PACES.find((item) => item === inUse);
+        }
+        planned = await planChange(tx, userId, trip, {
+          facts: save.facts,
+          pace,
+        });
       }
       if (save.facts) {
         const saved = await saveTripFacts(tx, userId, tripId, save.facts);
         if (typeof saved === "string") return saved;
       }
       if (save.said !== undefined) await saveTripSaid(tx, tripId, save.said);
-      if (planned && trip) await settleFactsChange(tx, trip, planned);
-      return { saved: true };
+      // The pace and the moved picks go into one plan version.
+      const said = planned ? await settleFactsChange(tx, trip, planned) : [];
+      // The drawer's line first says what changed; it named the picks before.
+      const moved = await tellFactsChange(
+        tx,
+        trip,
+        save.named ? [...changedSentence(trip, save, planned), ...said] : said,
+      );
+      return { saved: true, moved: save.named ? null : moved };
     },
   });
 }

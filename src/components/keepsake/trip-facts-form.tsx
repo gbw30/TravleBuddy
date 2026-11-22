@@ -69,17 +69,23 @@ export function TripFactsForm({
     setSaving(true);
     // A lone end date skips the "ends before it starts" check, so send both.
     const dated = "startDate" in edits || "endDate" in edits;
-    const result = await changeTrip(tripId, revision, "PATCH", {
-      action: "facts",
-      facts: dated
-        ? { ...edits, startDate: facts.startDate, endDate: facts.endDate }
-        : edits,
-    });
+    const result = await changeTrip<{ moved: string | null }>(
+      tripId,
+      revision,
+      "PATCH",
+      {
+        action: "facts",
+        facts: dated
+          ? { ...edits, startDate: facts.startDate, endDate: facts.endDate }
+          : edits,
+      },
+    );
     setSaving(false);
     if (result.ok) setSavedOver(initial);
+    // Picks the new facts took off their day are named right after the save.
     setStatus(
       result.ok
-        ? { ok: true, text: "Saved." }
+        ? { ok: true, text: ["Saved.", result.data.moved].join(" ").trim() }
         : { ok: false, text: result.message },
     );
     router.refresh();

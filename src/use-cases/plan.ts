@@ -82,8 +82,13 @@ import {
   findEditable,
   getTrip,
   listTrips,
+  saveTripFacts,
 } from "@/features/trips";
-import type { CommitmentDto, TripDetail } from "@/features/trips/contracts";
+import {
+  tripFactsSchema,
+  type CommitmentDto,
+  type TripDetail,
+} from "@/features/trips/contracts";
 import { db } from "@/lib/db";
 import { computed, fillAll, sentence, type Sentence } from "@/lib/wording";
 
@@ -885,9 +890,26 @@ export async function runPlanAction(input: {
       if (refused) return refused;
 
       if (action.type === "undo") {
-        return (await undoPlan(tx, tripId))
-          ? { summary: "Undid the last change" }
-          : new Refusal("There is nothing to undo.");
+        // A facts save keeps the facts it replaced: they come back with its
+        // picks, in this one step (finding 8). Checked before anything is
+        // written, so an undo never happens by half.
+        const { canUndo, restores } = await readPlanState(tx, tripId);
+        if (!canUndo) return new Refusal("There is nothing to undo.");
+        if (restores !== null) {
+          const facts = tripFactsSchema.safeParse(restores);
+          if (!facts.success) {
+            return new Refusal("The last change cannot be undone.");
+          }
+          const saved = await saveTripFacts(tx, userId, tripId, facts.data);
+          if (typeof saved === "string") return saved;
+        }
+        await undoPlan(tx, tripId);
+        return {
+          summary:
+            restores === null
+              ? "Undid the last change"
+              : "Undid the last change and the trip facts it made",
+        };
       }
 
       if (action.type === "others") {

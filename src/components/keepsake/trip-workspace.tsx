@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -114,6 +115,7 @@ export function TripWorkspace({
   /** The conversation is waiting on a question: what the plan still needs is not said beside it. */
   asking?: boolean;
 }) {
+  const router = useRouter();
   // Not a draft: every action answers with the server's plan, which replaces this copy.
   const [plan, setPlan] = useState(initial);
   // The slot the traveller is on. A read of the plan asks for this slot, so
@@ -308,6 +310,17 @@ export function TripWorkspace({
   async function act(action: PlanAction, nextFocus?: string | null) {
     const next = await send(action, nextFocus);
     if (next) show(next);
+  }
+
+  /**
+   * Undoes the last change. Undoing a facts save puts its facts back too
+   * (finding 8), so the page reads the trip again for its header and drawer.
+   */
+  async function undo() {
+    const next = await send({ type: "undo" }, focus);
+    if (!next) return;
+    show(next);
+    router.refresh();
   }
 
   /**
@@ -959,7 +972,7 @@ export function TripWorkspace({
                       type="button"
                       className={quiet}
                       disabled={!plan.canUndo || busy}
-                      onClick={() => act({ type: "undo" }, focus)}
+                      onClick={undo}
                     >
                       Undo
                     </button>

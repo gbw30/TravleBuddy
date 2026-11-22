@@ -1,11 +1,11 @@
 import {
   removeTrip,
   renameTrip,
-  saveTripFacts,
   setPlanFinished,
   setTripArchived,
 } from "@/features/trips";
 import { tripActionSchema } from "@/features/trips/contracts";
+import { saveFacts } from "@/use-cases/facts-change";
 import { learnQuietly } from "@/use-cases/learning";
 import { changePlanningMode } from "@/use-cases/planning-mode";
 import { runTripAction } from "@/use-cases/trip-action";
@@ -42,10 +42,14 @@ export const PATCH = withUser<Context>(async (userId, request, context) => {
         ),
       );
     case "facts":
+      // Picks the new facts take off their day go back to Saved for later.
       return outcomeResponse(
-        await run("trip_facts_save", (tx) =>
-          saveTripFacts(tx, userId, tripId, change.facts),
-        ),
+        await saveFacts({
+          userId,
+          tripId,
+          control: { operationId, expectedRevision },
+          facts: change.facts,
+        }),
       );
     case "archive": {
       const outcome = await run("trip_archive", (tx) =>

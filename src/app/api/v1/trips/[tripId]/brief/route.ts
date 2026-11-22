@@ -30,5 +30,8 @@ export const PUT = withUser<Context>(async (userId, request, context) => {
   });
   if (outcome.status !== "ok") return outcomeResponse(outcome);
   const brief = await loadBrief(userId, tripId);
-  return json({ data: { brief }, revision: outcome.revision });
+  return json({
+    data: { brief, moved: outcome.data.moved },
+    revision: outcome.revision,
+  });
 });

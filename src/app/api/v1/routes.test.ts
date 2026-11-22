@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
     buildNextDay: vi.fn(),
     saveBrief: vi.fn(),
     previewFactsChange: vi.fn(),
+    saveFacts: vi.fn(),
     loadProfile: vi.fn(),
     tellProfile: vi.fn(),
     setDailyBudget: vi.fn(),
@@ -83,6 +84,7 @@ vi.mock("@/use-cases/save-brief", () => ({
 }));
 vi.mock("@/use-cases/facts-change", () => ({
   previewFactsChange: mocks.previewFactsChange,
+  saveFacts: mocks.saveFacts,
 }));
 vi.mock("@/use-cases/build", () => ({ buildNextDay: mocks.buildNextDay }));
 vi.mock("@/use-cases/planning-mode", () => ({ changePlanningMode: vi.fn() }));
@@ -358,8 +360,29 @@ describe("PATCH /api/v1/trips/{tripId}", () => {
     );
   });
 
+  it("saves facts through the use case that moves the picks they displace, and answers what it moved", async () => {
+    mocks.saveFacts.mockResolvedValue({
+      status: "ok",
+      data: { saved: true, moved: "Den went back to Saved for later." },
+      revision: 5,
+    });
+    const answer = await patchTrip(
+      request("PATCH", { action: "facts", facts: { adults: 2 }, ...control }),
+      trip,
+    );
+    expect(mocks.saveFacts).toHaveBeenCalledWith({
+      userId: "user-1",
+      tripId: "trip-1",
+      control,
+      facts: { adults: 2 },
+    });
+    expect(await answer.json()).toEqual({
+      data: { saved: true, moved: "Den went back to Saved for later." },
+      revision: 5,
+    });
+  });
+
   it.each([
-    ["facts", { facts: { adults: 2 } }, "trip_facts_save"],
     ["archive", {}, "trip_archive"],
     ["restore", {}, "trip_restore"],
     ["finish", {}, "trip_plan_finish"],
@@ -952,7 +975,7 @@ describe("the trip brief", () => {
   it("saves one step and answers the brief as it stands afterwards", async () => {
     mocks.saveBrief.mockResolvedValue({
       status: "ok",
-      data: { saved: true },
+      data: { saved: true, moved: null },
       revision: 3,
     });
     mocks.loadBrief.mockResolvedValue(brief);
@@ -968,7 +991,10 @@ describe("the trip brief", () => {
     );
 
     expect(answer.status).toBe(200);
-    expect(await answer.json()).toEqual({ data: { brief }, revision: 3 });
+    expect(await answer.json()).toEqual({
+      data: { brief, moved: null },
+      revision: 3,
+    });
     expect(mocks.saveBrief).toHaveBeenCalledWith({
       userId: "user-1",
       tripId: "trip-1",
@@ -977,14 +1003,17 @@ describe("the trip brief", () => {
     });
   });
 
-  it("passes on a save from the trip facts drawer, and refuses any other value of the flag", async () => {
+  it("passes on the picks the trip facts drawer named, and refuses a malformed list", async () => {
     mocks.saveBrief.mockResolvedValue({
       status: "ok",
-      data: { saved: true },
+      data: { saved: true, moved: null },
       revision: 3,
     });
     mocks.loadBrief.mockResolvedValue(brief);
-    const save = { facts: { adults: 3 }, drawer: true };
+    const save = {
+      facts: { adults: 3 },
+      named: [{ slotId: "d4-dinner", placeId: "p1" }],
+    };
     expect(
       (await putBrief(request("PUT", { ...save, ...control }), trip)).status,
     ).toBe(200);
@@ -992,8 +1021,12 @@ describe("the trip brief", () => {
       expect.objectContaining({ save }),
     );
     expect(
-      (await putBrief(request("PUT", { drawer: false, ...control }), trip))
-        .status,
+      (
+        await putBrief(
+          request("PUT", { named: ["d4-dinner"], ...control }),
+          trip,
+        )
+      ).status,
     ).toBe(422);
   });
 

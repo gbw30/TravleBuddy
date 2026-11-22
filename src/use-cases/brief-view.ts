@@ -74,10 +74,11 @@ export type BriefSave = {
   /** The "anything else" box as typed. Null or empty forgets it. */
   said?: string | null;
   /**
-   * Saved from the trip facts drawer (F2): picks the change moves off their
-   * day go back to Saved for later, and the conversation says what changed.
+   * Saved from the trip facts drawer (F2): the picks it showed would move off
+   * their day. A save that would move others is refused, and the
+   * conversation says what changed. Any other save names the picks after.
    */
-  drawer?: true;
+  named?: { slotId: string; placeId: string }[];
 };
 
 export type BriefView = {

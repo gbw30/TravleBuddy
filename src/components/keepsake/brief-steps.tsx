@@ -141,6 +141,8 @@ export function BriefSteps({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  /** The picks the last save took off their day, named right after it. */
+  const [moved, setMoved] = useState<string | null>(null);
   // False on the server, true once the form can take input.
   const ready = useSyncExternalStore(
     () => () => {},
@@ -177,13 +179,10 @@ export function BriefSteps({
   async function send(part: BriefSave): Promise<boolean> {
     if (Object.keys(part).length === 0) return true;
     setBusy(true);
-    const result = await changeTrip<{ brief: BriefView }>(
-      brief.tripId,
-      brief.revision,
-      "PUT",
-      part,
-      "/brief",
-    );
+    const result = await changeTrip<{
+      brief: BriefView;
+      moved: string | null;
+    }>(brief.tripId, brief.revision, "PUT", part, "/brief");
     setBusy(false);
     if (!result.ok) {
       setFailure(result.message);
@@ -194,6 +193,7 @@ export function BriefSteps({
     const saved = result.data.brief;
     setBrief(saved);
     setFailure(null);
+    setMoved(result.data.moved ?? null);
     if (part.facts) setFacts(saved.facts);
     if (part.style) setStyle({});
     if (part.said !== undefined) setSaid(saved.said?.text ?? "");
@@ -594,9 +594,9 @@ export function BriefSteps({
 
       <p
         role="status"
-        className="mt-6 min-h-5 font-sans text-[14px] text-stamp"
+        className={`mt-6 min-h-5 font-sans text-[14px] ${failure ? "text-stamp" : "text-ink"}`}
       >
-        {failure}
+        {failure ?? moved}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
         {step > 0 && (

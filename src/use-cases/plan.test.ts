@@ -35,6 +35,8 @@ const mocks = vi.hoisted(() => ({
   addUsage: vi.fn(),
   aiShareLeft: vi.fn(),
   addAiSpend: vi.fn(),
+  saveTripFacts: vi.fn(),
+  undoPlan: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: { name: "db" } }));
 vi.mock("@/features/fair-use", () => ({
@@ -46,13 +48,14 @@ vi.mock("@/features/trips", () => ({
   findEditable: mocks.findEditable,
   listTrips: mocks.listTrips,
   advanceTripRevision: mocks.advanceTripRevision,
+  saveTripFacts: mocks.saveTripFacts,
 }));
 vi.mock("@/features/itinerary", async (actual) => ({
   ...(await actual<typeof import("@/features/itinerary")>()),
   readPlanState: mocks.readPlanState,
   writePlanVersion: mocks.writePlanVersion,
   readBuild: mocks.readBuild,
-  undoPlan: vi.fn(),
+  undoPlan: mocks.undoPlan,
 }));
 vi.mock("@/features/places", () => ({
   getPlaces: mocks.getPlaces,
@@ -98,6 +101,7 @@ import {
   findTripPlaces,
   loadPlan,
   removeTripPlace,
+  runPlanAction,
   setPlanPace,
   tripsAlsoHolding,
 } from "./plan";
@@ -1099,6 +1103,93 @@ describe("what the plan says of its chosen places", () => {
     expect(plan?.proposal?.slotId).toBe(slot);
     expect(plan?.proposal?.cards[0].travel).toBeNull();
     expect(plan?.proposal?.cards[0].reason).toMatch(/^It fits your afternoon/);
+  });
+});
+
+describe("undoing the last change", () => {
+  const tx = { name: "tx" };
+  const undo = async () => {
+    mocks.runTripAction.mockImplementation(({ apply }) => apply(tx));
+    return runPlanAction({
+      userId: "user-1",
+      tripId: "trip-1",
+      control: { operationId: "op-1", expectedRevision: 1 },
+      action: { type: "undo" },
+    });
+  };
+  const dates = { startDate: "2027-05-10", endDate: "2027-05-12" };
+
+  beforeEach(() => {
+    mocks.findEditable.mockResolvedValue(null);
+    mocks.saveTripFacts.mockResolvedValue({ saved: true });
+    mocks.undoPlan.mockResolvedValue(true);
+  });
+
+  it("puts back the facts a facts save replaced, with its picks, in one step (finding 8)", async () => {
+    const calls: string[] = [];
+    mocks.saveTripFacts.mockImplementation(async () => {
+      calls.push("facts");
+      return { saved: true };
+    });
+    mocks.undoPlan.mockImplementation(async () => calls.push("plan"));
+    mocks.readPlanState.mockResolvedValue({
+      state: state(),
+      canUndo: true,
+      fresh: false,
+      restores: dates,
+    });
+    expect(await undo()).toEqual({
+      summary: "Undid the last change and the trip facts it made",
+    });
+    expect(mocks.saveTripFacts).toHaveBeenCalledWith(
+      tx,
+      "user-1",
+      "trip-1",
+      dates,
+    );
+    expect(calls).toEqual(["facts", "plan"]);
+  });
+
+  it("only moves the plan back after a change of picks", async () => {
+    mocks.readPlanState.mockResolvedValue({
+      state: state(),
+      canUndo: true,
+      fresh: false,
+      restores: null,
+    });
+    expect(await undo()).toEqual({ summary: "Undid the last change" });
+    expect(mocks.saveTripFacts).not.toHaveBeenCalled();
+    expect(mocks.undoPlan).toHaveBeenCalledWith(tx, "trip-1");
+  });
+
+  it("changes nothing when the facts cannot be put back, or there is nothing to undo", async () => {
+    mocks.readPlanState.mockResolvedValue({
+      state: state(),
+      canUndo: true,
+      fresh: false,
+      restores: { startDate: "not a date" },
+    });
+    expect(await undo()).toMatchObject({
+      message: "The last change cannot be undone.",
+    });
+    mocks.readPlanState.mockResolvedValue({
+      state: state(),
+      canUndo: true,
+      fresh: false,
+      restores: dates,
+    });
+    mocks.saveTripFacts.mockResolvedValue("bad_dates");
+    expect(await undo()).toBe("bad_dates");
+    mocks.readPlanState.mockResolvedValue({
+      state: state(),
+      canUndo: false,
+      fresh: false,
+      restores: dates,
+    });
+    expect(await undo()).toMatchObject({
+      message: "There is nothing to undo.",
+    });
+    expect(mocks.undoPlan).not.toHaveBeenCalled();
   });
 });
 

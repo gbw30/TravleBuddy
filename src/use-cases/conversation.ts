@@ -60,6 +60,7 @@ import {
 import type { TripDetail } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
 
+import { LAYOUT_TIME, planChange, settleFactsChange } from "./facts-change";
 import { modelGate, payForModel } from "./model-gate";
 import { planDays, setPlanPace } from "./plan";
 import { tellProfileIn } from "./profile";
@@ -362,6 +363,8 @@ export async function takeTurn(input: {
     kind: "conversation_turn",
     control: input.control,
     request: turn,
+    // A nights or dates answer lays the plan out twice.
+    transactionOptions: LAYOUT_TIME,
     apply: async (tx) => {
       const refused = await findEditable(tx, userId, tripId);
       if (refused) return refused;
@@ -373,8 +376,14 @@ export async function takeTurn(input: {
       // Made inside the transaction, from what it saved: shown as templates.
       let tail: Sentence[] = [];
       if (change?.type === "facts") {
+        // Picks the answer takes off their day go back to Saved for later,
+        // named in this reply (option A).
+        const planned = await planChange(tx, userId, trip, {
+          facts: change.facts,
+        });
         const saved = await saveTripFacts(tx, userId, tripId, change.facts);
         if (typeof saved === "string") return saved;
+        if (planned) tail.push(...(await settleFactsChange(tx, trip, planned)));
       }
       if (change?.type === "taste") {
         await saveTripAnswer(tx, tripId, change.topic, change.answer);
