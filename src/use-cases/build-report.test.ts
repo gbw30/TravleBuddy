@@ -439,6 +439,30 @@ describe("the report of a build", () => {
     );
   });
 
+  it("counts a place chosen for several slots once", () => {
+    const repeated = report({
+      view: view([
+        [
+          at("d1-breakfast", "Corner Noodles"),
+          at("d1-morning", "Castle"),
+          at("d1-lunch", "Garden Table"),
+        ],
+        [at("d2-breakfast", "Corner Noodles"), at("d2-lunch", "Garden Table")],
+      ]),
+      progress: progress({
+        built: {
+          "d1-breakfast": "Corner Noodles",
+          "d1-morning": "Castle",
+          "d2-breakfast": "Corner Noodles",
+        },
+      }),
+    });
+    expect(repeated.built.slice(1)).toEqual([
+      "I chose 2 places: 1 to see and 1 to eat at.",
+      "1 place you chose yourself stayed where it was.",
+    ]);
+  });
+
   it("spells out three close choices and counts the rest", () => {
     const slots = ["d1-morning", "d1-lunch", "d2-morning", "d2-lunch"];
     const all = buildReportOf({

@@ -158,6 +158,24 @@ describe("picking", () => {
       placeId: "k",
     });
     expect(toLunch.picks).toEqual({ "d2-lunch": pick("k") });
+
+    // The breakfasts it leaves are named, never emptied silently.
+    const twice = state({
+      picks: { "d1-breakfast": pick("k"), "d3-breakfast": pick("k") },
+    });
+    const applied = applyPlanAction(
+      twice,
+      buildPlanView(twice, withBreakfast),
+      {
+        type: "pick",
+        slotId: "d2-lunch",
+        placeId: "k",
+      },
+    );
+    expect(applied).toMatchObject({
+      summary:
+        "Picked a place for day 2. Breakfast on day 1 and breakfast on day 3 are open again",
+    });
   });
 
   it("refuses a slot that holds something already decided, or that is not in the plan", () => {

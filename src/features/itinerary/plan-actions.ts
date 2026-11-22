@@ -1,6 +1,7 @@
 import {
   SLOT_KINDS,
   SLOT_WORDS,
+  slotWords,
   type PlanAction,
   type PlanState,
   type PlanView,
@@ -89,6 +90,18 @@ export function applyPlanAction(
           reason: `Swapped out of day ${target.day}.`,
         });
       }
+      // The slots it leaves open again are named (a breakfast café chosen
+      // for lunch leaves its breakfasts).
+      const reopened = Object.keys(state.picks).flatMap((id) => {
+        const left = id !== action.slotId && !(id in picks) && slotIn(view, id);
+        return left && left.entry.type !== "commitment"
+          ? [`${slotWords(left.entry.kind)} on day ${left.day}`]
+          : [];
+      });
+      const named =
+        reopened.length > 1
+          ? `${reopened.slice(0, -1).join(", ")} and ${reopened.at(-1)}`
+          : reopened[0];
       return {
         state: {
           ...state,
@@ -98,7 +111,11 @@ export function applyPlanAction(
           },
           shelf,
         },
-        summary: `Picked a place for day ${target.day}`,
+        summary:
+          `Picked a place for day ${target.day}` +
+          (named
+            ? `. ${named[0].toUpperCase()}${named.slice(1)} ${reopened.length > 1 ? "are" : "is"} open again`
+            : ""),
       };
     }
 

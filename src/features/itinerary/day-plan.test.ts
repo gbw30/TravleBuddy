@@ -2090,8 +2090,24 @@ describe("where you stay", () => {
         }),
       ],
     });
+    // The day moves from a confirmed hotel to a ryokan with no address.
     expect(view.days[1].stayNote).toBe(
-      "Travel from where you stay is not counted. Add its address.",
+      "The way to Ryokan is not counted. Add its address.",
+    );
+    const neither = placed(pick("d2-morning"), {
+      commitments: [
+        stay({ endDate: "2027-05-11", located: null }),
+        stay({
+          id: "s2",
+          title: "Ryokan",
+          date: "2027-05-11",
+          endDate: "2027-05-12",
+          located: null,
+        }),
+      ],
+    });
+    expect(neither.days[1].stayNote).toBe(
+      "The way from Hotel Aurora and to Ryokan is not counted. Add their addresses.",
     );
   });
 

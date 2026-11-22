@@ -100,9 +100,16 @@ export function buildReportOf(input: {
       : [];
   });
   const meals = standing.filter(({ entry }) => isMeal(entry.kind));
-  const own =
-    [...slots.values()].filter(({ entry }) => entry.type === "place").length -
-    standing.length;
+  // Places, not slots: a café chosen for three breakfasts is one place.
+  const distinct = (items: typeof standing) =>
+    new Set(items.map(({ place }) => place.id)).size;
+  const sights = standing.filter(({ entry }) => !isMeal(entry.kind));
+  const built = new Set(standing.map(({ slotId }) => slotId));
+  const own = new Set(
+    [...slots].flatMap(([slotId, { entry }]) =>
+      entry.type === "place" && !built.has(slotId) ? [entry.placeId] : [],
+    ),
+  ).size;
 
   const nDays = view.days.length;
   const days = counted("days", count(nDays, "day"), "days-in-plan", nDays);
@@ -111,7 +118,7 @@ export function buildReportOf(input: {
   });
   const chosen = (n: number) =>
     counted("places", count(n, "place"), "places-chosen", n);
-  const built = [
+  const lines = [
     input.decided > 0
       ? say(
           sentence(
@@ -135,28 +142,28 @@ export function buildReportOf(input: {
         ? fixedSentence("built-nothing", "I have not placed anything yet.")
         : meals.length === 0
           ? sentence("built-see", "I chose {places} to see.", [
-              chosen(standing.length),
+              chosen(distinct(standing)),
             ])
           : meals.length === standing.length
             ? sentence("built-eat", "I chose {places} to eat at.", [
-                chosen(meals.length),
+                chosen(distinct(meals)),
               ])
             : sentence(
                 "built-both",
                 "I chose {places}: {see} to see and {eat} to eat at.",
                 [
-                  chosen(standing.length),
+                  chosen(distinct(standing)),
                   counted(
                     "see",
-                    String(standing.length - meals.length),
+                    String(distinct(sights)),
                     "places-chosen",
-                    standing.length - meals.length,
+                    distinct(sights),
                   ),
                   counted(
                     "eat",
-                    String(meals.length),
+                    String(distinct(meals)),
                     "places-chosen",
-                    meals.length,
+                    distinct(meals),
                   ),
                 ],
               ),
@@ -392,7 +399,7 @@ export function buildReportOf(input: {
         date: day.date,
         built: day.day < progress.nextDay,
       })),
-      built,
+      built: lines,
       assumed,
       unfitted,
       unsure,

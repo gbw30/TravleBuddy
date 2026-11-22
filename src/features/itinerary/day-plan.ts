@@ -1217,13 +1217,26 @@ export function buildPlanView(
     const unconfirmed = [
       ...new Set(stays.filter((stay) => !stay.located).map((stay) => stay.id)),
     ];
+    // A day that changes stays names the one with no address, and which way.
+    const { morningStay: left, eveningStay: next } = draft;
+    const moving = left && next && left.id !== next.id;
+    const text =
+      stays.length === 0
+        ? "Travel from where you stay is not counted."
+        : !moving
+          ? "Travel from where you stay is not counted. Add its address."
+          : !left.located && !next.located
+            ? `The way from ${left.title} and to ${next.title} is not counted. Add their addresses.`
+            : !left.located
+              ? `The way from ${left.title} is not counted. Add its address.`
+              : `The way to ${next.title} is not counted. Add its address.`;
     const unsaid = entries.some((entry) => entry.type === "place")
       ? {
-          key: stays.length > 0 ? unconfirmed.join("|") : `|${draft.city.name}`,
-          text:
+          key:
             stays.length > 0
-              ? "Travel from where you stay is not counted. Add its address."
-              : "Travel from where you stay is not counted.",
+              ? `${unconfirmed.join("|")}|${text}`
+              : `|${draft.city.name}`,
+          text,
         }
       : undefined;
     notes.push(stays.length > 0 && unconfirmed.length === 0 ? null : unsaid);
