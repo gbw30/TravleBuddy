@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PlaceDto } from "@/features/places/contracts";
+import type { CommitmentDto } from "@/features/trips/contracts";
 
 import { emptyPlanState, type Pace, type PlanState } from "./contracts";
 import { buildPlanView, pickPreview, type PlanContext } from "./day-plan";
@@ -120,6 +121,55 @@ describe("the picks a change displaces", () => {
     );
   });
 
+  it("says a booking now takes the slot, when dates that move put one on the pick's day", () => {
+    // A dinner booked for Sunday 11 April with no time holds day 2's dinner.
+    // A day later, 11 April is day 1, and the booking takes day 1's dinner.
+    const booking: CommitmentDto = {
+      id: "den",
+      kind: "RESERVATION",
+      title: "Dinner at Den",
+      date: "2027-04-11",
+      startTime: null,
+      endDate: null,
+      endTime: null,
+      reference: null,
+      note: null,
+      located: null,
+      transport: null,
+    };
+    const from = { ...context(4, 2), commitments: [booking] };
+    const to = {
+      ...from,
+      facts: { ...from.facts, startDate: "2027-04-11", endDate: "2027-04-17" },
+    };
+    const picks = state({ "d1-dinner": "l3", "d2-lunch": "l2" });
+    expect(displaced(picks, from, picks, to)).toEqual([
+      ["d1-dinner", "Day 1's dinner is now your booking “Dinner at Den”."],
+    ]);
+  });
+
+  it("says when a place stays chosen on another day, so it does not go back to Saved for later", () => {
+    const one = { ...context(4, 2), breakfast: "suggest" as const };
+    const picks = state({ "d7-breakfast": "c1", "d2-breakfast": "c1" });
+    const cafe: PlaceDto = { ...places.l1, id: "c1", kind: "cafe" };
+    const withCafe = (ctx: PlanContext) => ({
+      ...ctx,
+      places: { ...ctx.places, c1: cafe },
+    });
+    const short = withCafe({ ...context(4, 1), breakfast: "suggest" });
+    const moved = displacedPicks(
+      buildPlanView(picks, withCafe(one)),
+      buildPlanView(picks, short),
+    );
+    expect(moved).toMatchObject([
+      {
+        slotId: "d7-breakfast",
+        reason: "The trip now ends before day 7.",
+        stays: 2,
+      },
+    ]);
+  });
+
   it("names nothing when the change leaves the days as they were, or the days cannot be laid out", () => {
     const picks = state({ "d4-dinner": "l3", "d2-afternoon": "p2" });
     expect(displaced(picks, context(4, 2), picks, context(4, 2))).toEqual([]);
@@ -139,6 +189,7 @@ describe("putting displaced picks back on the shelf", () => {
     day: 4,
     date: "2027-04-13",
     reason,
+    stays: null,
   });
 
   it("takes each out of its slot and shelves it with its reason, once", () => {

@@ -1275,13 +1275,21 @@ export function pickPreview(
     if (!entry || entry.type !== "place") continue;
     const end = toMinutes(entry.start) + entry.minutes;
     const next = day.entries.slice(at + 1).find((row) => row.type !== "wander");
+    // A check-in is laid after its leg and the buffer (layCheckIn): that
+    // time is not free.
     const fixed =
       next?.type === "transfer"
-        ? { start: next.start, before: `the journey to ${next.to}` }
+        ? { start: next.start, before: `the journey to ${next.to}`, way: 0 }
         : next?.type === "commitment" && next.start !== null
-          ? { start: next.start, before: `“${next.title}”` }
+          ? {
+              start: next.start,
+              before: `“${next.title}”`,
+              way: next.travelIn
+                ? next.travelIn.minutes + paceRules[view.pace].buffer
+                : 0,
+            }
           : null;
-    const gap = fixed ? toMinutes(fixed.start) - end : 0;
+    const gap = fixed ? toMinutes(fixed.start) - end - fixed.way : 0;
     return {
       start: entry.start,
       end: toClock(end),

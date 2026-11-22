@@ -245,34 +245,53 @@ export type Displaced = {
   /** The day's date before the change. */
   date: string;
   reason: string;
+  /**
+   * The day the same place stays chosen on, when another of its picks is left
+   * (a breakfast place). It then stays there and does not go back to Saved
+   * for later (shelveDisplaced).
+   */
+  stays: number | null;
 };
 
 /**
  * The picks a change to the trip's facts or pace takes out of the plan (F2,
- * option A): a pick whose slot is gone, and a pick whose slot is now in
- * another city that is not the place's own. Only what the change moves: a
- * place the traveller had already put in another city stays where it is.
+ * option A): a pick whose slot is gone, or taken by a booking, and a pick
+ * whose slot is now in another city that is not the place's own. Only what
+ * the change moves: a place the traveller had already put in another city
+ * stays where it is.
  */
 export function displacedPicks(before: PlanView, after: PlanView): Displaced[] {
   if (after.blockers.length > 0) return [];
+  const laid = after.days.flatMap((day) =>
+    day.entries.map((entry) => ({ day: day.day, entry })),
+  );
   const later = new Map(
-    after.days.flatMap((day) =>
-      day.entries.flatMap((entry) =>
-        entry.type === "place" ? [[entry.slotId, entry] as const] : [],
-      ),
+    laid.flatMap(({ entry }) =>
+      entry.type === "place" ? [[entry.slotId, entry] as const] : [],
     ),
   );
-  return before.days.flatMap((day) =>
-    day.entries.flatMap((entry): Displaced[] => {
+  // A booking with no time of its own holds a slot (day-plan's `held`).
+  const booked = new Map(
+    laid.flatMap(({ entry }) =>
+      entry.type === "commitment" && entry.slotId
+        ? [[entry.slotId, entry.title] as const]
+        : [],
+    ),
+  );
+  const moved = before.days.flatMap((day) =>
+    day.entries.flatMap((entry) => {
       if (entry.type !== "place") return [];
       const now = later.get(entry.slotId);
       const part = `Day ${day.day}'s ${SLOT_WORDS[entry.kind].toLowerCase()}`;
+      const booking = booked.get(entry.slotId);
       let reason: string;
       if (!now) {
         reason =
           day.day > after.days.length
             ? `The trip now ends before day ${day.day}.`
-            : `${part} is no longer in the plan.`;
+            : booking
+              ? `${part} is now your booking “${booking}”.`
+              : `${part} is no longer in the plan.`;
       } else if (
         now.cityKey !== entry.cityKey &&
         now.flags.some((flag) => flag.rule === "city")
@@ -285,6 +304,17 @@ export function displacedPicks(before: PlanView, after: PlanView): Displaced[] {
       return [{ slotId, placeId, day: day.day, date: day.date, reason }];
     }),
   );
+  const gone = new Set(moved.map((item) => item.slotId));
+  return moved.map((item) => ({
+    ...item,
+    stays:
+      laid.find(
+        ({ entry }) =>
+          entry.type === "place" &&
+          entry.placeId === item.placeId &&
+          !gone.has(entry.slotId),
+      )?.day ?? null,
+  }));
 }
 
 /** The choices with the displaced picks taken out and put back on the shelf, each with its reason. */

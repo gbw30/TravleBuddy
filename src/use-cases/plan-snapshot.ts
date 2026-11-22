@@ -71,4 +71,6 @@ export type DisplacedPick = {
   /** The day's date before the change. */
   date: string;
   reason: string;
+  /** The day the same place stays chosen on; then it does not go back to Saved for later. */
+  stays: number | null;
 };

@@ -17,6 +17,7 @@ import {
 import {
   buildPlanView,
   kindSuitsSlot,
+  pickPreview,
   provisionalStart,
   slotId,
   type PlanContext,
@@ -1972,6 +1973,28 @@ describe("where you stay", () => {
     expect(toMinutes(checkIn.start!)).toBeGreaterThanOrEqual(
       Math.max(900, toMinutes(visit.start) + visit.minutes + back.minutes + 20),
     );
+  });
+
+  it("counts the free time before a check-in after its leg and the buffer, as the check-in is laid (M2)", () => {
+    const view = placed(
+      { "d1-afternoon-2": { placeId: "m", minutes: 30 } },
+      { commitments: [stay({ startTime: "18:00" })] },
+    );
+    const entries = view.days[0].entries;
+    const visit = placeOf(entries, "d1-afternoon-2");
+    const checkIn = entries.find(
+      (entry) => entry.type === "commitment",
+    ) as Extract<PlanEntry, { type: "commitment" }>;
+    const free =
+      toMinutes(checkIn.start!) -
+      (toMinutes(visit.start) + visit.minutes) -
+      checkIn.travelIn!.minutes -
+      20; // the balanced pace's buffer
+    expect(free).toBeGreaterThan(0);
+    expect(pickPreview(view, "d1-afternoon-2")?.free).toEqual({
+      minutes: free,
+      before: "“Check in at Hotel Aurora”",
+    });
   });
 
   it("lays the check-in after a booking it would run into", () => {

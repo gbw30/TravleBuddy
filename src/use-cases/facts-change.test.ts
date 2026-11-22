@@ -134,6 +134,7 @@ describe("a change from the trip facts drawer", () => {
         day: 4,
         date: "2027-04-13",
         reason: "Day 4's dinner is now in Porto.",
+        stays: null,
       },
     ]);
     expect(mocks.writePlanVersion).not.toHaveBeenCalled();
