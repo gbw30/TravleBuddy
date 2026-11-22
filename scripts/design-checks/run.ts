@@ -1155,6 +1155,97 @@ async function setUp(call: Call): Promise<Data> {
  * keeps the keyboard inside it, names the picks a change takes off their day
  * before the save, saves only that change, and says so in conversation.
  */
+/**
+ * On a phone the itinerary is folded into its bar: a picked card flies to
+ * the bar, and the postmark is pressed there, in sight (M1, finding 7).
+ */
+async function phonePick(
+  context: BrowserContext,
+  call: Call,
+  data: Data,
+): Promise<Row[]> {
+  const page = await context.newPage();
+  const problems: string[] = [];
+  let detail = "";
+  if (!(await showCards(page, call, data.guided))) {
+    problems.push("no cards were offered, so nothing could be picked");
+  } else {
+    await page
+      .locator("[data-qa='postcard']")
+      .first()
+      .getByRole("button", { name: /^Pick / })
+      .tap();
+    const pressed = await page
+      .locator("[data-qa='picked-stamp']")
+      .first()
+      .waitFor({ state: "attached", timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false);
+    // Past the postmark's own motion, before it lifts.
+    await page.waitForTimeout(1_200);
+    const seen = await page.evaluate(() => {
+      const box = (element: Element) => {
+        const { top, bottom, left, right } = element.getBoundingClientRect();
+        return { top, bottom, left, right };
+      };
+      const marks = [
+        ...document.querySelectorAll<HTMLElement>("[data-qa='picked-stamp']"),
+      ];
+      const bar = document.querySelector(
+        "[data-qa='itinerary-toggle']",
+      )?.parentElement;
+      return {
+        count: marks.length,
+        mark: marks[0] ? box(marks[0]) : null,
+        bar: bar ? box(bar) : null,
+        opacity: marks[0] ? Number(getComputedStyle(marks[0]).opacity) : 0,
+        height: window.innerHeight,
+        width: window.innerWidth,
+        flew: (window as unknown as { __fly: number }).__fly,
+      };
+    });
+    const { mark, bar } = seen;
+    if (!pressed || !mark)
+      problems.push("no postmark was pressed after the pick");
+    else {
+      if (seen.count !== 1) {
+        problems.push(`${seen.count} postmarks were pressed, not one`);
+      }
+      if (!bar) problems.push("the folded itinerary has no bar");
+      else if (
+        mark.top < bar.top - 1 ||
+        mark.bottom > bar.bottom + 1 ||
+        mark.left < bar.left - 1 ||
+        mark.right > bar.right + 1
+      ) {
+        problems.push(
+          `the postmark (${Math.round(mark.top)}–${Math.round(mark.bottom)} px) is not inside the bar (${Math.round(bar.top)}–${Math.round(bar.bottom)} px), so the bar cuts it`,
+        );
+      }
+      if (
+        mark.bottom > seen.height ||
+        mark.top < 0 ||
+        mark.right > seen.width
+      ) {
+        problems.push("the postmark is off the screen");
+      }
+      if (seen.opacity < 0.5) problems.push("the postmark is not visible");
+      detail = `postmark ${Math.round(mark.right - mark.left)} px wide inside the bar at ${Math.round(mark.top)}–${Math.round(mark.bottom)} px of ${seen.height}`;
+    }
+    if (seen.flew < 1) problems.push("no copy of the card flew to the bar");
+  }
+  await page.close();
+  return [
+    row(
+      "Trip",
+      "On a phone, the picked card flies to the folded itinerary's bar and is stamped there, in sight",
+      "TB-DSN-02",
+      problems,
+      detail,
+    ),
+  ];
+}
+
 async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
   const trip = data.drawer;
   const facts = async () =>
@@ -1228,9 +1319,38 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
   });
   await page.setViewportSize(DESKTOP);
 
+  // Save waits while the picks are being named, and after a check that
+  // failed (finding 1): the first check is held, then answered 429.
+  const saveButton = dialog.getByRole("button", { name: "Save changes" });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/plan/displaced", async (route) => {
+    await held;
+    await route.fulfill({
+      status: 429,
+      contentType: "application/json",
+      headers: { "Retry-After": "30" },
+      body: JSON.stringify({ error: "rate_limited" }),
+    });
+  });
   await dialog
     .getByRole("button", { name: "One night fewer in Tokyo" })
     .click();
+  await dialog
+    .getByText("Checking your days…")
+    .waitFor({ timeout: 5_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(500);
+  const disabledWhileNaming = await saveButton.isDisabled();
+  release();
+  const checkAgain = dialog.getByRole("button", { name: "Check again" });
+  const offeredAgain = await checkAgain
+    .waitFor({ timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  const disabledAfterFailure = await saveButton.isDisabled();
+  await page.unroute("**/plan/displaced");
+  if (offeredAgain) await checkAgain.click();
   const leaving = dialog.getByText(/goes back to Saved for later/);
   const shown = await leaving
     .first()
@@ -1328,6 +1448,21 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
       "TB-DSN-04",
       fits ? [] : ["the drawer is wider than the phone, or scrolls sideways"],
       "full width at 390 px, with nothing to scroll sideways",
+    ),
+    row(
+      "Trip facts",
+      "Save waits while the drawer names the picks, and after a check that failed",
+      "TB-FAC-01",
+      [
+        ...(disabledWhileNaming
+          ? []
+          : ["Save changes could be pressed while the picks were being named"]),
+        ...(offeredAgain ? [] : ["a failed check did not offer Check again"]),
+        ...(disabledAfterFailure
+          ? []
+          : ["Save changes could be pressed after the check failed"]),
+      ],
+      "disabled while checking and after a failed check (answered 429 here), with Check again; once checked again and named, the save goes through",
     ),
     row(
       "Trip facts",
@@ -1791,6 +1926,13 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
       await context({ viewport: DESKTOP, reducedMotion: "no-preference" }),
       screens,
       false,
+      admin,
+      data,
+    )),
+  );
+  rows.push(
+    ...(await phonePick(
+      await context({ viewport: PHONE, hasTouch: true }),
       admin,
       data,
     )),

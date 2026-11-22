@@ -219,6 +219,16 @@ body {
   opacity: 0.85;
   pointer-events: none;
 }
+/* On a phone the postmark is pressed onto the folded itinerary's bar,
+   where the copy landed (M1): sized to sit inside it. */
+.pick-stamp-bar {
+  right: auto;
+  left: 50%;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  font-size: 8px;
+}
 .leg-unfold {
   overflow: hidden;
 }

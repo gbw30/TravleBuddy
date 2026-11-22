@@ -127,10 +127,15 @@ export function TripWorkspace({
   };
   /** The card pointed at or focused: its preview shows in the slot (M2). */
   const [previewing, setPreviewing] = useState<string | null>(null);
-  /** The slot a pick has just landed in, until its row has filled and been stamped. */
-  const [landed, setLanded] = useState<{ slotId: string; at: number } | null>(
-    null,
-  );
+  /**
+   * The slot a pick has just landed in, until its row has filled and been
+   * stamped. `bar`: it landed on the folded itinerary's bar (a phone).
+   */
+  const [landed, setLanded] = useState<{
+    slotId: string;
+    at: number;
+    bar: boolean;
+  } | null>(null);
   const [looking, setLooking] = useState<CardPlace | null>(null);
   /** The cards being turned down: the whole set, or one card. */
   const [discarding, setDiscarding] = useState<string[] | null>(null);
@@ -342,9 +347,13 @@ export function TripWorkspace({
     setPreviewing(null);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const at = Date.now();
+    // On a phone with the itinerary folded away, the copy lands on its bar
+    // and the postmark is pressed there, where it is seen (finding 7).
+    const toggle = document.querySelector('[data-qa="itinerary-toggle"]');
+    const bar = !sheetOpen && (toggle?.getClientRects().length ?? 0) > 0;
     flushSync(() => {
       show(next);
-      setLanded({ slotId, at });
+      setLanded({ slotId, at, bar });
     });
     const to = landingOf(slotId);
     if (!still && from && to) fly(from, to, name);
@@ -442,6 +451,15 @@ export function TripWorkspace({
     ? today.entries.filter((entry) => entry.type === "open").length
     : 0;
   const sheetName = blocked ? "The trip so far" : "Itinerary";
+  const stamped = landed?.bar
+    ? view.days.flatMap((day) =>
+        day.entries.flatMap((entry) =>
+          entry.type === "place" && entry.slotId === landed.slotId
+            ? [{ date: day.date, start: entry.start }]
+            : [],
+        ),
+      )[0]
+    : undefined;
   const cards = proposal?.cards ?? [];
   const pointed = cards.find((card) => card.placeId === previewing);
   const meaning = pointed && proposal?.previews[pointed.placeId];
@@ -460,7 +478,7 @@ export function TripWorkspace({
       chosen={plan.chosen}
       focusSlotId={focus}
       preview={preview}
-      landed={landed}
+      landed={landed?.bar ? null : landed}
       readOnly={readOnly}
       onFocus={(slotId) => {
         // On a phone the sheet closes on Choose; keyboard focus goes to the cards.
@@ -949,6 +967,19 @@ export function TripWorkspace({
                   {todayOpen > 0 ? `${todayOpen} open` : "all chosen"}
                 </span>
               </p>
+            )}
+            {stamped && (
+              <span
+                aria-hidden
+                data-qa="picked-stamp"
+                className="pick-stamp pick-stamp-bar"
+              >
+                Picked
+                <br />
+                {shortDayLabel(stamped.date)}
+                <br />
+                {stamped.start}
+              </span>
             )}
             <div
               id="itinerary-sheet"
