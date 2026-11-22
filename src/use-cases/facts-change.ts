@@ -47,6 +47,13 @@ export const CHECK_AGAIN =
 
 const LAYOUT_KEYS = ["startDate", "endDate", "lengthNights", "cities"] as const;
 
+// A fact sent as undefined changes nothing (saveTripFacts skips it), so it
+// is never counted as changed, said, or kept for Undo.
+const sent = (facts: TripFactsInput | undefined): TripFactsInput =>
+  Object.fromEntries(
+    Object.entries(facts ?? {}).filter(([, value]) => value !== undefined),
+  );
+
 const layoutOf = (facts: TripFacts) =>
   JSON.stringify([
     facts.startDate,
@@ -86,7 +93,7 @@ export async function planChange(
   const taste = await tasteOf(userId, trip.id);
   const state = startingState(saved, trip, taste);
   const context = await contextFor(trip, state, userId, [], taste);
-  const facts: TripFacts = { ...trip.facts, ...change.facts };
+  const facts: TripFacts = { ...trip.facts, ...sent(change.facts) };
   const next = { ...state, pace: change.pace ?? state.pace };
   const nextContext = { ...context, facts };
   const displaced = displacedPicks(state, context, next, nextContext);
@@ -194,7 +201,7 @@ export async function settleFactsChange(
   const paced = next.pace !== state.pace;
   const laidOut = !fresh && layoutOf(trip.facts) !== layoutOf(facts);
   if (displaced.length === 0 && !paced && !laidOut) return [];
-  const keys = Object.keys(change.facts ?? {}) as (keyof TripFacts)[];
+  const keys = Object.keys(sent(change.facts)) as (keyof TripFacts)[];
   // Undo puts back only facts still as this save left them (fix round 2, A).
   const restores = restoresOf(trip.facts, facts, keys);
   const shelved = shelveDisplaced(next, displaced);
@@ -220,7 +227,7 @@ export function changedSentence(
 ): Sentence[] {
   const what = changedWords(
     trip.facts,
-    { ...trip.facts, ...change.facts },
+    { ...trip.facts, ...sent(change.facts) },
     {
       before: planned?.state.pace ?? "balanced",
       after: planned?.next.pace ?? "balanced",

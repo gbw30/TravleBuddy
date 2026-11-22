@@ -251,6 +251,20 @@ describe("a change from the trip facts drawer", () => {
       after: moved,
     });
 
+    // A fact sent as undefined (a conversation answer) changes nothing: it
+    // is neither kept for Undo nor said.
+    mocks.writePlanVersion.mockClear();
+    const answer = { ...moved, adults: undefined };
+    const read = (await planChange(tx, "user-1", trip, { facts: answer }))!;
+    await settleFactsChange(tx, trip, read);
+    expect(mocks.writePlanVersion.mock.calls[0][4]).toEqual({
+      before: { startDate: "2027-04-10", endDate: "2027-04-16" },
+      after: moved,
+    });
+    expect(changedSentence(trip, { facts: answer }, read).map(fill)).toEqual([
+      "You changed the dates. I kept everything else you told me.",
+    ]);
+
     // No plan yet: nothing chosen, nothing laid out, nothing written.
     mocks.readPlanState.mockResolvedValueOnce({
       state: { pace: "balanced", picks: {}, shelf: [] },
