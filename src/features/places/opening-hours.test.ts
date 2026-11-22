@@ -98,11 +98,13 @@ describe("hoursDoubt", () => {
     );
   });
 
-  it("says the hours are not known when absent or unreadable", () => {
-    const line = "Hours not known. Check before you go.";
-    expect(hoursDoubt(osm({ openingHours: null }), today)).toBe(line);
+  it("says the hours are not known when absent, and not read when listed but unreadable", () => {
+    expect(hoursDoubt(osm({ openingHours: null }), today)).toBe(
+      "Hours not known. Check before you go.",
+    );
+    // The listed text is shown above this line: it is known, just not read.
     expect(hoursDoubt(osm({ openingHours: "sunrise-sunset" }), today)).toBe(
-      line,
+      "I could not read these hours. Check before you go.",
     );
   });
 

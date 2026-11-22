@@ -138,8 +138,10 @@ export function hoursDoubt(
   },
   today: string,
 ): string | null {
+  if (!place.openingHours) return "Hours not known. Check before you go.";
+  // Listed but not read: the listed text is shown, so it is not "not known".
   if (!parseOpeningHours(place.openingHours)) {
-    return "Hours not known. Check before you go.";
+    return "I could not read these hours. Check before you go.";
   }
   if (place.origin !== "OSM") return null;
   const dated = [

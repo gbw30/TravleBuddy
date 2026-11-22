@@ -78,7 +78,7 @@ describe("time shapes", () => {
     expect(words("BEFORE").title).toBe("Check out by 11:00");
     expect(words("ANY", "OTHER")).toEqual({
       title: "Hire car",
-      note: "Any time today",
+      note: "Any time that day",
     });
     expect(words("BETWEEN", "OTHER").title).toBe(
       "Hire car between 10:00 and 12:00",

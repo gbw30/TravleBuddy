@@ -42,9 +42,9 @@ export default async function TripPage({
   if (!trip) notFound();
 
   const { facts, commitments, clashes, ...summary } = trip;
-  // The page does not wait for the place provider; the workspace asks for
-  // places once it is on screen.
-  const plan = await loadPlan(userId, tripId, focus, false);
+  // The page waits for neither the place provider nor the AI model; the
+  // workspace asks for places, and worded reasons, once it is on screen.
+  const plan = await loadPlan(userId, tripId, focus, false, false);
   // Read after the plan, so a proposal the plan has just made is in the thread.
   const conversation =
     trip.planningMode === "GUIDED"
@@ -100,6 +100,11 @@ export default async function TripPage({
               revision={trip.revision}
               facts={facts}
               pace={plan?.view.pace ?? null}
+              picked={
+                plan?.view.days.some((day) =>
+                  day.entries.some((entry) => entry.type === "place"),
+                ) ?? false
+              }
               month={month}
             />
           )}

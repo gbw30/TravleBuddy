@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 import {
   draftChange,
+  keptWords,
   layoutChange,
   newDraft,
   nightsAt,
@@ -209,6 +210,7 @@ describe("the trip facts drawer (F2)", () => {
         revision={3}
         facts={facts}
         pace="balanced"
+        picked
         month="2027-04"
       />,
     );
@@ -216,6 +218,15 @@ describe("the trip facts drawer (F2)", () => {
     expect(html).toContain(">Trip facts</button>");
     expect(html).toMatch(
       /<dialog[^>]*aria-labelledby="trip-facts-title"[^>]*><\/dialog>/,
+    );
+  });
+
+  it("says no pick keeps its day when the trip has none", () => {
+    expect(keptWords(false, false)).toBe("Your days stay as they are.");
+    expect(keptWords(false, true)).toBe("The days fall on the new dates.");
+    expect(keptWords(true, false)).toBe("Every pick keeps its day.");
+    expect(keptWords(true, true)).toBe(
+      "Every pick keeps its day of the trip. The days fall on the new dates.",
     );
   });
 });

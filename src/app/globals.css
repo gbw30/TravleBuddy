@@ -106,6 +106,14 @@ body {
 .stamp-in {
   animation: keepsake-fade 200ms ease-out both;
 }
+/* Below lg the itinerary is a bar fixed at the foot of the screen: a field
+   that takes focus is scrolled clear of it (WCAG 2.4.11). */
+@media (width < 64rem) {
+  html:has([data-foot-bar]) {
+    scroll-padding-bottom: 8rem;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .rise {
     animation: keepsake-rise 600ms var(--ease-settle) both;

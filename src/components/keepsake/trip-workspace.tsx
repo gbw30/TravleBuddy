@@ -904,6 +904,7 @@ export function TripWorkspace({
             it (D1). On a phone it is the paper bar at the foot of the screen. */}
         <aside
           aria-label={sheetName}
+          data-foot-bar
           className="fixed inset-x-3 bottom-3 z-10 lg:relative lg:inset-auto lg:z-auto lg:mt-0"
         >
           <span

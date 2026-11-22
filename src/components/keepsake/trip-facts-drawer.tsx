@@ -12,7 +12,7 @@ import {
 import { shareNights } from "@/features/conversation/contracts";
 import { PACES, type Pace } from "@/features/itinerary/contracts";
 import type { TripFacts, TripFactsInput } from "@/features/trips/contracts";
-import { callApi, changeTrip } from "@/lib/trip-api";
+import { callApi, changeTrip, failureWords } from "@/lib/trip-api";
 import type { DisplacedPick } from "@/use-cases/plan-snapshot";
 
 import {
@@ -190,6 +190,19 @@ function Section({
   );
 }
 
+/**
+ * What a change that moves no pick says. The day numbers stay; the first
+ * day's date moving moves them all. With nothing picked, no pick is named.
+ */
+export const keptWords = (picked: boolean, datesMove: boolean) =>
+  !picked
+    ? datesMove
+      ? "The days fall on the new dates."
+      : "Your days stay as they are."
+    : datesMove
+      ? "Every pick keeps its day of the trip. The days fall on the new dates."
+      : "Every pick keeps its day.";
+
 const people = (one: string, many: string) => (value: number | null) => ({
   less: `One ${one} fewer`,
   more: `One ${one} more`,
@@ -202,6 +215,7 @@ export function TripFactsDrawer({
   revision,
   facts: initial,
   pace,
+  picked,
   month,
 }: {
   tripId: string;
@@ -209,6 +223,8 @@ export function TripFactsDrawer({
   facts: TripFacts;
   /** The pace the plan's days go by, when there is a plan. */
   pace: Pace | null;
+  /** Whether any day holds a pick. */
+  picked: boolean;
   /** The month the calendar opens on when the trip has no dates. */
   month: string;
 }) {
@@ -220,6 +236,8 @@ export function TripFactsDrawer({
   const [preview, setPreview] = useState<{
     key: string;
     displaced: DisplacedPick[] | null;
+    /** Why the check failed, when the traveller can do something about it. */
+    problem: string | null;
   } | null>(null);
   /** Asked again after a failed check or a refused save. */
   const [attempt, setAttempt] = useState(0);
@@ -254,6 +272,7 @@ export function TripFactsDrawer({
         setPreview({
           key: checkKey,
           displaced: result.ok ? result.data.displaced : null,
+          problem: result.ok ? null : failureWords(result, null),
         });
       }
     }, 300);
@@ -469,8 +488,8 @@ export function TripFactsDrawer({
                   ) : failed || !displaced ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <p>
-                        I could not check your days just now, so this cannot be
-                        saved yet.
+                        {preview?.problem ??
+                          "I could not check your days just now, so this cannot be saved yet."}
                       </p>
                       <button
                         type="button"
@@ -482,11 +501,13 @@ export function TripFactsDrawer({
                     </div>
                   ) : displaced.length === 0 ? (
                     <p>
-                      {/* The day numbers stay; the first day's date moving moves them all. */}
-                      {change?.facts.startDate &&
-                      change.facts.startDate !== initial.startDate
-                        ? "Every pick keeps its day of the trip. The days fall on the new dates."
-                        : "Every pick keeps its day."}
+                      {keptWords(
+                        picked,
+                        Boolean(
+                          change?.facts.startDate &&
+                          change.facts.startDate !== initial.startDate,
+                        ),
+                      )}
                     </p>
                   ) : (
                     <ul className="grid gap-1">

@@ -369,7 +369,7 @@ export function windowWords(
   const aside = {
     AFTER: "any time after",
     BEFORE: "any time before",
-    ANY: "Any time today",
+    ANY: "Any time that day",
     BETWEEN: null,
   }[window.shape];
   return {

@@ -8,7 +8,7 @@ import {
   type FoundAddress,
 } from "@/features/places/contracts";
 import type { Located } from "@/features/trips/contracts";
-import { callApi } from "@/lib/trip-api";
+import { callApi, failureWords } from "@/lib/trip-api";
 
 import { buttonSecond, fieldControl, fieldLabel, quiet } from "./styles";
 
@@ -70,7 +70,10 @@ export function StayAddress({
       setStatus(
         result.error === "lookup_capped"
           ? "Today’s address lookups are used up. Add the stay now and look up its address tomorrow."
-          : "Address lookup is not available right now. You can add the stay without an address and look it up later.",
+          : failureWords(
+              result,
+              "Address lookup is not available right now. You can add the stay without an address and look it up later.",
+            ),
       );
       return;
     }

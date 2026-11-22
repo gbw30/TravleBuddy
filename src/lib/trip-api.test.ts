@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LIMIT_WAITS, callApi, patiently, type ApiResult } from "./trip-api";
+import {
+  LIMIT_WAITS,
+  callApi,
+  failureWords,
+  patiently,
+  type ApiResult,
+} from "./trip-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,6 +37,25 @@ describe("callApi", () => {
     );
     const result = await callApi("/api/v1/trips/t", { method: "GET" });
     expect(result).not.toHaveProperty("retryAfter");
+  });
+});
+
+describe("failureWords", () => {
+  it("says the request limit plainly, and anything else in the screen's own words", () => {
+    const limited = {
+      error: "rate_limited",
+      message:
+        "You have made a lot of requests in a short time. Try again in a minute.",
+    };
+    expect(failureWords(limited, "Not available right now.")).toBe(
+      limited.message,
+    );
+    expect(
+      failureWords(
+        { error: "network", message: "That did not work." },
+        "Not available right now.",
+      ),
+    ).toBe("Not available right now.");
   });
 });
 

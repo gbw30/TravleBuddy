@@ -30,6 +30,12 @@ const messages: Record<string, string> = {
 };
 const fallback = "That did not work. Please try again.";
 
+/** A failed request's words: the request limit says so plainly (TB-SYS-16); anything else is `otherwise`. */
+export const failureWords = <T>(
+  result: { error: string; message: string },
+  otherwise: T,
+): string | T => (result.error === "rate_limited" ? result.message : otherwise);
+
 export async function callApi<T>(
   path: string,
   init: { method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: object },

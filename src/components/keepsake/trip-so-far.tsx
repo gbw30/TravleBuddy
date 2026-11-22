@@ -8,6 +8,7 @@ import { TicketStub } from "./ticket-stub";
 
 const nightWords = (count: number) =>
   `${count} ${count === 1 ? "night" : "nights"}`;
+const BASIS_WORDS = { DAY: "a day", TRIP: "for the trip" } as const;
 const month = (number: number) =>
   new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(
     new Date(Date.UTC(2000, number - 1, 1)),
@@ -58,7 +59,13 @@ export function TripSoFar({
       "Budget",
       facts.budgetAmount === null
         ? null
-        : `${facts.budgetAmount.toLocaleString("en-GB")} ${facts.budgetCurrency ?? ""} ${facts.budgetBasis === "DAY" ? "a day" : "for the trip"}`,
+        : [
+            facts.budgetAmount.toLocaleString("en-GB"),
+            facts.budgetCurrency,
+            facts.budgetBasis && BASIS_WORDS[facts.budgetBasis],
+          ]
+            .filter(Boolean)
+            .join(" "),
     ],
     ["purpose", "For", facts.purpose],
   ];
