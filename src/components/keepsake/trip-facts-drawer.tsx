@@ -32,20 +32,28 @@ import { button, buttonSecond, chip, eyebrow, quiet } from "./styles";
 
 const CLOSE_MS = 150;
 
-/** The drawer's working copy of the facts. */
+/**
+ * What the traveller has set in the drawer, and nothing else: every fact not
+ * set here is read from the trip as it is now, so a save sends only edits
+ * (findings 2 and 3), even after the trip changed underneath.
+ */
 export type Draft = {
-  dates: Dates;
-  /**
-   * Each city's nights as opened or as last set by hand, when the trip has a
-   * length and they matter. New dates fit them to the new length (nightsAt).
-   */
+  /** The dates as picked here; null until the calendar is used. */
+  dates: Dates | null;
+  /** Each city's nights as moved here by hand; null until moved. */
   nights: number[] | null;
-  /** Set when the traveller moved the nights by hand. */
-  nightsMoved: boolean;
   /** Who, the budget and the purpose, as edited here. */
   edits: Partial<TripFacts>;
+  /** The pace chosen here; null until chosen. */
   pace: Pace | null;
 };
+
+export const newDraft = (): Draft => ({
+  dates: null,
+  nights: null,
+  edits: {},
+  pace: null,
+});
 
 /** The trip's nights by its facts: the dates, else its length, else every city's set nights. */
 function tripNights(facts: TripFacts): number | null {
@@ -59,50 +67,60 @@ function tripNights(facts: TripFacts): number | null {
     : null;
 }
 
-export function openDraft(facts: TripFacts, pace: Pace | null): Draft {
-  const total = tripNights(facts);
-  const set = facts.cities.map((entry) => entry.nights);
-  // One city with no nights of its own follows the dates.
-  const shared =
-    total && (set.length > 1 || set[0] != null)
-      ? shareNights(set, total)
-      : null;
-  return {
-    dates: {
-      start: facts.startDate,
-      end: facts.endDate,
+/** The dates the drawer shows: as picked here, else the trip's. */
+export function shownDates(initial: TripFacts, draft: Draft): Dates {
+  return (
+    draft.dates ?? {
+      start: initial.startDate,
+      end: initial.endDate,
       choosing: "start",
       problem: null,
-    },
-    nights: shared,
-    nightsMoved: false,
-    edits: {},
-    pace,
-  };
+    }
+  );
 }
 
 /**
- * The nights at the draft's dates: the nights as set, fitted to the dates'
- * length, the last cities taking the change. Always from the nights as set,
- * so dates that only move, by whatever clicks, keep them. `fits` is false
- * when the trip is now shorter than its cities.
+ * The nights the drawer shows, and whether a save sends them. They are sent
+ * only when the traveller moved them by hand, or changed the trip's length
+ * here and every city had its nights: then they are fitted to the new length,
+ * the last cities taking the change, always from the nights as set, so dates
+ * that only move keep them. Otherwise they show as stored, with unset nights
+ * as the dates would share them. `fits` is false when the trip is now
+ * shorter than its cities.
  */
-export function nightsAt(draft: Draft): {
-  nights: number[] | null;
-  fits: boolean;
-} {
-  const { start, end } = draft.dates;
-  if (!draft.nights || !start || !end) {
-    return { nights: draft.nights, fits: true };
+export function nightsAt(
+  initial: TripFacts,
+  draft: Draft,
+): { nights: number[] | null; fits: boolean; send: boolean } {
+  const stored = initial.cities.map((entry) => entry.nights);
+  const hand = draft.nights?.length === stored.length ? draft.nights : null;
+  const before = tripNights(initial);
+  const { start, end } = shownDates(initial, draft);
+  const total = start && end ? nightsBetween(start, end) : before;
+  const resized = draft.dates !== null && total !== null && total !== before;
+  const fits = !resized || (total ?? 0) >= stored.length;
+  const set = stored.every((nights) => nights !== null);
+  if (hand || (resized && set)) {
+    const base = hand ?? (stored as number[]);
+    const fitted = total === null ? base : fitNights(base, total);
+    if (!fitted) return { nights: base, fits: false, send: false };
+    const send = fitted.some((count, index) => count !== stored[index]);
+    return { nights: fitted, fits: true, send };
   }
-  const fitted = fitNights(draft.nights, nightsBetween(start, end));
-  return { nights: fitted ?? draft.nights, fits: fitted !== null };
+  if (set) return { nights: stored as number[], fits, send: false };
+  // One city with no nights of its own follows the dates.
+  const shared =
+    total && (stored.length > 1 || stored[0] !== null)
+      ? shareNights(stored, total)
+      : null;
+  return { nights: shared, fits, send: false };
 }
 
 /**
- * What Save changes sends: only the facts whose value changed, and the pace
- * when it changed. `ready` is false while the dates are half picked, or too
- * few for a night in each city.
+ * What Save changes sends: only the facts the traveller changed here whose
+ * value differs from the trip's now, and the pace when it changed. `ready`
+ * is false while the dates are half picked, or too few for a night in each
+ * city.
  */
 export function draftChange(
   initial: TripFacts,
@@ -113,8 +131,9 @@ export function draftChange(
   for (const [key, value] of Object.entries(draft.edits)) {
     if (initial[key as keyof TripFacts] !== value) facts[key] = value;
   }
-  const { start, end } = draft.dates;
+  const { start, end } = shownDates(initial, draft);
   if (
+    draft.dates &&
     start &&
     end &&
     (start !== initial.startDate || end !== initial.endDate)
@@ -123,14 +142,9 @@ export function draftChange(
     facts.startDate = start;
     facts.endDate = end;
   }
-  const { nights, fits } = nightsAt(draft);
-  // Nights the trip never had are sent only when the traveller set them.
-  const had = initial.cities.some((entry) => entry.nights !== null);
-  if (
-    nights &&
-    (draft.nightsMoved || had) &&
-    nights.some((count, index) => count !== initial.cities[index]?.nights)
-  ) {
+  const shared = nightsAt(initial, draft);
+  if (shared.send && shared.nights) {
+    const nights = shared.nights;
     facts.cities = initial.cities.map((entry, index) => ({
       ...entry,
       nights: nights[index],
@@ -138,8 +152,8 @@ export function draftChange(
   }
   return {
     facts: facts as TripFactsInput,
-    pace: draft.pace !== pace ? draft.pace : null,
-    ready: Boolean(start) === Boolean(end) && fits,
+    pace: draft.pace !== null && draft.pace !== pace ? draft.pace : null,
+    ready: (!draft.dates || Boolean(start) === Boolean(end)) && shared.fits,
   };
 }
 
@@ -207,6 +221,8 @@ export function TripFactsDrawer({
     key: string;
     displaced: DisplacedPick[] | null;
   } | null>(null);
+  /** Asked again after a failed check or a refused save. */
+  const [attempt, setAttempt] = useState(0);
 
   const open = draft !== null;
   useEffect(() => {
@@ -220,11 +236,14 @@ export function TripFactsDrawer({
   const changed =
     change !== null &&
     (Object.keys(change.facts).length > 0 || change.pace !== null);
+  // A new revision of the trip, or another try, asks again: the plan may
+  // have changed since the last answer.
+  const checkKey = layoutKey && `${revision}|${attempt}|${layoutKey}`;
 
   // The picks the change would take off their day, asked for once the
   // traveller pauses. An older answer never replaces a newer one.
   useEffect(() => {
-    if (!layoutKey) return;
+    if (!checkKey || !layoutKey) return;
     let current = true;
     const timer = setTimeout(async () => {
       const result = await callApi<{ displaced: DisplacedPick[] }>(
@@ -233,7 +252,7 @@ export function TripFactsDrawer({
       );
       if (current) {
         setPreview({
-          key: layoutKey,
+          key: checkKey,
           displaced: result.ok ? result.data.displaced : null,
         });
       }
@@ -242,7 +261,7 @@ export function TripFactsDrawer({
       current = false;
       clearTimeout(timer);
     };
-  }, [layoutKey, tripId]);
+  }, [checkKey, layoutKey, tripId]);
 
   function close() {
     const dialog = ref.current;
@@ -256,7 +275,7 @@ export function TripFactsDrawer({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!change || !changed || !change.ready) return;
+    if (!change || !changed || !change.ready || !named) return;
     setSaving(true);
     setProblem(null);
     const result = await changeTrip(
@@ -266,13 +285,18 @@ export function TripFactsDrawer({
       {
         ...(Object.keys(change.facts).length > 0 && { facts: change.facts }),
         ...(change.pace && { style: { pace: [change.pace] } }),
-        drawer: true,
+        // The server refuses the save if it would move other picks (finding 1).
+        named,
       },
       "/brief",
     );
     setSaving(false);
     if (result.ok) close();
-    else setProblem(result.message);
+    else {
+      setProblem(result.message);
+      // Check the days again: the plan may have changed since.
+      setAttempt((count) => count + 1);
+    }
     router.refresh();
   }
 
@@ -282,10 +306,17 @@ export function TripFactsDrawer({
   const set = (edit: Partial<TripFacts>) =>
     update((current) => ({ ...current, edits: { ...current.edits, ...edit } }));
   const names = initial.cities.map((entry) => entry.city.name);
-  const checking = layoutKey !== null && preview?.key !== layoutKey;
-  const displaced = layoutKey && !checking ? preview?.displaced : [];
-  const { start, end } = draft?.dates ?? { start: null, end: null };
-  const shared = draft ? nightsAt(draft) : { nights: null, fits: true };
+  const checking = checkKey !== null && preview?.key !== checkKey;
+  // Not checked (a refused request, the network, too many requests): the
+  // picks cannot be named, so nothing is saved until a check succeeds.
+  const failed = checkKey !== null && !checking && !preview?.displaced;
+  const displaced = checkKey ? (checking ? null : preview?.displaced) : [];
+  const named = displaced?.map(({ slotId, placeId }) => ({ slotId, placeId }));
+  const dates = draft ? shownDates(initial, draft) : null;
+  const { start, end } = dates ?? { start: null, end: null };
+  const shared = draft
+    ? nightsAt(initial, draft)
+    : { nights: null, fits: true, send: false };
 
   return (
     <>
@@ -295,7 +326,7 @@ export function TripFactsDrawer({
         aria-haspopup="dialog"
         onClick={() => {
           setProblem(null);
-          setDraft(openDraft(initial, pace));
+          setDraft(newDraft());
         }}
       >
         Trip facts
@@ -346,11 +377,7 @@ export function TripFactsDrawer({
                       startDate={start}
                       nights={shared.nights}
                       onNights={(nights) =>
-                        update((current) => ({
-                          ...current,
-                          nights,
-                          nightsMoved: true,
-                        }))
+                        update((current) => ({ ...current, nights }))
                       }
                     />
                   ) : (
@@ -371,7 +398,7 @@ export function TripFactsDrawer({
               >
                 <DatesControl
                   month={start?.slice(0, 7) ?? month}
-                  dates={draft.dates}
+                  dates={dates!}
                   onDates={(dates) =>
                     update((current) => ({ ...current, dates }))
                   }
@@ -411,7 +438,7 @@ export function TripFactsDrawer({
                     <button
                       key={choice}
                       type="button"
-                      aria-pressed={draft.pace === choice}
+                      aria-pressed={(draft.pace ?? pace) === choice}
                       className={chip}
                       onClick={() =>
                         update((current) => ({ ...current, pace: choice }))
@@ -439,20 +466,37 @@ export function TripFactsDrawer({
                     <p>Your days stay as they are.</p>
                   ) : checking ? (
                     <p>Checking your days…</p>
-                  ) : displaced === null || displaced === undefined ? (
-                    <p>
-                      I could not check your days just now. A pick that no
-                      longer fits its day goes back to Saved for later when you
-                      save.
-                    </p>
+                  ) : failed || !displaced ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p>
+                        I could not check your days just now, so this cannot be
+                        saved yet.
+                      </p>
+                      <button
+                        type="button"
+                        className={quiet}
+                        onClick={() => setAttempt((count) => count + 1)}
+                      >
+                        Check again
+                      </button>
+                    </div>
                   ) : displaced.length === 0 ? (
-                    <p>Every pick keeps its day.</p>
+                    <p>
+                      {/* The day numbers stay; the first day's date moving moves them all. */}
+                      {change?.facts.startDate &&
+                      change.facts.startDate !== initial.startDate
+                        ? "Every pick keeps its day of the trip. The days fall on the new dates."
+                        : "Every pick keeps its day."}
+                    </p>
                   ) : (
                     <ul className="grid gap-1">
                       {displaced.map((item) => (
                         <li key={item.slotId}>
-                          Your pick for {shortDayLabel(item.date)}, {item.name},
-                          goes back to Saved for later. {item.reason}
+                          Your pick for {shortDayLabel(item.date)}, {item.name},{" "}
+                          {item.stays === null
+                            ? "goes back to Saved for later."
+                            : `comes off that day and stays chosen for day ${item.stays}.`}{" "}
+                          {item.reason}
                         </li>
                       ))}
                     </ul>
@@ -464,7 +508,9 @@ export function TripFactsDrawer({
                   type="submit"
                   className={button}
                   // Not before the picks the change displaces are named.
-                  disabled={saving || !changed || !change?.ready || checking}
+                  disabled={
+                    saving || !changed || !change?.ready || checking || failed
+                  }
                 >
                   {saving ? "Saving…" : "Save changes"}
                 </button>
