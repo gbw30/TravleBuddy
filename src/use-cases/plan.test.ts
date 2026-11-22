@@ -599,7 +599,11 @@ describe("the proposal's message, worded", () => {
     );
     await load();
     expect(shown().body.text).toMatch(/I suggest one of these\.$/);
-    expect(shown().wording).toEqual({ fallback: "digit" });
+    expect(shown().wording).toMatchObject({
+      fallback: "digit",
+      inputTokens: expect.any(Number),
+      outputTokens: expect.any(Number),
+    });
   });
 
   it("is not worded again on a read that proposes nothing new", async () => {

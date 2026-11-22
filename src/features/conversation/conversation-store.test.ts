@@ -67,6 +67,8 @@ function fakeClient() {
       createMany: async ({ data }: { data: (typeof wordings)[number][] }) => {
         wordings.push(...data);
       },
+      // A message's subject is its own: there is never an earlier row to settle.
+      updateMany: async () => ({ count: 0 }),
     },
     conversation: {
       findUnique: async ({ where }: { where: { tripId: string } }) =>
@@ -210,7 +212,7 @@ describe("the saved conversation", () => {
         from: "agent",
         body: text("Noted: relaxed."),
         sentences: [said],
-        wording: { fallback: "digit" },
+        wording: { fallback: "digit", inputTokens: 5, outputTokens: 2 },
       },
     ]);
     expect(wordings[0]).toMatchObject({
@@ -224,6 +226,8 @@ describe("the saved conversation", () => {
     expect(wordings[1]).toMatchObject({
       wordedBy: "template",
       fallback: "digit",
+      inputTokens: 5,
+      outputTokens: 2,
     });
   });
 

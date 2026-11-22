@@ -21,10 +21,11 @@ export type NewMessage = {
   body: MessageBody;
   /** What an agent message was made from. Recorded privately with the message. */
   sentences?: Sentence[];
-  /** How the body's words came about; a template when absent. */
-  wording?:
+  /** How the body's words came about, with what a model call for it used; a template when absent. */
+  wording?: { inputTokens?: number; outputTokens?: number } & (
     | { fallback: string }
-    | { model: string; inputTokens?: number; outputTokens?: number };
+    | { model: string }
+  );
 };
 
 /** A fact that rests on what the traveller wrote just before, in the same batch. */
@@ -83,7 +84,11 @@ export async function appendMessages(
       shown: body.text,
       ...(wording && "model" in wording
         ? { wordedBy: "model", fallback: null, ...wording }
-        : { wordedBy: "template", fallback: wording?.fallback ?? "off" }),
+        : {
+            ...wording,
+            wordedBy: "template",
+            fallback: wording?.fallback ?? "off",
+          }),
     });
   });
   await recordWordings(client, tripId, records);

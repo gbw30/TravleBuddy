@@ -29,6 +29,30 @@ function fakeClient() {
           )
             rows.push({ ...row, createdAt: new Date(rows.length) });
       },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Pick<Row, "tripId" | "subject" | "factsKey" | "wordedBy"> & {
+          fallback: { in: string[] };
+        };
+        data: Partial<Row>;
+      }) => {
+        for (const r of rows)
+          if (
+            r.tripId === where.tripId &&
+            r.subject === where.subject &&
+            r.factsKey === where.factsKey &&
+            r.wordedBy === where.wordedBy &&
+            where.fallback.in.includes(r.fallback ?? "")
+          )
+            Object.assign(
+              r,
+              Object.fromEntries(
+                Object.entries(data).filter(([, v]) => v !== undefined),
+              ),
+            );
+      },
       findMany: async ({
         where,
       }: {
@@ -69,5 +93,30 @@ describe("the wording record", () => {
     const read = await readWordings(client, "t1", ["card:s1:p1"]);
     expect(read.map((r) => r.shown)).toEqual(["B.", "A."]);
     expect(await readWordings(client, "t2", ["card:s1:p1"])).toEqual([]);
+  });
+
+  it("settles a row kept to be tried again, with the answer's tokens, and never unsettles one", async () => {
+    const { rows, client } = fakeClient();
+    await recordWordings(client, "t1", [row("k1", "A.")]);
+    await recordWordings(client, "t1", [
+      {
+        ...row("k1", "A."),
+        fallback: "claim",
+        inputTokens: 400,
+        outputTokens: 40,
+      },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      fallback: "claim",
+      inputTokens: 400,
+      outputTokens: 40,
+    });
+    // A later read made with wording off, or one that timed out, leaves it settled.
+    await recordWordings(client, "t1", [row("k1", "A.")]);
+    await recordWordings(client, "t1", [
+      { ...row("k1", "A."), fallback: "timeout" },
+    ]);
+    expect(rows[0].fallback).toBe("claim");
   });
 });

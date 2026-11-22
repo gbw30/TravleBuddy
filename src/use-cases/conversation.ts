@@ -6,7 +6,6 @@ import {
   intentOfTap,
   labelsOf,
   lastQuestionTopic,
-  MODEL,
   OFFER_ASK,
   readLastMessage,
   nextQuestion,
@@ -65,7 +64,7 @@ import { modelGate, payForModel } from "./model-gate";
 import { planDays, setPlanPace } from "./plan";
 import { tellProfileIn } from "./profile";
 import { Refusal, runTripAction, type TripActionOutcome } from "./trip-action";
-import { wordMessage } from "./wording";
+import { wordingOf, wordMessage } from "./wording";
 
 // The guided conversation spans five services: Conversation holds the script,
 // the thread and the AI model boundary; Trips the facts and commitments;
@@ -508,14 +507,7 @@ export async function takeTurn(input: {
             ? { kind: "offer", text: says, remember: decision.offer }
             : { kind: "text", text: says },
           sentences,
-          wording:
-            "shown" in worded
-              ? {
-                  model: MODEL,
-                  inputTokens: worded.usage?.inputTokens,
-                  outputTokens: worded.usage?.outputTokens,
-                }
-              : { fallback: worded.fallback },
+          wording: wordingOf(worded),
         },
       ]);
       return {

@@ -1130,7 +1130,12 @@ describe("a reply the model words", () => {
     expect(reply().body.text).toBe(
       "Noted: vegetarian. I think I know enough to suggest places to eat. Should I remember that for every trip?",
     );
-    expect(reply().wording).toEqual({ fallback: "digit" });
+    // The rejected version was paid for: its tokens are kept with the reason.
+    expect(reply().wording).toEqual({
+      fallback: "digit",
+      inputTokens: 300,
+      outputTokens: 30,
+    });
     expect(mocks.addUsage).toHaveBeenCalledTimes(1);
   });
 

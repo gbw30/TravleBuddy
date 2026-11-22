@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fill, type Sentence } from "./wording";
+import { factsKeyOf, fill, type Sentence } from "./wording";
 
 const fact = (gap: string, value: string) => ({
   gap,
@@ -30,5 +30,15 @@ describe("fill", () => {
   });
   it("throws on a fact with no gap", () => {
     expect(() => fill(sentence("Hello.", [fact("a", "x")]))).toThrow(/no gap/);
+  });
+});
+
+describe("factsKeyOf", () => {
+  it("changes with the template's text and with being fixed, so a corrected template never reuses old wording", () => {
+    const made = sentence("You eat {a}.", [fact("a", "x")]);
+    const key = factsKeyOf([made]);
+    expect(factsKeyOf([{ ...made }])).toBe(key);
+    expect(factsKeyOf([{ ...made, text: "You like {a}." }])).not.toBe(key);
+    expect(factsKeyOf([{ ...made, fixed: true }])).not.toBe(key);
   });
 });

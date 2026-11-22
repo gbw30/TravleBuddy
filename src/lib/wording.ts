@@ -105,14 +105,20 @@ export const computed = (
   inputs: Record<string, string | number> = {},
 ): Fact => ({ gap, value, source: { type: "computation", name, inputs } });
 
-/** The same templates, versions, fact values and sources give the same key. */
+/**
+ * The same templates, versions, texts, fact values and sources give the same
+ * key. The text and whether it is fixed are in it, so a corrected template or
+ * a sentence made fixed never shows an older model wording.
+ */
 export const factsKeyOf = (sentences: Sentence[]): string =>
   createHash("sha256")
     .update(
       JSON.stringify(
-        sentences.map(({ template, version, facts }) => [
+        sentences.map(({ template, version, text, fixed, facts }) => [
           template,
           version,
+          text,
+          fixed === true,
           facts,
         ]),
       ),

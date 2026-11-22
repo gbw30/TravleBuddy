@@ -139,6 +139,17 @@ describe("shownWords with wording", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it("records the outcome of a call it could not count, so the next read does not pay for it again", async () => {
+    mocks.modelCall.mockReturnValue(worded("It suits your {slot} in {city}."));
+    mocks.addUsage.mockRejectedValue(new Error("down"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const shown = await shownWords("t1", reasons(1), { word: true });
+    expect(shown).toEqual(["It suits your lunch in Lisbon."]);
+    expect(rowsRecorded()[0]).toMatchObject({ wordedBy: "model" });
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("reuses an accepted model row with no second call", async () => {
     const call = worded("It suits your {slot} in {city}.");
     mocks.modelCall.mockReturnValue(call);

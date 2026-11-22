@@ -15,12 +15,7 @@ import {
   writePlanVersion,
   type PlanContext,
 } from "@/features/itinerary";
-import {
-  appendMessages,
-  labelsOf,
-  MODEL,
-  QUESTIONS,
-} from "@/features/conversation";
+import { appendMessages, labelsOf, QUESTIONS } from "@/features/conversation";
 import {
   isMeal,
   PACES,
@@ -88,7 +83,7 @@ import type { CommitmentDto, TripDetail } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
 import { computed, fillAll, sentence, type Sentence } from "@/lib/wording";
 
-import { shownWords, wordMessage } from "./wording";
+import { shownWords, wordingOf, wordMessage } from "./wording";
 
 import { briefOf } from "./brief";
 import { buildReportOf } from "./build-report";
@@ -558,14 +553,7 @@ async function proposalFor(
           placeNames: set.cards.map((card) => card.name.slice(0, 160)),
         },
         sentences: offer,
-        wording:
-          "shown" in worded
-            ? {
-                model: MODEL,
-                inputTokens: worded.usage?.inputTokens,
-                outputTokens: worded.usage?.outputTokens,
-              }
-            : { fallback: worded.fallback },
+        wording: wordingOf(worded),
       },
     ]);
   }

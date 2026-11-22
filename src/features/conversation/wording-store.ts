@@ -19,6 +19,9 @@ export type WordingRow = {
   outputTokens?: number | null;
 };
 
+/** Fallbacks that mean "try again on the next read"; any other is a settled answer. */
+export const RETRIED = ["off", "cap", "timeout", "error"];
+
 export async function recordWordings(
   client: Client,
   tripId: string,
@@ -33,6 +36,32 @@ export async function recordWordings(
     })),
     skipDuplicates: true,
   });
+  // The key holds one template row, so a settled answer (a failed check, a
+  // reply that could not be used) replaces one kept only to be tried again.
+  // Otherwise it is lost, and every read pays the model for it again.
+  for (const row of rows) {
+    if (
+      row.wordedBy !== "template" ||
+      !row.fallback ||
+      RETRIED.includes(row.fallback)
+    )
+      continue;
+    await client.wordingRecord.updateMany({
+      where: {
+        tripId,
+        subject: row.subject,
+        factsKey: row.factsKey,
+        wordedBy: "template",
+        fallback: { in: RETRIED },
+      },
+      data: {
+        fallback: row.fallback,
+        shown: row.shown,
+        inputTokens: row.inputTokens ?? undefined,
+        outputTokens: row.outputTokens ?? undefined,
+      },
+    });
+  }
 }
 
 /** What was recorded for these subjects, the newest first. */

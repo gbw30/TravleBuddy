@@ -3,9 +3,11 @@ import {
   MODEL,
   readWordings,
   recordWordings,
+  RETRIED,
   wordingMode,
   wordSentences,
   WORDING_BUDGET_MS,
+  type NewMessage,
   type TokenUsage,
   type WordingRow,
 } from "@/features/conversation";
@@ -13,9 +15,6 @@ import { db } from "@/lib/db";
 import { factsKeyOf, fill, type Sentence } from "@/lib/wording";
 
 import { modelGate, payForModel } from "./model-gate";
-
-/** Fallbacks that mean "try again on the next read"; any other is a settled answer. */
-const RETRIED = ["off", "cap", "timeout", "error"];
 
 /**
  * The words to show for each subject, and the record of them. The words are
@@ -124,7 +123,12 @@ async function rewordAll(
   const free = (text: Sentence[]) => text.filter(({ fixed }) => !fixed);
   const signal = AbortSignal.timeout(WORDING_BUDGET_MS);
   const wording = await wordSentences(texts.map(free), gate, signal);
-  if (wording.usage) await payForModel(wording.usage, now);
+  // The call is made: its outcome is recorded even if it cannot be counted,
+  // or the next read would pay for it again.
+  if (wording.usage)
+    await payForModel(wording.usage, now).catch((error: unknown) =>
+      console.error("A wording call could not be counted", error),
+    );
 
   const outcomes = texts.map((text, k): Reworded => {
     if (wording.status !== "worded") {
@@ -154,6 +158,19 @@ async function rewordAll(
   });
   return { outcomes, usage: wording.usage };
 }
+
+/** A message's record of its wording: the model's, or why the template stayed, with the tokens a call used either way. */
+export const wordingOf = (
+  worded: Reworded & { usage?: TokenUsage },
+): NewMessage["wording"] => {
+  const tokens = {
+    inputTokens: worded.usage?.inputTokens,
+    outputTokens: worded.usage?.outputTokens,
+  };
+  return "shown" in worded
+    ? { model: MODEL, ...tokens }
+    : { fallback: worded.fallback, ...tokens };
+};
 
 /**
  * The model's wording of one message the agent says, or why its template

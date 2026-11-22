@@ -53,4 +53,9 @@ export {
   type Change,
   type Decision,
 } from "./turn";
-export { readWordings, recordWordings, type WordingRow } from "./wording-store";
+export {
+  readWordings,
+  recordWordings,
+  RETRIED,
+  type WordingRow,
+} from "./wording-store";
