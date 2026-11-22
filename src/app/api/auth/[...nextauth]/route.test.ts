@@ -89,4 +89,23 @@ describe("NextAuth's routes, reached without sign-in", () => {
       "tb_device=new; Path=/",
     ]);
   });
+
+  it("let sign-in go on, once, when the counter itself fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.admit.mockRejectedValue(new Error("connection timeout"));
+    const answer = await POST(request("POST"));
+    expect(answer.status).toBe(302);
+    expect(mocks.POST).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in request could not be counted",
+      expect.any(Error),
+    );
+    error.mockRestore();
+  });
+
+  it("never run NextAuth again when it is NextAuth that fails", async () => {
+    mocks.GET.mockRejectedValue(new Error("provider down"));
+    await expect(GET(request("GET"))).rejects.toThrow("provider down");
+    expect(mocks.GET).toHaveBeenCalledTimes(1);
+  });
 });

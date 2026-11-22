@@ -235,8 +235,10 @@ describe("fair use", () => {
     mocks.loadPlan.mockResolvedValue(null);
     mocks.findTripPlaces.mockResolvedValue({ status: "not_found" });
 
+    // Starting a trip looks up each of its cities.
     expect(await scopes(createTrip(request("POST", {}), undefined))).toEqual([
       "api",
+      "lookups",
     ]);
     expect(
       await scopes(cities(url("/places/cities?q=tokyo"), undefined)),
