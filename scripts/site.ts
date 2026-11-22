@@ -20,10 +20,17 @@ export async function signedIn(
   await page.getByRole("button", { name: /Sign in as dev user/i }).click();
   await page.waitForURL("**/home", { timeout: 120_000 });
   const call: Call = async (method, path, data) => {
-    const answer = await page.request[method](
-      `${base}/api/v1${path}`,
-      data ? { data } : undefined,
-    );
+    const started = Date.now();
+    // A request that hangs fails in a minute, and says which one it was.
+    const answer = await page.request[method](`${base}/api/v1${path}`, {
+      ...(data ? { data } : {}),
+      timeout: 60_000,
+    }).catch((error: unknown) => {
+      console.error(
+        `${method.toUpperCase()} /api/v1${path} failed after ${Date.now() - started} ms`,
+      );
+      throw error;
+    });
     const text = await answer.text();
     try {
       return { status: answer.status(), json: JSON.parse(text) };

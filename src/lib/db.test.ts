@@ -12,11 +12,12 @@ const mocks = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock("@prisma/adapter-pg", () => ({
+const adapter = vi.hoisted(() => ({
   PrismaPg: vi.fn(function PrismaPgMock() {
     return {};
   }),
 }));
+vi.mock("@prisma/adapter-pg", () => adapter);
 
 vi.mock("@/generated/prisma/client", () => ({
   PrismaClient: mocks.prismaClient,
@@ -54,5 +55,19 @@ describe("database client initialization", () => {
 
     await disconnectDb();
     expect(mocks.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("gives up on a connection or a query that hangs, with client-side pool options only", async () => {
+    vi.resetModules();
+    const { getDb, disconnectDb } = await import("./db");
+    getDb();
+    // No startup parameter such as statement_timeout: a pooled host may refuse it.
+    expect(adapter.PrismaPg).toHaveBeenCalledWith({
+      connectionString: "postgresql://example.invalid/database",
+      connectionTimeoutMillis: 10_000,
+      query_timeout: 25_000,
+      keepAlive: true,
+    });
+    await disconnectDb();
   });
 });
