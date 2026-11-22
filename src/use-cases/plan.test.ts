@@ -1139,7 +1139,7 @@ describe("undoing the last change", () => {
       restores: dates,
     });
     expect(await undo()).toEqual({
-      summary: "Undid the last change and the trip facts it made",
+      summary: "Undid the last change and put back the trip facts it changed",
     });
     expect(mocks.saveTripFacts).toHaveBeenCalledWith(
       tx,

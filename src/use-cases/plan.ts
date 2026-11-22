@@ -908,7 +908,7 @@ export async function runPlanAction(input: {
           summary:
             restores === null
               ? "Undid the last change"
-              : "Undid the last change and the trip facts it made",
+              : "Undid the last change and put back the trip facts it changed",
         };
       }
 
