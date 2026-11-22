@@ -41,7 +41,6 @@ vi.mock("./plan", () => ({
 
 import {
   changedSentence,
-  changedWords,
   planChange,
   previewFactsChange,
   saveFacts,
@@ -49,6 +48,7 @@ import {
   tellFactsChange,
   type Planned,
 } from "./facts-change";
+import { changedWords } from "./facts-undo";
 
 const city = (name: string, latitude: number, longitude: number) => ({
   name,
@@ -155,6 +155,48 @@ describe("a change from the trip facts drawer", () => {
     expect(await previewFactsChange("user-1", "trip-9", {})).toBeNull();
   });
 
+  it("names them, by day, when the plan could not be laid out before the change, and moves only those (fix round 2, B)", async () => {
+    // Porto's nights unknown: no days before. Lisbon 3, Porto 3 lays them out.
+    const unknown = {
+      ...trip,
+      facts: {
+        ...facts,
+        cities: [
+          { city: lisbon, nights: 4 },
+          { city: porto, nights: null },
+        ],
+      },
+    } as TripDetail;
+    mocks.getTrip.mockResolvedValueOnce(unknown);
+    expect(
+      await previewFactsChange("user-1", "trip-1", { facts: threeAndThree }),
+    ).toEqual([
+      {
+        slotId: "d4-dinner",
+        placeId: "l1",
+        name: "Mosteiro dos Jerónimos",
+        day: 4,
+        date: null,
+        reason: "Day 4's dinner is now in Porto.",
+        stays: null,
+      },
+    ]);
+    const planned = (await planChange(tx, "user-1", unknown, {
+      facts: threeAndThree,
+    }))!;
+    const said = await settleFactsChange(tx, unknown, planned);
+    const [, , state] = mocks.writePlanVersion.mock.calls[0];
+    expect(state.picks).toEqual({
+      "d2-morning": { placeId: "l2", minutes: null },
+    });
+    expect(state.shelf).toEqual([
+      { placeId: "l1", reason: "Day 4's dinner is now in Porto." },
+    ]);
+    expect(said.map(fill)).toEqual([
+      "Mosteiro dos Jerónimos went back to Saved for later.",
+    ]);
+  });
+
   it("on save, shelves them in one plan version that keeps the facts it replaced, and says what happened to each", async () => {
     const planned = (await planChange(tx, "user-1", trip, {
       facts: threeAndThree,
@@ -172,7 +214,10 @@ describe("a change from the trip facts drawer", () => {
       { placeId: "l1", reason: "Day 4's dinner is now in Porto." },
     ]);
     // Undo puts these back with the picks (finding 8).
-    expect(restores).toEqual({ cities: facts.cities });
+    expect(restores).toEqual({
+      before: { cities: facts.cities },
+      after: { cities: threeAndThree.cities },
+    });
     expect(said.map(fill)).toEqual([
       "Mosteiro dos Jerónimos went back to Saved for later.",
     ]);
@@ -202,8 +247,8 @@ describe("a change from the trip facts drawer", () => {
       "Changed the trip facts",
     );
     expect(mocks.writePlanVersion.mock.calls[0][4]).toEqual({
-      startDate: "2027-04-10",
-      endDate: "2027-04-16",
+      before: { startDate: "2027-04-10", endDate: "2027-04-16" },
+      after: moved,
     });
 
     // No plan yet: nothing chosen, nothing laid out, nothing written.

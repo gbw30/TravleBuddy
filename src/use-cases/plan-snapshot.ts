@@ -68,8 +68,8 @@ export type DisplacedPick = {
   placeId: string;
   name: string;
   day: number;
-  /** The day's date before the change. */
-  date: string;
+  /** The day's date before the change. Null when no day was laid out then. */
+  date: string | null;
   reason: string;
   /** The day the same place stays chosen on; then it does not go back to Saved for later. */
   stays: number | null;

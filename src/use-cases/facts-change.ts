@@ -21,6 +21,7 @@ import type {
 import { db } from "@/lib/db";
 import { computed, fillAll, fixedSentence, type Sentence } from "@/lib/wording";
 
+import { changedWords, list, restoresOf } from "./facts-undo";
 import { contextFor, startingState, tasteOf } from "./plan";
 import type { DisplacedPick } from "./plan-snapshot";
 import { runTripAction, type TripActionOutcome } from "./trip-action";
@@ -88,10 +89,7 @@ export async function planChange(
   const facts: TripFacts = { ...trip.facts, ...change.facts };
   const next = { ...state, pace: change.pace ?? state.pace };
   const nextContext = { ...context, facts };
-  const displaced = displacedPicks(
-    buildPlanView(state, context),
-    buildPlanView(next, nextContext),
-  );
+  const displaced = displacedPicks(state, context, next, nextContext);
   return {
     change,
     fresh: saved.fresh,
@@ -128,41 +126,8 @@ export function namedDiffers(planned: Planned | null, named: Named[]) {
   );
 }
 
-const list = (items: string[]) =>
-  items.length < 2
-    ? (items[0] ?? "")
-    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-
 const nameOf = (places: Record<string, PlaceDto>, item: Displaced) =>
   places[item.placeId]?.name ?? "A place";
-
-/** What a save changed, as a sentence names it: only facts whose stored value differs. */
-export function changedWords(
-  before: TripFacts,
-  after: TripFacts,
-  pace: { before: Pace; after: Pace },
-): string[] {
-  const differs = (...keys: (keyof TripFacts)[]) =>
-    keys.some((key) => before[key] !== after[key]);
-  const names = (facts: TripFacts) =>
-    facts.cities.map(({ city }) => `${city.name}|${city.country}`).join(";");
-  const nights = (facts: TripFacts) =>
-    facts.cities.map((entry) => entry.nights).join(";");
-  return [
-    names(before) !== names(after) && "the cities",
-    names(before) === names(after) &&
-      nights(before) !== nights(after) &&
-      (after.cities.length > 1 ? "the nights in each city" : "the nights"),
-    differs("startDate", "endDate", "lengthNights", "timeOfYear") &&
-      "the dates",
-    differs("datesFirmness") && "how firm the dates are",
-    differs("adults", "children") && "who is travelling",
-    differs("budgetAmount", "budgetCurrency", "budgetBasis") && "the budget",
-    differs("budgetFirmness") && "how firm the budget is",
-    pace.before !== pace.after && "the pace",
-    differs("purpose") && "what the trip is for",
-  ].filter((words): words is string => Boolean(words));
-}
 
 /**
  * What happened to each displaced pick, in fixed words that are exactly true
@@ -230,9 +195,8 @@ export async function settleFactsChange(
   const laidOut = !fresh && layoutOf(trip.facts) !== layoutOf(facts);
   if (displaced.length === 0 && !paced && !laidOut) return [];
   const keys = Object.keys(change.facts ?? {}) as (keyof TripFacts)[];
-  const restores = Object.fromEntries(
-    keys.map((key) => [key, trip.facts[key]]),
-  );
+  // Undo puts back only facts still as this save left them (fix round 2, A).
+  const restores = restoresOf(trip.facts, facts, keys);
   const shelved = shelveDisplaced(next, displaced);
   await writePlanVersion(
     tx,
@@ -240,10 +204,10 @@ export async function settleFactsChange(
     settle(shelved, buildPlanView(shelved, nextContext)),
     displaced.length > 0
       ? "Moved picks the new facts took off their day to Saved for later"
-      : keys.length > 0
+      : restores
         ? "Changed the trip facts"
         : `Set the pace to ${next.pace}`,
-    keys.length > 0 ? restores : undefined,
+    restores,
   );
   return fates(planned);
 }

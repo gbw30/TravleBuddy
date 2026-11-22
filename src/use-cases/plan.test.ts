@@ -1117,7 +1117,10 @@ describe("undoing the last change", () => {
       action: { type: "undo" },
     });
   };
+  // The trip's dates now, as a drawer save left them; the dates it replaced.
   const dates = { startDate: "2027-05-10", endDate: "2027-05-12" };
+  const earlier = { startDate: "2027-05-01", endDate: "2027-05-03" };
+  const restores = { before: earlier, after: dates };
 
   beforeEach(() => {
     mocks.findEditable.mockResolvedValue(null);
@@ -1136,18 +1139,65 @@ describe("undoing the last change", () => {
       state: state(),
       canUndo: true,
       fresh: false,
-      restores: dates,
+      restores,
     });
     expect(await undo()).toEqual({
-      summary: "Undid the last change and put back the trip facts it changed",
+      summary: "Undid the last change and put back the dates",
     });
     expect(mocks.saveTripFacts).toHaveBeenCalledWith(
       tx,
       "user-1",
       "trip-1",
-      dates,
+      earlier,
     );
     expect(calls).toEqual(["facts", "plan"]);
+  });
+
+  it("never puts back a fact the traveller changed again since, and says so (fix round 2, A)", async () => {
+    // The drawer saved the dates and the adults together; the form then
+    // changed the adults again, which writes no plan version.
+    mocks.readPlanState.mockResolvedValue({
+      state: state(),
+      canUndo: true,
+      fresh: false,
+      restores: {
+        before: { ...earlier, adults: 2 },
+        after: { ...dates, adults: 3 },
+      },
+    });
+    mocks.getTrip.mockResolvedValue(
+      trip({ facts: { ...trip().facts, ...dates, adults: 4 } }),
+    );
+    expect(await undo()).toEqual({
+      summary:
+        "Undid the last change and put back the dates, but kept who is travelling as you changed it since",
+    });
+    expect(mocks.saveTripFacts).toHaveBeenCalledTimes(1);
+    expect(mocks.saveTripFacts).toHaveBeenCalledWith(
+      tx,
+      "user-1",
+      "trip-1",
+      earlier,
+    );
+    expect(mocks.undoPlan).toHaveBeenCalledWith(tx, "trip-1");
+
+    // Every fact changed since: none is written, and the summary says so.
+    mocks.saveTripFacts.mockClear();
+    mocks.getTrip.mockResolvedValue(
+      trip({
+        facts: {
+          ...trip().facts,
+          startDate: "2027-06-01",
+          endDate: "2027-06-03",
+          adults: 4,
+        },
+      }),
+    );
+    expect(await undo()).toEqual({
+      summary:
+        "Undid the last change but kept the dates and who is travelling as you changed them since",
+    });
+    expect(mocks.saveTripFacts).not.toHaveBeenCalled();
   });
 
   it("only moves the plan back after a change of picks", async () => {
@@ -1167,16 +1217,27 @@ describe("undoing the last change", () => {
       state: state(),
       canUndo: true,
       fresh: false,
-      restores: { startDate: "not a date" },
+      restores: { before: { startDate: "not a date" }, after: dates },
     });
     expect(await undo()).toMatchObject({
       message: "The last change cannot be undone.",
     });
+    // Facts kept without the values the save wrote cannot be checked.
     mocks.readPlanState.mockResolvedValue({
       state: state(),
       canUndo: true,
       fresh: false,
-      restores: dates,
+      restores: earlier,
+    });
+    expect(await undo()).toMatchObject({
+      message: "The last change cannot be undone.",
+    });
+    expect(mocks.saveTripFacts).not.toHaveBeenCalled();
+    mocks.readPlanState.mockResolvedValue({
+      state: state(),
+      canUndo: true,
+      fresh: false,
+      restores,
     });
     mocks.saveTripFacts.mockResolvedValue("bad_dates");
     expect(await undo()).toBe("bad_dates");
@@ -1184,7 +1245,7 @@ describe("undoing the last change", () => {
       state: state(),
       canUndo: false,
       fresh: false,
-      restores: dates,
+      restores,
     });
     expect(await undo()).toMatchObject({
       message: "There is nothing to undo.",

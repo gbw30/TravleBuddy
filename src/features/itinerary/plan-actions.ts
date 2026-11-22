@@ -1,9 +1,12 @@
 import {
+  SLOT_KINDS,
   SLOT_WORDS,
   type PlanAction,
   type PlanState,
   type PlanView,
+  type SlotKind,
 } from "./contracts";
+import { buildPlanView, type PlanContext } from "./day-plan";
 
 // What each action does to the traveller's choices. Pure. An action changes
 // only what it concerns (TB-ITN-15); the plan is laid out again afterwards.
@@ -242,8 +245,8 @@ export type Displaced = {
   slotId: string;
   placeId: string;
   day: number;
-  /** The day's date before the change. */
-  date: string;
+  /** The day's date before the change. Null when no day was laid out then. */
+  date: string | null;
   reason: string;
   /**
    * The day the same place stays chosen on, when another of its picks is left
@@ -258,9 +261,18 @@ export type Displaced = {
  * option A): a pick whose slot is gone, or taken by a booking, and a pick
  * whose slot is now in another city that is not the place's own. Only what
  * the change moves: a place the traveller had already put in another city
- * stays where it is.
+ * stays where it is. When the plan could not be laid out before the change
+ * (a city without nights), the stored picks stand in for its days, and every
+ * pick now in another city is named (fix round 2, B).
  */
-export function displacedPicks(before: PlanView, after: PlanView): Displaced[] {
+export function displacedPicks(
+  state: PlanState,
+  context: PlanContext,
+  next: PlanState,
+  nextContext: PlanContext,
+): Displaced[] {
+  const before = buildPlanView(state, context);
+  const after = buildPlanView(next, nextContext);
   if (after.blockers.length > 0) return [];
   const laid = after.days.flatMap((day) =>
     day.entries.map((entry) => ({ day: day.day, entry })),
@@ -278,32 +290,55 @@ export function displacedPicks(before: PlanView, after: PlanView): Displaced[] {
         : [],
     ),
   );
-  const moved = before.days.flatMap((day) =>
-    day.entries.flatMap((entry) => {
-      if (entry.type !== "place") return [];
-      const now = later.get(entry.slotId);
-      const part = `Day ${day.day}'s ${SLOT_WORDS[entry.kind].toLowerCase()}`;
-      const booking = booked.get(entry.slotId);
-      let reason: string;
-      if (!now) {
-        reason =
-          day.day > after.days.length
-            ? `The trip now ends before day ${day.day}.`
-            : booking
-              ? `${part} is now your booking “${booking}”.`
-              : `${part} is no longer in the plan.`;
-      } else if (
-        now.cityKey !== entry.cityKey &&
-        now.flags.some((flag) => flag.rule === "city")
-      ) {
-        reason = `${part} is now in ${now.city}.`;
-      } else {
-        return [];
-      }
-      const { slotId, placeId } = entry;
-      return [{ slotId, placeId, day: day.day, date: day.date, reason }];
-    }),
-  );
+  const was =
+    before.blockers.length === 0
+      ? before.days.flatMap((day) =>
+          day.entries.flatMap((entry) =>
+            entry.type === "place"
+              ? [{ ...entry, day: day.day, date: day.date as string | null }]
+              : [],
+          ),
+        )
+      : Object.entries(state.picks).flatMap(([slotId, { placeId }]) => {
+          // A slot id is d<day>-<kind>; a place no longer known is not laid out.
+          const [, day, kind] = /^d(\d+)-(.+)$/.exec(slotId) ?? [];
+          return SLOT_KINDS.includes(kind as SlotKind) &&
+            context.places[placeId]
+            ? [
+                {
+                  slotId,
+                  placeId,
+                  kind: kind as SlotKind,
+                  cityKey: null,
+                  day: Number(day),
+                  date: null,
+                },
+              ]
+            : [];
+        });
+  const moved = was.flatMap((entry) => {
+    const now = later.get(entry.slotId);
+    const part = `Day ${entry.day}'s ${SLOT_WORDS[entry.kind].toLowerCase()}`;
+    const booking = booked.get(entry.slotId);
+    let reason: string;
+    if (!now) {
+      reason =
+        entry.day > after.days.length
+          ? `The trip now ends before day ${entry.day}.`
+          : booking
+            ? `${part} is now your booking “${booking}”.`
+            : `${part} is no longer in the plan.`;
+    } else if (
+      now.cityKey !== entry.cityKey &&
+      now.flags.some((flag) => flag.rule === "city")
+    ) {
+      reason = `${part} is now in ${now.city}.`;
+    } else {
+      return [];
+    }
+    const { slotId, placeId, day, date } = entry;
+    return [{ slotId, placeId, day, date, reason }];
+  });
   const gone = new Set(moved.map((item) => item.slotId));
   return moved.map((item) => ({
     ...item,

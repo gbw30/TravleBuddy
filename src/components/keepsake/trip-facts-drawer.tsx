@@ -492,7 +492,11 @@ export function TripFactsDrawer({
                     <ul className="grid gap-1">
                       {displaced.map((item) => (
                         <li key={item.slotId}>
-                          Your pick for {shortDayLabel(item.date)}, {item.name},{" "}
+                          Your pick for{" "}
+                          {item.date
+                            ? shortDayLabel(item.date)
+                            : `day ${item.day}`}
+                          , {item.name},{" "}
                           {item.stays === null
                             ? "goes back to Saved for later."
                             : `comes off that day and stays chosen for day ${item.stays}.`}{" "}

@@ -84,11 +84,7 @@ import {
   listTrips,
   saveTripFacts,
 } from "@/features/trips";
-import {
-  tripFactsSchema,
-  type CommitmentDto,
-  type TripDetail,
-} from "@/features/trips/contracts";
+import type { CommitmentDto, TripDetail } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
 import { computed, fillAll, sentence, type Sentence } from "@/lib/wording";
 
@@ -96,6 +92,7 @@ import { shownWords, wordMessage } from "./wording";
 
 import { briefOf } from "./brief";
 import { buildReportOf } from "./build-report";
+import { restoresSchema, undoFacts } from "./facts-undo";
 import type { BuildReport, PlanSnapshot } from "./plan-snapshot";
 import { Refusal, runTripAction, type TripActionOutcome } from "./trip-action";
 
@@ -891,25 +888,26 @@ export async function runPlanAction(input: {
 
       if (action.type === "undo") {
         // A facts save keeps the facts it replaced: they come back with its
-        // picks, in this one step (finding 8). Checked before anything is
-        // written, so an undo never happens by half.
+        // picks, in this one step (finding 8), unless the traveller changed
+        // them again since. Checked before anything is written, so an undo
+        // never happens by half. `trip` is current: the revision matched.
         const { canUndo, restores } = await readPlanState(tx, tripId);
         if (!canUndo) return new Refusal("There is nothing to undo.");
+        let summary = "Undid the last change";
         if (restores !== null) {
-          const facts = tripFactsSchema.safeParse(restores);
-          if (!facts.success) {
+          const stored = restoresSchema.safeParse(restores);
+          if (!stored.success) {
             return new Refusal("The last change cannot be undone.");
           }
-          const saved = await saveTripFacts(tx, userId, tripId, facts.data);
-          if (typeof saved === "string") return saved;
+          const undone = undoFacts(trip.facts, stored.data);
+          if (Object.keys(undone.facts).length > 0) {
+            const saved = await saveTripFacts(tx, userId, tripId, undone.facts);
+            if (typeof saved === "string") return saved;
+          }
+          summary = undone.summary;
         }
         await undoPlan(tx, tripId);
-        return {
-          summary:
-            restores === null
-              ? "Undid the last change"
-              : "Undid the last change and put back the trip facts it changed",
-        };
+        return { summary };
       }
 
       if (action.type === "others") {

@@ -5,7 +5,7 @@ import type { CommitmentDto } from "@/features/trips/contracts";
 
 import { emptyPlanState, type Pace, type PlanState } from "./contracts";
 import { buildPlanView, pickPreview, type PlanContext } from "./day-plan";
-import { displacedPicks, shelveDisplaced } from "./plan-actions";
+import { displacedPicks, settle, shelveDisplaced } from "./plan-actions";
 
 // Picks a change to the trip's facts or pace moves off their day go back to
 // Saved for later (F2, option A, developer 2026-11-20).
@@ -76,7 +76,7 @@ const displaced = (
   after: PlanState,
   to: PlanContext,
 ) =>
-  displacedPicks(buildPlanView(before, from), buildPlanView(after, to)).map(
+  displacedPicks(before, from, after, to).map(
     ({ slotId, reason }) => [slotId, reason],
   );
 
@@ -157,10 +157,7 @@ describe("the picks a change displaces", () => {
       places: { ...ctx.places, c1: cafe },
     });
     const short = withCafe({ ...context(4, 1), breakfast: "suggest" });
-    const moved = displacedPicks(
-      buildPlanView(picks, withCafe(one)),
-      buildPlanView(picks, short),
-    );
+    const moved = displacedPicks(picks, withCafe(one), picks, short);
     expect(moved).toMatchObject([
       {
         slotId: "d7-breakfast",
@@ -179,6 +176,53 @@ describe("the picks a change displaces", () => {
       cities: [...blocked.facts.cities, { city: lisbon, nights: null }],
     };
     expect(displaced(picks, context(4, 2), picks, blocked)).toEqual([]);
+  });
+
+  it("names every pick a save moves when the plan could not be laid out before it (fix round 2, B)", () => {
+    // Lisbon's nights unknown: no days. Lisbon 2, Porto 4 lays them out
+    // again, with day 3 the day of the move.
+    const blocked = context(4, 2);
+    blocked.facts = {
+      ...blocked.facts,
+      cities: [
+        { city: lisbon, nights: null },
+        { city: porto, nights: 2 },
+      ],
+    };
+    const to = context(2, 4);
+    const picks = state({
+      "d2-morning": "l1", // in Lisbon
+      "d5-morning": "l2", // now in Porto
+      "d5-dinner": "p1", // in Porto
+      "d9-morning": "l3", // the trip ends before day 9
+    });
+    const moved = displacedPicks(picks, blocked, picks, to);
+    const named = (slotId: string, placeId: string, day: number, reason: string) =>
+      ({ slotId, placeId, day, date: null, reason, stays: null });
+    expect(moved).toEqual([
+      named("d5-morning", "l2", 5, "Day 5's morning is now in Porto."),
+      named("d9-morning", "l3", 9, "The trip now ends before day 9."),
+    ]);
+
+    // Saved: only the named picks leave, none silently, none left flagged.
+    const shelved = shelveDisplaced(picks, moved);
+    const settled = settle(shelved, buildPlanView(shelved, to));
+    expect(Object.keys(settled.picks).sort()).toEqual([
+      "d2-morning",
+      "d5-dinner",
+    ]);
+    expect(settled.shelf).toEqual([
+      { placeId: "l2", reason: "Day 5's morning is now in Porto." },
+      { placeId: "l3", reason: "The trip now ends before day 9." },
+    ]);
+    const flagged = buildPlanView(settled, to).days.flatMap((day) =>
+      day.entries.filter(
+        (entry) =>
+          entry.type === "place" &&
+          entry.flags.some((flag) => flag.rule === "city"),
+      ),
+    );
+    expect(flagged).toEqual([]);
   });
 });
 
