@@ -8,6 +8,7 @@ import {
   currentDay,
   dayDots,
   PlanItinerary,
+  previewNote,
   slotLabel,
   slotOptions,
 } from "./plan-itinerary";
@@ -148,7 +149,6 @@ const render = (readOnly = false, shown: PlanView = view) =>
       view={shown}
       chosen={{ p1: card("p1", "Tokyo National Museum") }}
       focusSlotId="d1-dinner"
-      transit={null}
       readOnly={readOnly}
       {...handlers}
     />,
@@ -521,14 +521,14 @@ describe("a day that changes city (TB-ITN-25)", () => {
 describe("folded days (3A)", () => {
   const shown = (
     focusSlotId: string | null,
-    transit = null as null | { placeId: string; slotId: string },
+    landed = null as null | { slotId: string },
   ) =>
     renderToStaticMarkup(
       <PlanItinerary
         view={view}
         chosen={{ p1: card("p1", "Tokyo National Museum") }}
         focusSlotId={focusSlotId}
-        transit={transit}
+        landed={landed}
         readOnly={false}
         {...handlers}
       />,
@@ -579,9 +579,81 @@ describe("folded days (3A)", () => {
   });
 
   it("keeps the day a pick is landing in open", () => {
+    expect(opened(shown("d2-morning", { slotId: "d1-afternoon-2" }))).toEqual([
+      1, 2,
+    ]);
+  });
+});
+
+describe("the pick goes in (M1, M2)", () => {
+  it("says what a card means for its day: when it ends, the free time before what is decided, and the way there", () => {
     expect(
-      opened(shown("d2-morning", { placeId: "p1", slotId: "d1-afternoon-2" })),
-    ).toEqual([1, 2]);
+      previewNote(
+        "lunch",
+        {
+          start: "12:30",
+          end: "13:45",
+          free: { minutes: 75, before: "“Check in”" },
+          travel: { means: "transit", minutes: 12 },
+        },
+        "Miradouro de Santa Luzia",
+      ),
+    ).toBe(
+      "Lunch until 13:45, then 1 h 15 min free before “Check in”. About 12 min by public transport from Miradouro de Santa Luzia.",
+    );
+    // Only what is known is said.
+    expect(
+      previewNote(
+        "afternoon",
+        { start: "14:00", end: "16:00", free: null, travel: null },
+        null,
+      ),
+    ).toBe("Afternoon until 16:00.");
+  });
+
+  const at = (props: Partial<Parameters<typeof PlanItinerary>[0]>) =>
+    renderToStaticMarkup(
+      <PlanItinerary
+        view={view}
+        chosen={{ p1: card("p1", "Tokyo National Museum") }}
+        focusSlotId="d1-dinner"
+        readOnly={false}
+        {...handlers}
+        {...props}
+      />,
+    );
+
+  it("shows a card pointed at as a dashed preview in its slot", () => {
+    const html = at({
+      preview: {
+        slotId: "d1-dinner",
+        name: "Den",
+        start: "19:00",
+        note: "Dinner until 20:30.",
+      },
+    });
+    const ghost = html.match(/data-qa="pick-preview".*?<\/div>/)?.[0] ?? "";
+    expect(ghost).toContain("border-dashed");
+    expect(ghost).toContain(">Den<");
+    expect(ghost).toContain(">Preview<");
+    expect(ghost).toContain("Dinner until 20:30.");
+    expect(html).not.toContain("Dinner: choosing now");
+    expect(at({}).match(/data-qa="pick-preview"/)).toBeNull();
+  });
+
+  it("fills a landed row with its leg and stamps it, and draws it plainly otherwise", () => {
+    const landed = at({ landed: { slotId: "d1-afternoon-2" } });
+    const row = (html: string) =>
+      html.match(/<li data-slot="d1-afternoon-2".*?<\/li>/)?.[0] ?? "";
+    expect(row(landed)).toMatch(/class="relative +pick-landed"/);
+    expect(row(landed)).toContain('class="leg-unfold relative');
+    expect(row(landed)).toMatch(
+      /<span aria-hidden="true" data-qa="picked-stamp" class="pick-stamp">Picked<br\/>Mon 10 May<br\/>16:00<\/span>/,
+    );
+    const plain = row(at({}));
+    expect(plain).not.toContain("pick-landed");
+    expect(plain).not.toContain("leg-unfold");
+    expect(plain).not.toContain("picked-stamp");
   });
 });
 

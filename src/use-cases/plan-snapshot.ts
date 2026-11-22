@@ -1,5 +1,5 @@
 // The shape of a plan answer. Types only, so the browser may import it.
-import type { PlanView } from "@/features/itinerary/contracts";
+import type { PickPreview, PlanView } from "@/features/itinerary/contracts";
 import type { CardDto, CardSet } from "@/features/recommendations/contracts";
 
 /**
@@ -39,7 +39,16 @@ export type PlanSnapshot = {
   /** A card for every place in the plan and on the shelf, by place id. */
   chosen: Record<string, CardDto>;
   /** The cards for the slot in focus. Null when there is no slot to fill. */
-  proposal: (CardSet & { status: ProposalStatus; cityName: string }) | null;
+  proposal:
+    | (CardSet & {
+        status: ProposalStatus;
+        cityName: string;
+        /** What picking each card would mean for its day, by place id (M2). */
+        previews: Record<string, PickPreview>;
+        /** The stop the travel to the slot is measured from, when known. */
+        from: string | null;
+      })
+    | null;
   /**
    * Guided planning proposes meals once the food question is answered or
    * skipped (TB-AGT-07). "food" means the slot in focus is a meal and the

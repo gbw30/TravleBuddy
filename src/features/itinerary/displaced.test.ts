@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PlaceDto } from "@/features/places/contracts";
 
 import { emptyPlanState, type Pace, type PlanState } from "./contracts";
-import { buildPlanView, type PlanContext } from "./day-plan";
+import { buildPlanView, pickPreview, type PlanContext } from "./day-plan";
 import { displacedPicks, shelveDisplaced } from "./plan-actions";
 
 // Picks a change to the trip's facts or pace moves off their day go back to
@@ -166,5 +166,30 @@ describe("putting displaced picks back on the shelf", () => {
       "d2-breakfast": { placeId: "c1", minutes: null },
     });
     expect(after.shelf).toEqual([]);
+  });
+});
+
+describe("what a pick means for its day (M2)", () => {
+  it("says when the place ends and the free time before the journey that follows it", () => {
+    // Day 5 of Lisbon 4, Porto 2: the morning, then the journey to Porto.
+    const view = buildPlanView(state({ "d5-morning": "l1" }), context(4, 2));
+    const transfer = view.days[4].entries.find(
+      (entry) => entry.type === "transfer",
+    );
+    const preview = pickPreview(view, "d5-morning");
+    expect(preview).toMatchObject({ start: "09:30", travel: null });
+    expect(preview?.free?.before).toBe("the journey to Porto");
+    const [h, m] = preview!.end.split(":").map(Number);
+    expect(preview?.free?.minutes).toBe(
+      Number(transfer!.start.slice(0, 2)) * 60 +
+        Number(transfer!.start.slice(3)) -
+        (h * 60 + m),
+    );
+  });
+
+  it("counts no free time when the next row is another slot, and is nothing for a slot without the place", () => {
+    const view = buildPlanView(state({ "d2-afternoon": "l1" }), context(4, 2));
+    expect(pickPreview(view, "d2-afternoon")?.free).toBeNull();
+    expect(pickPreview(view, "d2-morning")).toBeNull();
   });
 });

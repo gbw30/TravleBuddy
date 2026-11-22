@@ -4,6 +4,7 @@ import {
   type PlanDay,
   type PlanEntry,
   type PlanView,
+  type PickPreview,
   type TravelLeg,
 } from "@/features/itinerary/contracts";
 import { kindLabel, walkWords } from "@/features/places/contracts";
@@ -42,9 +43,17 @@ const kindWord = {
  * means, then the walk when the hop is short, then the directions. One line.
  * An estimate, and said as one.
  */
-function TravelLine({ leg }: { leg: TravelLeg }) {
+function TravelLine({
+  leg,
+  className = "",
+}: {
+  leg: TravelLeg;
+  className?: string;
+}) {
   return (
-    <p className="relative py-2 pl-[5.6rem] font-sans text-xs text-muted before:absolute before:inset-y-0 before:left-[2.45rem] before:border-l-[1.5px] before:border-dotted before:border-ink/25">
+    <p
+      className={`${className} relative py-2 pl-[5.6rem] font-sans text-xs text-muted before:absolute before:inset-y-0 before:left-[2.45rem] before:border-l-[1.5px] before:border-dotted before:border-ink/25`}
+    >
       about {leg.minutes} min {meansPhrase[leg.means]}
       {leg.walk && ` · or ${walkWords(leg.walk)} on foot`}
       {leg.directions && (
@@ -136,6 +145,35 @@ const hours = (minutes: number) =>
     ? `${minutes} min`
     : `${Math.round((minutes / 60) * 2) / 2} h`.replace(".5", "½");
 
+/** A stretch of free time, to the minute: "1 h 15 min". */
+const span = (minutes: number) =>
+  [
+    minutes >= 60 && `${Math.floor(minutes / 60)} h`,
+    minutes % 60 > 0 && `${minutes % 60} min`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+/**
+ * What picking a card means for its day, as its preview in the slot says
+ * it (M2): when it ends, the free time before the next thing decided, and
+ * the way there. Only what is known is said.
+ */
+export function previewNote(
+  kind: SlotEntry["kind"],
+  preview: PickPreview,
+  from: string | null,
+): string {
+  const until = `${slotWord[kind]} until ${preview.end}`;
+  const free = preview.free
+    ? `, then ${span(preview.free.minutes)} free before ${preview.free.before}`
+    : "";
+  const leg = preview.travel
+    ? ` About ${preview.travel.minutes} min ${meansPhrase[preview.travel.means]}${from ? ` from ${from}` : ""}.`
+    : "";
+  return `${until}${free}.${leg}`;
+}
+
 // An allowance is a planner's round figure, so a whole hour reads "1 h", not "60 min".
 const allowed = (minutes: number) =>
   minutes % 60 === 0 ? `${minutes / 60} h` : hours(minutes);
@@ -149,7 +187,8 @@ export function PlanItinerary({
   view,
   chosen,
   focusSlotId,
-  transit,
+  preview = null,
+  landed = null,
   readOnly,
   onFocus,
   onMove,
@@ -161,8 +200,15 @@ export function PlanItinerary({
   view: PlanView;
   chosen: Record<string, CardDto>;
   focusSlotId: string | null;
-  /** A just-picked card and the slot it is travelling to. */
-  transit: { placeId: string; slotId: string } | null;
+  /** A card pointed at or focused, shown in its slot before it is picked (M2). */
+  preview?: {
+    slotId: string;
+    name: string;
+    start: string;
+    note: string;
+  } | null;
+  /** The slot a pick has just landed in: its row fills and is stamped (M1, M2). */
+  landed?: { slotId: string } | null;
   readOnly: boolean;
   onFocus: (slotId: string) => void;
   onMove: (fromSlotId: string, toSlotId: string) => void;
@@ -358,23 +404,19 @@ export function PlanItinerary({
             }
 
             const active = focusSlotId === entry.slotId;
+            const justLanded =
+              entry.type === "place" && landed?.slotId === entry.slotId;
             const card =
               entry.type === "place" ? chosen[entry.placeId] : undefined;
             return (
               <li
                 key={entry.slotId}
-                className={
+                data-slot={entry.slotId}
+                className={`relative ${
                   entry.type === "place" && entry.travelIn
                     ? ""
                     : "mt-2.5 first:mt-0"
-                }
-                style={
-                  transit?.slotId === entry.slotId &&
-                  entry.type === "place" &&
-                  entry.placeId === transit.placeId
-                    ? { viewTransitionName: "picked-card" }
-                    : undefined
-                }
+                } ${justLanded ? "pick-landed" : ""}`}
                 draggable={entry.type === "place" && !readOnly}
                 onDragStart={(event) =>
                   event.dataTransfer.setData("text/plain", entry.slotId)
@@ -389,9 +431,43 @@ export function PlanItinerary({
                 }}
               >
                 {entry.type === "place" && entry.travelIn && (
-                  <TravelLine leg={entry.travelIn} />
+                  <TravelLine
+                    leg={entry.travelIn}
+                    className={justLanded ? "leg-unfold" : ""}
+                  />
                 )}
-                {entry.type === "place" ? (
+                {justLanded && (
+                  <span
+                    aria-hidden
+                    data-qa="picked-stamp"
+                    className="pick-stamp"
+                  >
+                    Picked
+                    <br />
+                    {shortDayLabel(day.date)}
+                    <br />
+                    {entry.start}
+                  </span>
+                )}
+                {preview?.slotId === entry.slotId ? (
+                  <div
+                    data-qa="pick-preview"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-[1.5px] border-dashed border-terracotta bg-terracotta/5 py-3 pr-4 pl-4 text-terracotta-deep"
+                  >
+                    <span className="w-[3.1rem] shrink-0 font-mono text-sm font-medium tabular-nums">
+                      {preview.start}
+                    </span>
+                    <span className="min-w-0 flex-1 font-serif text-[17px] leading-snug italic [overflow-wrap:anywhere]">
+                      {preview.name}
+                    </span>
+                    <span className="rounded-full border border-terracotta/30 px-2 py-px font-mono text-[10px] font-medium tracking-[0.14em] uppercase">
+                      Preview
+                    </span>
+                    <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[12.5px]">
+                      {preview.note}
+                    </span>
+                  </div>
+                ) : entry.type === "place" ? (
                   <ItineraryRow
                     time={entry.start}
                     title={card?.name ?? "A place"}
@@ -500,7 +576,7 @@ export function PlanItinerary({
           const unfolded =
             day.day === current ||
             day.entries.some(
-              (entry) => isSlot(entry) && entry.slotId === transit?.slotId,
+              (entry) => isSlot(entry) && entry.slotId === landed?.slotId,
             );
           return (
             <section

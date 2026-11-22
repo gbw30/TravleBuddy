@@ -28,9 +28,11 @@ import {
   currentDay,
   dayDots,
   PlanItinerary,
+  previewNote,
   slotOptions,
   slotWord,
 } from "./plan-itinerary";
+import { fly, landingOf } from "./pick-flight";
 import { Postcard } from "./postcard";
 import { Shelf } from "./shelf";
 import { button, buttonSecond, chip, eyebrow, field, quiet } from "./styles";
@@ -121,10 +123,12 @@ export function TripWorkspace({
     wanted.current = next.proposal?.slotId ?? null;
     setPlan(next);
   };
-  const [transit, setTransit] = useState<{
-    placeId: string;
-    slotId: string;
-  } | null>(null);
+  /** The card pointed at or focused: its preview shows in the slot (M2). */
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  /** The slot a pick has just landed in, until its row has filled and been stamped. */
+  const [landed, setLanded] = useState<{ slotId: string; at: number } | null>(
+    null,
+  );
   const [looking, setLooking] = useState<CardPlace | null>(null);
   /** The cards being turned down: the whole set, or one card. */
   const [discarding, setDiscarding] = useState<string[] | null>(null);
@@ -306,21 +310,35 @@ export function TripWorkspace({
     if (next) show(next);
   }
 
-  /** Picks a card; where the browser can, the card is seen to move to its slot. */
+  /**
+   * Picks a card. A copy of it flies to its slot, the row fills and a
+   * postmark presses onto it (M1, M2); with less motion asked for, the row
+   * only fades in. Afterwards the row is the same as after any pick.
+   */
   async function pick(placeId: string, slotId: string) {
+    // Where the card is now, before the plan replaces it.
+    const card = document.querySelector(`[data-card="${CSS.escape(placeId)}"]`);
+    const from = (card ?? document.activeElement)?.getBoundingClientRect();
+    const name =
+      proposal?.cards.find((item) => item.placeId === placeId)?.name ??
+      plan.chosen[placeId]?.name ??
+      "";
     const next = await send({ type: "pick", slotId, placeId });
     if (!next) return;
     setFound(null);
+    setPreviewing(null);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!("startViewTransition" in document) || still) {
+    const at = Date.now();
+    flushSync(() => {
       show(next);
-      return;
-    }
-    flushSync(() => setTransit({ placeId, slotId }));
-    document
-      .startViewTransition(() => flushSync(() => show(next)))
-      .finished.catch(() => undefined)
-      .finally(() => setTransit(null));
+      setLanded({ slotId, at });
+    });
+    const to = landingOf(slotId);
+    if (!still && from && to) fly(from, to, name);
+    setTimeout(
+      () => setLanded((current) => (current?.at === at ? null : current)),
+      still ? 900 : 1900,
+    );
   }
 
   /** Removes a place the traveller added; the slots holding it reopen. */
@@ -412,12 +430,24 @@ export function TripWorkspace({
     : 0;
   const sheetName = blocked ? "The trip so far" : "Itinerary";
   const cards = proposal?.cards ?? [];
+  const pointed = cards.find((card) => card.placeId === previewing);
+  const meaning = pointed && proposal?.previews[pointed.placeId];
+  const preview =
+    pointed && meaning && focusSlot
+      ? {
+          slotId: focusSlot.slotId,
+          name: pointed.name,
+          start: meaning.start,
+          note: previewNote(focusSlot.kind, meaning, proposal.from),
+        }
+      : null;
   const itinerary = (
     <PlanItinerary
       view={view}
       chosen={plan.chosen}
       focusSlotId={focus}
-      transit={transit}
+      preview={preview}
+      landed={landed}
       readOnly={readOnly}
       onFocus={(slotId) => {
         // On a phone the sheet closes on Choose; keyboard focus goes to the cards.
@@ -615,11 +645,23 @@ export function TripWorkspace({
                     {cards.map((card) => (
                       <li
                         key={card.placeId}
+                        data-card={card.placeId}
                         className={fan}
-                        style={
-                          transit?.placeId === card.placeId
-                            ? { viewTransitionName: "picked-card" }
-                            : undefined
+                        // Pointing with a mouse or pen, or focusing by
+                        // keyboard, previews the card in its slot (M2). A
+                        // touch has nothing to point with.
+                        onPointerEnter={(event) =>
+                          event.pointerType !== "touch" &&
+                          setPreviewing(card.placeId)
+                        }
+                        onPointerLeave={() => setPreviewing(null)}
+                        onFocus={(event) =>
+                          event.target.matches(":focus-visible") &&
+                          setPreviewing(card.placeId)
+                        }
+                        onBlur={(event) =>
+                          !event.currentTarget.contains(event.relatedTarget) &&
+                          setPreviewing(null)
                         }
                       >
                         <div className="min-h-0 flex-1">

@@ -4,6 +4,7 @@ import {
   forgetPlace,
   holdsPlace,
   morningStayOf,
+  pickPreview,
   builtPlaceIds,
   kindSuitsSlot,
   provisionalStart,
@@ -318,6 +319,10 @@ export async function cardsFor(
   set: CardSet & { sentences: Record<string, Sentence[]> };
   cityName: string;
   gathered: GatherOutcome | null;
+  /** The stop the travel on each card is measured from. */
+  from: string | null;
+  /** The places on the cards. */
+  shown: PlaceDto[];
 } | null> {
   const city = trip.facts.cities.find(
     ({ city }) => cityKeyOf(city) === entry.cityKey,
@@ -436,7 +441,16 @@ export async function cardsFor(
         }
       : undefined,
   });
-  return { set, cityName: city.name, gathered };
+  const shown = saved.filter((place) =>
+    set.cards.some((card) => card.placeId === place.id),
+  );
+  return {
+    set,
+    cityName: city.name,
+    gathered,
+    from: from?.name ?? null,
+    shown,
+  };
 }
 
 async function proposalFor(
@@ -467,6 +481,24 @@ async function proposalFor(
   const { sentences, ...set } = found.set;
   const { cityName, gathered } = found;
   const { day, entry } = slot;
+  // What picking each card would mean for its day, from the plan laid out
+  // with it (M2): the screen shows it in the slot while a card is pointed at.
+  const previews = Object.fromEntries(
+    found.shown.flatMap((place) => {
+      const applied = applyPlanAction(plan.state, view, {
+        type: "pick",
+        slotId: entry.slotId,
+        placeId: place.id,
+      });
+      if ("refused" in applied) return [];
+      const after = buildPlanView(applied.state, {
+        ...plan.context,
+        places: { ...plan.context.places, [place.id]: place },
+      });
+      const preview = pickPreview(after, entry.slotId);
+      return preview ? [[place.id, preview] as const] : [];
+    }),
+  );
   // What is shown is recorded with its sentences (outside any transaction).
   const shown = await shownWords(
     trip.id,
@@ -538,6 +570,8 @@ async function proposalFor(
   return {
     ...set,
     cityName,
+    previews,
+    from: found.from,
     // Without gathering, an empty set may only mean nobody has asked yet.
     status: gathered?.status ?? (set.cards.length === 0 ? "pending" : "ready"),
   };

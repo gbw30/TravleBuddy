@@ -26,6 +26,7 @@ import {
   type PlanBlocker,
   type PlanDay,
   type PlanEntry,
+  type PickPreview,
   type PlanFlag,
   type PlanState,
   type PlanView,
@@ -1255,4 +1256,38 @@ export function kindSuitsSlot(kind: PlaceDto["kind"], slot: SlotKind): boolean {
   return isMeal(slot)
     ? kind === "restaurant" || kind === "cafe"
     : !isMealKind(kind) && kind !== "bar";
+}
+
+/**
+ * What the place in `slotId` means for its day, read from the plan laid out
+ * with it (M2). The free time is counted only when the next row, past any
+ * time to wander, is something decided: a booking with a time, or a journey.
+ */
+export function pickPreview(
+  view: PlanView,
+  slotId: string,
+): PickPreview | null {
+  for (const day of view.days) {
+    const at = day.entries.findIndex(
+      (entry) => entry.type === "place" && entry.slotId === slotId,
+    );
+    const entry = day.entries[at];
+    if (!entry || entry.type !== "place") continue;
+    const end = toMinutes(entry.start) + entry.minutes;
+    const next = day.entries.slice(at + 1).find((row) => row.type !== "wander");
+    const fixed =
+      next?.type === "transfer"
+        ? { start: next.start, before: `the journey to ${next.to}` }
+        : next?.type === "commitment" && next.start !== null
+          ? { start: next.start, before: `“${next.title}”` }
+          : null;
+    const gap = fixed ? toMinutes(fixed.start) - end : 0;
+    return {
+      start: entry.start,
+      end: toClock(end),
+      free: fixed && gap > 0 ? { minutes: gap, before: fixed.before } : null,
+      travel: entry.travelIn,
+    };
+  }
+  return null;
 }

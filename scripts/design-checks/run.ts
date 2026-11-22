@@ -27,7 +27,7 @@ import { isMovement, onlyColourDiffers, type Look } from "./rules";
 //
 // It needs a local server started with FAIR_USE_LIMITS=off, PLACE_PROVIDER_MODE=mock, AI_MODE=off
 // and the development sign-in. It signs in as the development user, resets
-// that user's profile, and deletes the trips it makes (two per browser).
+// that user's profile, and deletes the trips it makes (four per browser).
 
 const base = process.argv[2] ?? "http://localhost:3100";
 const out = process.argv[3] ?? "docs/quality/design-checks.md";
@@ -38,17 +38,30 @@ const BROWSERS = { Chromium: chromium, Firefox: firefox, WebKit: webkit };
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 // tsx names the functions it compiles; a page does not know that helper.
-// The counter records each time the page starts a view transition.
+// The counters record each flight of a picked card to its slot (M1) and
+// each postmark pressed onto a row (M2).
 const INIT = `
   window.__name = (fn) => fn;
-  window.__vt = 0;
-  if (Document.prototype.startViewTransition) {
-    const start = Document.prototype.startViewTransition;
-    Document.prototype.startViewTransition = function (...args) {
-      window.__vt += 1;
-      return start.apply(this, args);
-    };
-  }
+  window.__fly = 0;
+  window.__stamps = 0;
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...args) {
+    if (this.dataset && this.dataset.qa === "pick-flyer") window.__fly += 1;
+    return animate.apply(this, args);
+  };
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) {
+        if (
+          node.nodeType === 1 &&
+          (node.matches('[data-qa="picked-stamp"]') ||
+            node.querySelector('[data-qa="picked-stamp"]'))
+        ) {
+          window.__stamps += 1;
+        }
+      }
+    }
+  }).observe(document, { childList: true, subtree: true });
 `;
 
 type Row = {
@@ -58,7 +71,7 @@ type Row = {
   ok: boolean;
   detail: string;
 };
-type Data = { guided: string; quick: string; kyoto: string };
+type Data = { guided: string; quick: string; kyoto: string; drawer: string };
 type Screen = { name: string; path: string; cards?: boolean };
 
 const row = (
@@ -646,9 +659,17 @@ async function motionRows(
       ),
     ];
   }
+  const slotId = new URL(page.url()).searchParams.get("slot") ?? "";
   const card = page.locator("[data-qa='postcard']").first();
   await card.hover();
   await sample("hovering a card");
+  // Pointing at a card shows it in its slot, with what it means for the day (M2).
+  const ghost = page.locator("[data-qa='pick-preview']");
+  const previewed = await ghost
+    .first()
+    .waitFor({ timeout: 3_000 })
+    .then(async () => (await ghost.first().innerText()).replace(/\s+/g, " "))
+    .catch(() => null);
   const flip = card.getByRole("button", { name: /Flip card/ });
   const before = seen.length;
   await flip.click();
@@ -668,11 +689,61 @@ async function motionRows(
     if ((await flip.count()) === 0) break;
   }
   await sample("after the pick");
-  const travel = await page.evaluate(() => ({
-    started: (window as unknown as { __vt: number }).__vt,
-    known: "startViewTransition" in document,
-  }));
+  // The motion is over once the postmark has gone. The row must then be the
+  // row a fresh page draws for the same pick: nothing left behind.
+  await page
+    .waitForFunction(
+      () => !document.querySelector("[data-qa='picked-stamp']"),
+      undefined,
+      { timeout: 5_000 },
+    )
+    .catch(() => undefined);
+  await page.waitForTimeout(300);
+  const pick = await page.evaluate(() => {
+    const counts = window as unknown as { __fly: number; __stamps: number };
+    return {
+      flew: counts.__fly,
+      stamped: counts.__stamps,
+      left: document.querySelectorAll(
+        "[data-qa='pick-flyer'], [data-qa='picked-stamp']",
+      ).length,
+    };
+  });
+  const landed = await rowHtml(page, slotId);
+  // A fresh page of the trip, not of the slot: that would open it for a swap.
+  await open(page, `/trips/${data.guided}`);
+  const plain = await rowHtml(page, slotId);
   await page.close();
+  const same = row(
+    "Trip",
+    reduce
+      ? "With less motion, the picked row ends as a plain pick's row"
+      : "After the flight and the stamp, the picked row is a plain pick's row",
+    reduce ? "TB-DSN-03" : "TB-DSN-02",
+    [
+      ...(landed === null ? [`no row for ${slotId} after the pick`] : []),
+      ...(landed !== null && landed !== plain
+        ? [
+            `the row differs from a fresh page's: ${firstDifference(landed, plain ?? "")}`,
+          ]
+        : []),
+      ...(pick.left > 0
+        ? ["the flying copy or the postmark stayed on the page"]
+        : []),
+    ],
+    "once the motion ends, the row is the one a fresh page draws, and the copy and the postmark are gone",
+  );
+  const previewRow = row(
+    "Trip",
+    "Pointing at a card previews it in its slot",
+    "TB-DSN-02",
+    previewed === null
+      ? ["no preview appeared in the slot while a card was pointed at"]
+      : / until \d\d:\d\d/.test(previewed)
+        ? []
+        : [`the preview did not say when the place ends: ${previewed}`],
+    `a dashed preview in the slot: ${previewed}`,
+  );
 
   if (reduce) {
     return [
@@ -682,12 +753,14 @@ async function motionRows(
         "TB-DSN-03",
         [
           ...seen,
-          ...(travel.started > 0
-            ? ["a picked card still travelled to its slot"]
+          ...(pick.flew > 0
+            ? ["a copy of the picked card still flew to its slot"]
             : []),
         ],
-        "loading each screen, hovering, flipping, the closer look and picking: no movement",
+        "loading each screen, hovering, flipping, the closer look and picking: no movement; the picked row and its postmark only fade in",
       ),
+      same,
+      previewRow,
     ];
   }
   return [
@@ -705,17 +778,46 @@ async function motionRows(
       "Trip",
       "A picked card visibly moves to its slot",
       "TB-DSN-02",
-      travel.started > 0
-        ? []
-        : [
-            travel.known
-              ? "picking did not start a view transition"
-              : "this browser has no view transitions, so the picked place appears in its slot without travelling",
-          ],
-      "picking started a view transition from the card to the slot",
+      [
+        ...(pick.flew > 0
+          ? []
+          : ["picking sent no copy of the card along its arc to the slot"]),
+        ...(pick.stamped > 0 ? [] : ["no postmark was pressed onto the row"]),
+      ],
+      "a copy of the card flew along an arc to its slot, and a PICKED postmark pressed onto the row",
     ),
+    same,
+    previewRow,
   ];
 }
+
+/**
+ * A row of the itinerary as markup, without the ids React gives it on each
+ * render, or what only its server render writes: empty comments between two
+ * texts, and `selected` on a menu's chosen option (the browser's render sets
+ * the menu's value instead).
+ */
+async function rowHtml(page: Page, slotId: string): Promise<string | null> {
+  return page.evaluate((slot) => {
+    const item = document.querySelector(`[data-slot="${slot}"]`);
+    if (!item) return null;
+    const copy = item.cloneNode(true) as Element;
+    for (const element of copy.querySelectorAll(
+      "[id], [aria-controls], option[selected]",
+    )) {
+      element.removeAttribute("id");
+      element.removeAttribute("aria-controls");
+      element.removeAttribute("selected");
+    }
+    return copy.outerHTML.replace(/<!--.*?-->/g, "");
+  }, slotId);
+}
+
+const firstDifference = (a: string, b: string) => {
+  let at = 0;
+  while (at < a.length && a[at] === b[at]) at += 1;
+  return `“…${a.slice(Math.max(0, at - 30), at + 40)}…” against “…${b.slice(Math.max(0, at - 30), at + 40)}…”`;
+};
 
 /**
  * A place's row keeps its menus behind one button (TB-ITN-09); Enter opens
@@ -1009,7 +1111,242 @@ async function setUp(call: Call): Promise<Data> {
       children: 0,
     },
   });
-  return { guided: guided.id, quick: quick.id, kyoto: kyoto.id };
+  // A trip of two cities for the trip facts drawer (F2): Tokyo and Kyoto,
+  // two nights each, with the second day's places chosen. One night fewer
+  // in Tokyo makes day 2 the day of the journey, so those picks leave.
+  const drawer = await trip("GUIDED", []);
+  await drawer.change("patch", "", {
+    action: "facts",
+    facts: {
+      cities: [
+        { city: await city("Tokyo"), nights: 2 },
+        { city: await city("Kyoto"), nights: 2 },
+      ],
+      startDate: "2027-06-01",
+      endDate: "2027-06-05",
+      adults: 2,
+      children: 0,
+    },
+  });
+  const laid: PlanSnapshot = (await call("get", `/trips/${drawer.id}/plan`))
+    .json.plan;
+  for (const entry of laid.view.days[1].entries) {
+    if (entry.type !== "open" || isMeal(entry.kind)) continue;
+    const offered: PlanSnapshot = (
+      await call("get", `/trips/${drawer.id}/plan?slot=${entry.slotId}`)
+    ).json.plan;
+    const card = offered.proposal?.cards[0];
+    if (card) {
+      await drawer.change("post", "/plan", {
+        action: { type: "pick", slotId: entry.slotId, placeId: card.placeId },
+      });
+    }
+  }
+  return {
+    guided: guided.id,
+    quick: quick.id,
+    kyoto: kyoto.id,
+    drawer: drawer.id,
+  };
+}
+
+/**
+ * The trip facts drawer (F2): it opens beside the title, reads correctly,
+ * keeps the keyboard inside it, names the picks a change takes off their day
+ * before the save, saves only that change, and says so in conversation.
+ */
+async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
+  const trip = data.drawer;
+  const facts = async () =>
+    (await call("get", `/trips/${trip}/brief`)).json.brief.facts as {
+      cities: { nights: number | null }[];
+    };
+  const before = await facts();
+  await open(page, `/trips/${trip}`);
+  const opener = page.getByRole("button", { name: "Trip facts" });
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Trip facts" });
+  await dialog.waitFor();
+  await page.waitForTimeout(400);
+  const { violations } = await new AxeBuilder({ page })
+    .include("dialog[open]")
+    .withTags(AXE_TAGS)
+    .analyze();
+
+  const strayed: string[] = [];
+  const names: string[] = [];
+  // The calendar alone holds a button for each day of the month.
+  for (let step = 0; step < 100; step += 1) {
+    await page.keyboard.press("Tab");
+    const where = await page.evaluate(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body)
+        return { inside: true, name: "" };
+      return {
+        inside: Boolean(active.closest("dialog[open]")),
+        name:
+          active.getAttribute("aria-label") ??
+          (active.textContent ?? "").trim().slice(0, 40),
+      };
+    });
+    if (!where.inside) strayed.push(where.name);
+    else names.push(where.name);
+  }
+  // Save changes waits, disabled, until something is changed.
+  const reached = [
+    "Close",
+    "One night fewer in Tokyo",
+    "Next month",
+    "One adult more",
+    "Relaxed",
+    "Cancel",
+  ].filter((name) => !names.some((seen) => seen.startsWith(name)));
+
+  await page.setViewportSize(PHONE);
+  await page.waitForTimeout(300);
+  const fits = await page.evaluate(() => {
+    const panel = document.querySelector("dialog[open]") as HTMLElement | null;
+    return panel
+      ? panel.getBoundingClientRect().width <= window.innerWidth + 1 &&
+          panel.scrollWidth <= panel.clientWidth + 1
+      : false;
+  });
+  await page.setViewportSize(DESKTOP);
+
+  await dialog
+    .getByRole("button", { name: "One night fewer in Tokyo" })
+    .click();
+  const leaving = dialog.getByText(/goes back to Saved for later/);
+  const shown = await leaving
+    .first()
+    .waitFor({ timeout: 15_000 })
+    .then(() => leaving.allInnerTexts())
+    .catch(() => [] as string[]);
+  const named = shown.flatMap(
+    (line) => line.match(/^Your pick for [^,]+, (.+), goes back/)?.[1] ?? [],
+  );
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  const closed = await dialog
+    .waitFor({ state: "hidden", timeout: 20_000 })
+    .then(() => true)
+    .catch(() => false);
+
+  const after = await facts();
+  const withoutNights = (value: typeof before) =>
+    JSON.stringify({
+      ...value,
+      cities: value.cities.map((entry) => ({ ...entry, nights: null })),
+    });
+  const plan: PlanSnapshot = (await call("get", `/trips/${trip}/plan`)).json
+    .plan;
+  const shelved = plan.view.shelf.flatMap(
+    (item) => plan.chosen[item.placeId]?.name ?? [],
+  );
+  const stillPicked = plan.view.days.flatMap((day) =>
+    day.entries.flatMap((entry) =>
+      entry.type === "place" ? (plan.chosen[entry.placeId]?.name ?? []) : [],
+    ),
+  );
+  const conversation = (await call("get", `/trips/${trip}/conversation`)).json
+    .conversation as {
+    messages: { from: string; body: { text?: string } }[];
+    waiting: { topic: string } | null;
+  };
+  const list = (items: string[]) =>
+    items.length < 2
+      ? (items[0] ?? "")
+      : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  const expected = `You changed the nights in each city. I kept everything else you told me. ${list(named)} went back to Saved for later.`;
+  // A proposal for the next slot may follow the line, so it is looked for.
+  const said = conversation.messages.some(
+    (message) => message.from === "agent" && message.body.text === expected,
+  );
+  const asked = conversation.waiting?.topic ?? null;
+
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  await opener.click();
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  const escaped = await dialog
+    .waitFor({ state: "hidden", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  const back = await page.evaluate(
+    () => document.activeElement?.textContent?.trim() ?? "",
+  );
+
+  return [
+    row(
+      "Trip facts",
+      "Names, roles, structure and contrast (axe, the open drawer)",
+      "TB-DSN-07",
+      violations.map((item) => `${item.id}: ${item.help}`),
+      "no violations inside the drawer",
+    ),
+    row(
+      "Trip facts",
+      "The drawer is walked with the keyboard, and Escape returns to its button",
+      "TB-DSN-05",
+      [
+        ...strayed.map((name) => `Tab left the open drawer for “${name}”`),
+        ...reached.map((name) => `Tab never reached “${name}”`),
+        ...(escaped ? [] : ["Escape did not close the drawer"]),
+        ...(back === "Trip facts"
+          ? []
+          : [
+              `after Escape the focus was on “${back}”, not the Trip facts button`,
+            ]),
+      ],
+      "Tab stays in the drawer and reaches Close, the nights, the calendar, who, the pace and Cancel; Escape closes it onto its button",
+    ),
+    row(
+      "Trip facts",
+      "The drawer fits a phone",
+      "TB-DSN-04",
+      fits ? [] : ["the drawer is wider than the phone, or scrolls sideways"],
+      "full width at 390 px, with nothing to scroll sideways",
+    ),
+    row(
+      "Trip facts",
+      "Before saving, the drawer names the picks a change takes off their day; the save moves only those, and changes only that fact",
+      "TB-FAC-01",
+      [
+        ...(named.length > 0
+          ? []
+          : [
+              "the drawer named no pick that one night fewer in Tokyo takes off day 2",
+            ]),
+        ...(closed ? [] : ["the drawer did not close after Save changes"]),
+        ...(after.cities.map((entry) => entry.nights).join() === "1,3"
+          ? []
+          : [
+              `the nights are ${after.cities.map((entry) => entry.nights).join(", ")}, not 1, 3`,
+            ]),
+        ...(withoutNights(after) === withoutNights(before)
+          ? []
+          : ["a fact other than the nights changed"]),
+        ...named.flatMap((name) =>
+          shelved.includes(name) ? [] : [`${name} is not in Saved for later`],
+        ),
+        ...named.flatMap((name) =>
+          stillPicked.includes(name) ? [`${name} is still in the plan`] : [],
+        ),
+      ],
+      `named and moved to Saved for later: ${named.join(", ")}; only the nights changed`,
+    ),
+    row(
+      "Trip facts",
+      "The conversation says what changed in fixed words, and asks nothing again",
+      "TB-AGT-03",
+      [
+        ...(said ? [] : [`no agent message said “${expected}”`]),
+        ...(asked === "nights" || asked === "when"
+          ? [`the conversation asks about ${asked} again`]
+          : []),
+      ],
+      `“${expected}”`,
+    ),
+  ];
 }
 
 /** A place added by hand, opened in its closer look: the links to check it with. */
@@ -1414,6 +1751,7 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   rows.push(...(await dragMove(desktop.page, admin, data)));
   rows.push(...(await checkItYourself(desktop.page, admin, data)));
   rows.push(...(await stayAddress(desktop.page, admin, data)));
+  rows.push(...(await drawerWalk(desktop.page, admin, data)));
 
   const phone = await (await context({ viewport: PHONE })).newPage();
   for (const screen of screens) {
@@ -1497,6 +1835,7 @@ async function main() {
           await admin("delete", `/trips/${data.guided}`);
           await admin("delete", `/trips/${data.quick}`);
           await admin("delete", `/trips/${data.kyoto}`);
+          await admin("delete", `/trips/${data.drawer}`);
         }
       }
     }

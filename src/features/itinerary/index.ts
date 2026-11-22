@@ -4,6 +4,7 @@ export {
   buildPlanView,
   kindSuitsSlot,
   morningStayOf,
+  pickPreview,
   provisionalStart,
   slotId,
   type PlanContext,

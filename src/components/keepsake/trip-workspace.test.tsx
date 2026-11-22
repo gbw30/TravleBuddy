@@ -55,6 +55,8 @@ const plan = (slotId: string, cards: CardDto[]): PlanSnapshot => ({
     close: false,
     status: cards.length > 0 ? "ready" : "pending",
     cityName: "Tokyo",
+    previews: {},
+    from: null,
   },
   holding: null,
   shelfOffer: null,

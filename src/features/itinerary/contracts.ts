@@ -139,6 +139,18 @@ export type PlanFlag = {
 
 export type TravelLeg = Leg;
 
+/**
+ * What picking a place means for its day (M2): when it starts and ends, the
+ * free time before the next thing already decided, and the way there.
+ */
+export type PickPreview = {
+  start: string;
+  end: string;
+  /** Null when no ticket, booking or journey follows the place that day. */
+  free: { minutes: number; before: string } | null;
+  travel: TravelLeg | null;
+};
+
 /** Every row carries the name of the city its part of the day is in. */
 export type PlanEntry = PlanEntryBody & { city: string };
 
