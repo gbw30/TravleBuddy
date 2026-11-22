@@ -71,8 +71,22 @@ type Row = {
   ok: boolean;
   detail: string;
 };
-type Data = { guided: string; quick: string; kyoto: string; drawer: string };
-type Screen = { name: string; path: string; cards?: boolean };
+type Data = {
+  guided: string;
+  quick: string;
+  kyoto: string;
+  drawer: string;
+  /** A guided trip waiting on "when", and one of two cities on "nights". */
+  askingWhen: string;
+  askingNights: string;
+};
+type Screen = {
+  name: string;
+  path: string;
+  cards?: boolean;
+  /** What the screen must show, by what it is and a selector for it. */
+  shows?: [string, string][];
+};
 
 const row = (
   screen: string,
@@ -202,16 +216,111 @@ const scanControls = (selector: string) => {
   };
 };
 
-/** Where keyboard focus is, and whether a person can see it there. */
+/**
+ * Where keyboard focus is, and whether a person can see it there: the
+ * browser's own ring, or an outline, a solid shadow ring or a border that
+ * reaches 3:1 against what lies behind it (WCAG 1.4.11). A faint glow does
+ * not count. Runs in the page, so its helpers are inside it.
+ */
 const focusNow = () => {
   const el = document.activeElement as HTMLElement | null;
   if (!el || el === document.body) return null;
   const style = getComputedStyle(el);
+  // Any computed colour (rgb, oklab, color-mix…) as [r, g, b, a], read back
+  // from a one-pixel canvas; anything unreadable is transparent.
+  const pen = Object.assign(document.createElement("canvas"), {
+    width: 1,
+    height: 1,
+  }).getContext("2d", { willReadFrequently: true })!;
+  const rgba = (color: string): number[] => {
+    pen.clearRect(0, 0, 1, 1);
+    pen.fillStyle = "rgba(0, 0, 0, 0)";
+    pen.fillStyle = color;
+    pen.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+  const over = (top: number[], below: number[]) => [
+    ...[0, 1, 2].map((i) => top[i] * top[3] + below[i] * (1 - top[3])),
+    1,
+  ];
+  // The colour behind an element: its ancestors' backgrounds, laid on white.
+  const behind = (from: Element | null) => {
+    const layers: number[][] = [];
+    for (let at = from; at; at = at.parentElement) {
+      const layer = rgba(getComputedStyle(at).backgroundColor);
+      if (layer[3] > 0) layers.push(layer);
+      if (layer[3] >= 1) break;
+    }
+    return layers.reduceRight(
+      (below, layer) => over(layer, below),
+      [255, 255, 255, 1],
+    );
+  };
+  const luminance = (color: number[]) => {
+    const [r, g, b] = color
+      .slice(0, 3)
+      .map((v) =>
+        v / 255 <= 0.04045
+          ? v / 255 / 12.92
+          : ((v / 255 + 0.055) / 1.055) ** 2.4,
+      );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const outside = behind(el.parentElement);
+  const inside = over(rgba(style.backgroundColor), outside);
+  const shows = (color: string, against: number[]) => {
+    const seen = rgba(color);
+    if (seen[3] === 0) return false;
+    const [light, dark] = [
+      luminance(over(seen, against)),
+      luminance(against),
+    ].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05) >= 3;
+  };
+  // Each shadow of the list, split at the commas outside a colour's brackets.
+  const shadows: string[] = [];
+  if (style.boxShadow !== "none") {
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < style.boxShadow.length; i += 1) {
+      const ch = style.boxShadow[i];
+      if (ch === "(") depth += 1;
+      else if (ch === ")") depth -= 1;
+      else if (ch === "," && depth === 0) {
+        shadows.push(style.boxShadow.slice(start, i));
+        start = i + 1;
+      }
+    }
+    shadows.push(style.boxShadow.slice(start));
+  }
+  const solidShadow = shadows.some((one) => {
+    const color =
+      one.match(/[a-z-]+\([^)]*\)|#[0-9a-f]{3,8}\b/i)?.[0] ?? "transparent";
+    const lengths = (one.replace(color, "").match(/-?[\d.]+px/g) ?? []).map(
+      parseFloat,
+    );
+    // A ring is drawn by the spread, the fourth length; a blur alone is a glow.
+    return (
+      (lengths[3] ?? 0) >= 1 &&
+      shows(color, /\binset\b/.test(one) ? inside : outside)
+    );
+  });
+  const border = ["top", "right", "bottom", "left"].some(
+    (side) =>
+      parseFloat(style.getPropertyValue(`border-${side}-width`)) >= 1 &&
+      style.getPropertyValue(`border-${side}-style`) !== "none" &&
+      shows(style.getPropertyValue(`border-${side}-color`), outside),
+  );
   return {
     kb: el.dataset.kb ?? null,
     ring:
-      (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) ||
-      style.boxShadow !== "none" ||
+      style.outlineStyle === "auto" ||
+      (style.outlineStyle !== "none" &&
+        parseFloat(style.outlineWidth) > 0 &&
+        shows(style.outlineColor, outside)) ||
+      solidShadow ||
+      border ||
       // The last Tab stop of a date or time field is the browser's own
       // picker button, which draws its own ring inside the field.
       (el instanceof HTMLInputElement &&
@@ -496,6 +605,21 @@ async function screenRows(
   if (screen.cards) await showCards(page, call, data.guided);
   else await open(page, screen.path);
   const rows = await axeRows(page, screen.name, "desktop");
+  if (screen.shows) {
+    const missing: string[] = [];
+    for (const [what, selector] of screen.shows) {
+      if ((await page.locator(selector).count()) === 0) missing.push(what);
+    }
+    rows.push(
+      row(
+        screen.name,
+        "The question waits with its answer slip",
+        "TB-AGT-01",
+        missing.map((what) => `no ${what}`),
+        screen.shows.map(([what]) => what).join(" and "),
+      ),
+    );
+  }
 
   const text = await page.evaluate(scanText);
   rows.push(
@@ -1142,11 +1266,33 @@ async function setUp(call: Call): Promise<Data> {
       });
     }
   }
+  // Two guided trips left waiting on a question, with its answer slip: one
+  // with only its city (the dates calendar), one with two cities and its
+  // dates (the nights strip).
+  const askingWhen = await trip("GUIDED", []);
+  await askingWhen.change("patch", "", {
+    action: "facts",
+    facts: { cities: [{ city: await city("Lisbon"), nights: null }] },
+  });
+  const askingNights = await trip("GUIDED", []);
+  await askingNights.change("patch", "", {
+    action: "facts",
+    facts: {
+      cities: [
+        { city: await city("Lisbon"), nights: null },
+        { city: await city("Porto"), nights: null },
+      ],
+      startDate: "2027-09-01",
+      endDate: "2027-09-07",
+    },
+  });
   return {
     guided: guided.id,
     quick: quick.id,
     kyoto: kyoto.id,
     drawer: drawer.id,
+    askingWhen: askingWhen.id,
+    askingNights: askingNights.id,
   };
 }
 
@@ -1308,15 +1454,21 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
     "Cancel",
   ].filter((name) => !names.some((seen) => seen.startsWith(name)));
 
-  await page.setViewportSize(PHONE);
-  await page.waitForTimeout(300);
-  const fits = await page.evaluate(() => {
-    const panel = document.querySelector("dialog[open]") as HTMLElement | null;
-    return panel
-      ? panel.getBoundingClientRect().width <= window.innerWidth + 1 &&
-          panel.scrollWidth <= panel.clientWidth + 1
-      : false;
-  });
+  const unfit: number[] = [];
+  for (const size of [PHONE, NARROW]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(300);
+    const fits = await page.evaluate(() => {
+      const panel = document.querySelector(
+        "dialog[open]",
+      ) as HTMLElement | null;
+      return panel
+        ? panel.getBoundingClientRect().width <= window.innerWidth + 1 &&
+            panel.scrollWidth <= panel.clientWidth + 1
+        : false;
+    });
+    if (!fits) unfit.push(size.width);
+  }
   await page.setViewportSize(DESKTOP);
 
   // Save waits while the picks are being named, and after a check that
@@ -1349,6 +1501,12 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
     .then(() => true)
     .catch(() => false);
   const disabledAfterFailure = await saveButton.isDisabled();
+  const saidLimit =
+    (await dialog
+      .getByText("You have made a lot of requests in a short time.", {
+        exact: false,
+      })
+      .count()) > 0;
   await page.unroute("**/plan/displaced");
   if (offeredAgain) await checkAgain.click();
   const leaving = dialog.getByText(/goes back to Saved for later/);
@@ -1446,8 +1604,11 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
       "Trip facts",
       "The drawer fits a phone",
       "TB-DSN-04",
-      fits ? [] : ["the drawer is wider than the phone, or scrolls sideways"],
-      "full width at 390 px, with nothing to scroll sideways",
+      unfit.map(
+        (width) =>
+          `at ${width} px the drawer is wider than the screen, or scrolls sideways`,
+      ),
+      "full width at 390 and 320 px, with nothing to scroll sideways",
     ),
     row(
       "Trip facts",
@@ -1458,11 +1619,14 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
           ? []
           : ["Save changes could be pressed while the picks were being named"]),
         ...(offeredAgain ? [] : ["a failed check did not offer Check again"]),
+        ...(saidLimit
+          ? []
+          : ["a check refused for too many requests did not say so"]),
         ...(disabledAfterFailure
           ? []
           : ["Save changes could be pressed after the check failed"]),
       ],
-      "disabled while checking and after a failed check (answered 429 here), with Check again; once checked again and named, the save goes through",
+      "disabled while checking and after a failed check (answered 429 here, which the drawer names), with Check again; once checked again and named, the save goes through",
     ),
     row(
       "Trip facts",
@@ -1889,6 +2053,22 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
     { name: "Trip", path: `/trips/${data.guided}`, cards: true },
     { name: "Brief", path: `/trips/${data.quick}/brief` },
     { name: "Profile", path: "/profile" },
+    {
+      name: "Asking when",
+      path: `/trips/${data.askingWhen}`,
+      shows: [
+        ["the question as the headline", "legend h2:has-text('When')"],
+        ["the dates calendar", "button[aria-label='Next month']"],
+      ],
+    },
+    {
+      name: "Asking nights",
+      path: `/trips/${data.askingNights}`,
+      shows: [
+        ["the question as the headline", "legend h2:has-text('nights')"],
+        ["the nights strip", "[role=slider]"],
+      ],
+    },
   ];
   const rows: Row[] = [];
   const desktop = await signedIn(browser, base, { viewport: DESKTOP });
@@ -1999,6 +2179,8 @@ async function main() {
           await admin("delete", `/trips/${data.quick}`);
           await admin("delete", `/trips/${data.kyoto}`);
           await admin("delete", `/trips/${data.drawer}`);
+          await admin("delete", `/trips/${data.askingWhen}`);
+          await admin("delete", `/trips/${data.askingNights}`);
         }
       }
     }

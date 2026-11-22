@@ -441,7 +441,7 @@ export function TripConversation({
                   autoComplete="off"
                   disabled={busy}
                   placeholder={typeWords}
-                  className="w-full rounded-[6px] bg-transparent px-1 py-1 font-serif text-[19px] text-ink italic transition-shadow duration-150 ease-settle placeholder:text-desk-muted focus-visible:shadow-[0_0_0_4px_rgb(164_80_44/0.18)] focus-visible:outline-none md:text-[21px]"
+                  className="w-full rounded-[6px] bg-transparent px-1 py-1 font-serif text-[19px] text-ink italic transition-shadow duration-150 ease-settle placeholder:text-desk-muted focus-visible:shadow-[0_0_0_2px_var(--color-terracotta)] focus-visible:outline-none md:text-[21px]"
                 />
               </label>
               <button

@@ -137,6 +137,26 @@ describe("the nights strip (2B)", () => {
     expect(kept).toContain('aria-valuetext="Lisbon 5 nights, Porto 2 nights"');
   });
 
+  it("keeps a long trip's gaps between nights narrow enough to fit a 320 px screen", () => {
+    for (const total of [6, 31, 90, 365]) {
+      const html = renderToStaticMarkup(
+        <NightsSlip
+          cities={[
+            { name: "Lisbon", nights: null },
+            { name: "Porto", nights: null },
+          ]}
+          total={total}
+          startDate={null}
+          busy={false}
+          onConfirm={vi.fn()}
+        />,
+      );
+      const gap = Number(html.match(/gap:(\d+)px/)?.[1]);
+      // A phone's slip is about 250 px wide inside; the gaps take at most 120.
+      expect((total - 1) * gap).toBeLessThanOrEqual(120);
+    }
+  });
+
   it("is drawn afresh when the trip's total, cities or set nights change while the question waits", () => {
     const share = {
       cities: [

@@ -234,8 +234,11 @@ export function NightsControl({
   const change = (next: number[] | null) => next && onNights(next);
 
   // The line after city `at`, where `boundary` nights of the trip are behind it.
+  // The gap between nights narrows on a long trip, so all its gaps together
+  // stay under 120 px and the strip fits a 320 px screen.
+  const gap = total <= 30 ? 4 : total <= 100 ? 1 : 0;
   const lineAt = (boundary: number) =>
-    `calc((100% - ${(total - 1) * 4}px) * ${boundary / total} + ${boundary * 4 - 2}px)`;
+    `calc((100% - ${(total - 1) * gap}px) * ${boundary / total} + ${boundary * gap - gap / 2}px)`;
   const owner = nights.flatMap((count, index) =>
     Array<number>(count).fill(index),
   );
@@ -293,7 +296,7 @@ export function NightsControl({
         className="relative grid"
         style={{
           gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`,
-          gap: "4px",
+          gap: `${gap}px`,
         }}
       >
         {owner.map((city, night) => (
