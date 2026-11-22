@@ -35,9 +35,12 @@ const CLOSE_MS = 150;
 /** The drawer's working copy of the facts. */
 export type Draft = {
   dates: Dates;
-  /** Each city's nights, when the trip has a length and they matter. */
+  /**
+   * Each city's nights as opened or as last set by hand, when the trip has a
+   * length and they matter. New dates fit them to the new length (nightsAt).
+   */
   nights: number[] | null;
-  /** Set when the traveller, or a change of dates, moved the nights. */
+  /** Set when the traveller moved the nights by hand. */
   nightsMoved: boolean;
   /** Who, the budget and the purpose, as edited here. */
   edits: Partial<TripFacts>;
@@ -78,21 +81,28 @@ export function openDraft(facts: TripFacts, pace: Pace | null): Draft {
   };
 }
 
-/** New dates; the nights follow a new length, the last cities taking the change. */
-export function withDates(draft: Draft, dates: Dates): Draft {
-  const { start, end } = dates;
-  const fitted =
-    start && end && draft.nights
-      ? fitNights(draft.nights, nightsBetween(start, end))
-      : null;
-  return fitted && fitted.join() !== draft.nights?.join()
-    ? { ...draft, dates, nights: fitted, nightsMoved: true }
-    : { ...draft, dates };
+/**
+ * The nights at the draft's dates: the nights as set, fitted to the dates'
+ * length, the last cities taking the change. Always from the nights as set,
+ * so dates that only move, by whatever clicks, keep them. `fits` is false
+ * when the trip is now shorter than its cities.
+ */
+export function nightsAt(draft: Draft): {
+  nights: number[] | null;
+  fits: boolean;
+} {
+  const { start, end } = draft.dates;
+  if (!draft.nights || !start || !end) {
+    return { nights: draft.nights, fits: true };
+  }
+  const fitted = fitNights(draft.nights, nightsBetween(start, end));
+  return { nights: fitted ?? draft.nights, fits: fitted !== null };
 }
 
 /**
  * What Save changes sends: only the facts whose value changed, and the pace
- * when it changed. `ready` is false while the dates are half picked.
+ * when it changed. `ready` is false while the dates are half picked, or too
+ * few for a night in each city.
  */
 export function draftChange(
   initial: TripFacts,
@@ -113,10 +123,12 @@ export function draftChange(
     facts.startDate = start;
     facts.endDate = end;
   }
-  const nights = draft.nights;
+  const { nights, fits } = nightsAt(draft);
+  // Nights the trip never had are sent only when the traveller set them.
+  const had = initial.cities.some((entry) => entry.nights !== null);
   if (
     nights &&
-    draft.nightsMoved &&
+    (draft.nightsMoved || had) &&
     nights.some((count, index) => count !== initial.cities[index]?.nights)
   ) {
     facts.cities = initial.cities.map((entry, index) => ({
@@ -127,7 +139,7 @@ export function draftChange(
   return {
     facts: facts as TripFactsInput,
     pace: draft.pace !== pace ? draft.pace : null,
-    ready: Boolean(start) === Boolean(end),
+    ready: Boolean(start) === Boolean(end) && fits,
   };
 }
 
@@ -273,6 +285,7 @@ export function TripFactsDrawer({
   const checking = layoutKey !== null && preview?.key !== layoutKey;
   const displaced = layoutKey && !checking ? preview?.displaced : [];
   const { start, end } = draft?.dates ?? { start: null, end: null };
+  const shared = draft ? nightsAt(draft) : { nights: null, fits: true };
 
   return (
     <>
@@ -316,16 +329,22 @@ export function TripFactsDrawer({
                 <Section
                   title="Nights in each city"
                   aside={
-                    draft.nights
-                      ? `${draft.nights.reduce((a, b) => a + b, 0)} nights`
+                    shared.nights
+                      ? `${shared.nights.reduce((a, b) => a + b, 0)} nights`
                       : undefined
                   }
                 >
-                  {draft.nights ? (
+                  {!shared.fits && (
+                    <p role="alert" className="text-[14px] text-stamp">
+                      Those dates leave fewer nights than cities. Each city
+                      needs a night.
+                    </p>
+                  )}
+                  {shared.nights ? (
                     <NightsControl
                       names={names}
                       startDate={start}
-                      nights={draft.nights}
+                      nights={shared.nights}
                       onNights={(nights) =>
                         update((current) => ({
                           ...current,
@@ -354,7 +373,7 @@ export function TripFactsDrawer({
                   month={start?.slice(0, 7) ?? month}
                   dates={draft.dates}
                   onDates={(dates) =>
-                    update((current) => withDates(current, dates))
+                    update((current) => ({ ...current, dates }))
                   }
                 />
               </Section>
@@ -444,7 +463,8 @@ export function TripFactsDrawer({
                 <button
                   type="submit"
                   className={button}
-                  disabled={saving || !changed || !change?.ready}
+                  // Not before the picks the change displaces are named.
+                  disabled={saving || !changed || !change?.ready || checking}
                 >
                   {saving ? "Saving…" : "Save changes"}
                 </button>

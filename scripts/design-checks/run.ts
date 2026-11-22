@@ -1162,6 +1162,21 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
       cities: { nights: number | null }[];
     };
   const before = await facts();
+  // Each chosen slot and its place's name, before and after the save.
+  const picks = async () => {
+    const shown: PlanSnapshot = (await call("get", `/trips/${trip}/plan`)).json
+      .plan;
+    return new Map(
+      shown.view.days.flatMap((day) =>
+        day.entries.flatMap((entry) =>
+          entry.type === "place"
+            ? [[entry.slotId, shown.chosen[entry.placeId]?.name ?? ""] as const]
+            : [],
+        ),
+      ),
+    );
+  };
+  const picksBefore = await picks();
   await open(page, `/trips/${trip}`);
   const opener = page.getByRole("button", { name: "Trip facts" });
   await opener.click();
@@ -1225,7 +1240,9 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
   const named = shown.flatMap(
     (line) => line.match(/^Your pick for [^,]+, (.+), goes back/)?.[1] ?? [],
   );
-  await dialog.getByRole("button", { name: "Save changes" }).click();
+  // Saved by keyboard: Save changes waits until the picks are named.
+  await dialog.getByRole("button", { name: "Save changes" }).focus();
+  await page.keyboard.press("Enter");
   const closed = await dialog
     .waitFor({ state: "hidden", timeout: 20_000 })
     .then(() => true)
@@ -1242,11 +1259,17 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
   const shelved = plan.view.shelf.flatMap(
     (item) => plan.chosen[item.placeId]?.name ?? [],
   );
-  const stillPicked = plan.view.days.flatMap((day) =>
-    day.entries.flatMap((entry) =>
-      entry.type === "place" ? (plan.chosen[entry.placeId]?.name ?? []) : [],
+  const picksAfter = await picks();
+  // Every pick not named stays in its slot; nothing else is chosen.
+  const kept = [...picksBefore].filter(([, name]) => !named.includes(name));
+  const moved = [
+    ...kept.flatMap(([slot, name]) =>
+      picksAfter.get(slot) === name ? [] : [`${name} left ${slot}`],
     ),
-  );
+    ...[...picksAfter].flatMap(([slot, name]) =>
+      picksBefore.get(slot) === name ? [] : [`${name} is now in ${slot}`],
+    ),
+  ];
   const conversation = (await call("get", `/trips/${trip}/conversation`)).json
     .conversation as {
     messages: { from: string; body: { text?: string } }[];
@@ -1328,11 +1351,9 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
         ...named.flatMap((name) =>
           shelved.includes(name) ? [] : [`${name} is not in Saved for later`],
         ),
-        ...named.flatMap((name) =>
-          stillPicked.includes(name) ? [`${name} is still in the plan`] : [],
-        ),
+        ...moved,
       ],
-      `named and moved to Saved for later: ${named.join(", ")}; only the nights changed`,
+      `named and moved to Saved for later: ${named.join(", ")}; the other ${kept.length} picks kept their slots; only the nights changed; saved by keyboard`,
     ),
     row(
       "Trip facts",

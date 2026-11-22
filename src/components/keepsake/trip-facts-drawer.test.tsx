@@ -8,10 +8,16 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 import {
   draftChange,
   layoutChange,
+  nightsAt,
   openDraft,
+  type Draft,
   TripFactsDrawer,
-  withDates,
 } from "./trip-facts-drawer";
+
+const withDates = (draft: Draft, dates: Draft["dates"]): Draft => ({
+  ...draft,
+  dates,
+});
 
 const city = (name: string) => ({
   name,
@@ -98,7 +104,7 @@ describe("the trip facts drawer (F2)", () => {
       choosing: "end",
       problem: null,
     });
-    expect(longer.nights).toEqual([4, 3]);
+    expect(nightsAt(longer)).toEqual({ nights: [4, 3], fits: true });
     expect(draftChange(facts, null, longer).facts).toMatchObject({
       startDate: "2027-04-10",
       endDate: "2027-04-17",
@@ -116,6 +122,38 @@ describe("the trip facts drawer (F2)", () => {
     });
   });
 
+  it("keeps the nights when the dates only move, however the calendar gets there", () => {
+    // 10–16 April moved to 12–18: the first click passes through 12–16.
+    const opened = openDraft(facts, null);
+    const passing = withDates(opened, {
+      start: "2027-04-12",
+      end: "2027-04-16",
+      choosing: "end",
+      problem: null,
+    });
+    const moved = withDates(passing, {
+      start: "2027-04-12",
+      end: "2027-04-18",
+      choosing: "end",
+      problem: null,
+    });
+    expect(draftChange(facts, null, moved).facts).toEqual({
+      startDate: "2027-04-12",
+      endDate: "2027-04-18",
+    });
+  });
+
+  it("waits when the new dates leave fewer nights than cities", () => {
+    const short = withDates(openDraft(facts, null), {
+      start: "2027-04-10",
+      end: "2027-04-11",
+      choosing: "end",
+      problem: null,
+    });
+    expect(nightsAt(short).fits).toBe(false);
+    expect(draftChange(facts, null, short).ready).toBe(false);
+  });
+
   it("leaves one city's nights to the dates when it has none of its own", () => {
     const one = { ...facts, cities: [{ city: city("Lisbon"), nights: null }] };
     const draft = withDates(openDraft(one, null), {
@@ -124,7 +162,7 @@ describe("the trip facts drawer (F2)", () => {
       choosing: "end",
       problem: null,
     });
-    expect(draft.nights).toBeNull();
+    expect(nightsAt(draft).nights).toBeNull();
     expect(draftChange(one, null, draft).facts).toEqual({
       startDate: "2027-04-10",
       endDate: "2027-04-13",
