@@ -30,6 +30,7 @@ Rules for every sentence:
 - Keep every gap exactly once, written exactly as given, such as {day}. Add no gap. Do not guess what a gap will hold.
 - Add nothing the sentence does not say: no name, number, date, time, price, distance, address, link or place, and no claim about how good, popular, quiet, busy, cheap, expensive, local or authentic a place is. The app does not know such things, and a reworded sentence that claims one is thrown away.
 - Keep the sense, the person ("you" stays "you", "I" stays "I"), and any caution, such as checking with the venue.
+- Use only the sentence's own words or other forms of them (fit, fits, fitted), small words such as a, the, is, and, so and also, and a plain synonym of one of its words (suits for fits, picked for chose, roughly for about). A version with any other word is thrown away, so moving the words around is often the best rewording.
 - Plain, warm and short. No longer than one and a half times the original. English, in Latin letters only.`;
 
 export type Wording =

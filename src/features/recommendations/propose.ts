@@ -501,10 +501,16 @@ function reasonFor(ranked: Ranked, input: ProposeInput): Sentence[] {
     travellerSentence(ranked, input),
     ranked.open === "open"
       ? place.origin === "OSM"
-        ? sentence("hours-listed", "Its listed hours cover the whole visit.")
+        ? fixedSentence(
+            "hours-listed",
+            "Its listed hours cover the whole visit.",
+          )
         : place.origin === "SAMPLE"
-          ? sentence("hours-sample", "Its sample hours cover the whole visit.")
-          : sentence("hours-open", "It is open for the whole visit.")
+          ? fixedSentence(
+              "hours-sample",
+              "Its sample hours cover the whole visit.",
+            )
+          : fixedSentence("hours-open", "It is open for the whole visit.")
       : fixedSentence(
           "hours-unknown",
           "Its opening hours are not known, so check before you go.",

@@ -86,7 +86,7 @@ import { computed, fillAll, sentence, type Sentence } from "@/lib/wording";
 import { shownWords, wordingOf, wordMessage } from "./wording";
 
 import { briefOf } from "./brief";
-import { buildReportOf } from "./build-report";
+import { buildReportOf, reportShown } from "./build-report";
 import { restoresSchema, undoFacts } from "./facts-undo";
 import type { BuildReport, PlanSnapshot } from "./plan-snapshot";
 import { Refusal, runTripAction, type TripActionOutcome } from "./trip-action";
@@ -784,17 +784,7 @@ async function recordedReport(
     })),
     { word },
   );
-  // The lines were made in the order the report reads: built, assumed,
-  // unfitted, unsure. The shown words replace each, in that order.
-  let next = 0;
-  const line = () => shown[next++];
-  return {
-    ...report,
-    built: report.built.map(line),
-    assumed: report.assumed.map((item) => ({ ...item, line: line() })),
-    unfitted: report.unfitted.map((item) => ({ ...item, line: line() })),
-    unsure: report.unsure.map((item) => ({ ...item, line: line() })),
-  };
+  return reportShown(report, shown);
 }
 
 /** A shelved place that fits the open slot in focus, for the agent to offer (TB-ITN-14). */

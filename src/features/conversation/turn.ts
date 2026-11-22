@@ -186,7 +186,7 @@ function stayNote(trip: Trip): Sentence[] {
   return open === 0
     ? [sentence("stay-all-booked", "Every night has a booked stay.")]
     : [
-        sentence("stay-nights-open", "{nights} no booked stay yet.", [
+        fixedSentence("stay-nights-open", "{nights} no booked stay yet.", [
           computed(
             "nights",
             count(open, "night has", "nights have"),

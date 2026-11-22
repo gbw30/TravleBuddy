@@ -464,7 +464,7 @@ describe("the traveller's taste in the ranking", () => {
     // The sentence that tells the traveller to check is fixed text.
     for (const made of Object.values(ruled.sentences).flat()) {
       expect(made.fixed === true).toBe(
-        /^(diet|allergy|hours-unknown)/.test(made.template),
+        /^(diet|allergy|hours-)/.test(made.template),
       );
     }
     for (const card of ruled.cards) {
@@ -808,6 +808,12 @@ describe("true sentences", () => {
       input({ candidates: [place("own", { origin: "USER" })] }),
     );
     expect(reasonOf(own, "own")).toContain("It is open for the whole visit.");
+    // Whose hours they are, and that they cover the whole visit, are never reworded.
+    for (const made of [
+      ...Object.values(set.sentences).flat(),
+      ...Object.values(own.sentences).flat(),
+    ].filter(({ template }) => template.startsWith("hours-")))
+      expect(made.fixed).toBe(true);
     for (const card of set.cards) {
       expect(card.reason).not.toContain("out of date");
     }

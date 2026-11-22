@@ -400,3 +400,28 @@ export function buildReportOf(input: {
     sentences,
   };
 }
+
+/**
+ * The report with each line's shown words in its place. `shown` holds one
+ * text per line, in the order the lines were said: built, assumed,
+ * unfitted, unsure. Throws when the counts differ, so a line can never show
+ * another line's words.
+ */
+export function reportShown(report: BuildReport, shown: string[]): BuildReport {
+  const lines =
+    report.built.length +
+    report.assumed.length +
+    report.unfitted.length +
+    report.unsure.length;
+  if (shown.length !== lines)
+    throw new Error(`The report has ${lines} lines, and ${shown.length} texts`);
+  let next = 0;
+  const line = () => shown[next++];
+  return {
+    ...report,
+    built: report.built.map(line),
+    assumed: report.assumed.map((item) => ({ ...item, line: line() })),
+    unfitted: report.unfitted.map((item) => ({ ...item, line: line() })),
+    unsure: report.unsure.map((item) => ({ ...item, line: line() })),
+  };
+}

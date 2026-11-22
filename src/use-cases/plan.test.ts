@@ -583,10 +583,11 @@ describe("the proposal's message, worded", () => {
   it("shows an accepted version and records the model", async () => {
     mocks.wordingMode.mockReturnValue("on");
     mocks.modelCall.mockReturnValue(
-      rewords((text) => text.replace("I suggest", "I would pick")),
+      // "pick" is no listed synonym of "suggest"; "recommend" is.
+      rewords((text) => text.replace("I suggest", "I would recommend")),
     );
     await load();
-    expect(shown().body.text).toMatch(/I would pick one of these\.$/);
+    expect(shown().body.text).toMatch(/I would recommend one of these\.$/);
     expect(shown().wording).toMatchObject({ model: expect.any(String) });
     // The record keeps the template, so the shown words can be checked.
     expect(fillAll(shown().sentences)).toMatch(/I suggest one of these\.$/);

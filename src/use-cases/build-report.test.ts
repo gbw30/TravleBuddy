@@ -9,7 +9,7 @@ import type { PlaceDto } from "@/features/places/contracts";
 import { fillAll } from "@/lib/wording";
 
 import type { BriefAnswer } from "./brief-view";
-import { buildReportOf } from "./build-report";
+import { buildReportOf, reportShown } from "./build-report";
 
 const place = (id: string, over: Partial<PlaceDto> = {}): PlaceDto => ({
   id,
@@ -171,6 +171,72 @@ describe("the report of a build", () => {
     expect(
       sentences.flat().flatMap((item) => item.facts).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("maps every kind of line back to its sentences in the order said, and refuses texts of another count", () => {
+    const slots = ["d1-morning", "d1-lunch", "d2-morning", "d2-lunch"];
+    const { report: made, sentences } = worded({
+      view: view(
+        [
+          [
+            at("d1-morning", "Castle", ["hours-unknown"]),
+            at("d1-lunch", "Corner Noodles"),
+            at("d1-afternoon", null),
+            at("d1-dinner", null),
+          ],
+          [
+            at("d2-morning", "Gallery"),
+            at("d2-lunch", "Garden Table"),
+            at("d2-afternoon", null),
+            at("d2-dinner", null),
+            at("d2-evening", "Old Town"),
+          ],
+        ],
+        {
+          provisionalDates: true,
+          shelf: [
+            { placeId: "Tile Museum", reason: "Swapped out of day 1." },
+            { placeId: "Gallery", reason: null },
+          ],
+        },
+      ),
+      style: [answer("pace", "profile", ["relaxed"], "from your trip")],
+      dietaryRules: ["vegetarian"],
+      decided: 2,
+      progress: progress({
+        built: {
+          "d1-morning": "Castle",
+          "d1-lunch": "Corner Noodles",
+          "d2-morning": "Gallery",
+          "d2-lunch": "Garden Table",
+        },
+        close: slots,
+        empty: ["d1-afternoon", "d1-dinner", "d2-afternoon", "d2-dinner"],
+        unreachable: true,
+      }),
+    });
+    const lines = [
+      ...made.built,
+      ...made.assumed.map((item) => item.line),
+      ...made.unfitted.map((item) => item.line),
+      ...made.unsure.map((item) => item.line),
+    ];
+    // Every kind: built, own, assumed, shelf, open and its rest, close and
+    // its rest, diet, hours and unreachable.
+    expect(lines).toHaveLength(18);
+    expect(sentences.map((item) => fillAll(item))).toEqual(lines);
+    const shown = lines.map((line, i) => `${i}: ${line}`);
+    const back = reportShown(made, shown);
+    expect([
+      ...back.built,
+      ...back.assumed.map((item) => item.line),
+      ...back.unfitted.map((item) => item.line),
+      ...back.unsure.map((item) => item.line),
+    ]).toEqual(shown);
+    expect(back.unsure.map((item) => item.slotId)).toEqual(
+      made.unsure.map((item) => item.slotId),
+    );
+    expect(() => reportShown(made, shown.slice(1))).toThrow(/18 lines/);
   });
 
   it("keeps every caution, doubt and assumption as fixed text, and leaves what it did free", () => {

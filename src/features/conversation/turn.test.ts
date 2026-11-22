@@ -479,6 +479,14 @@ describe("a taste answer", () => {
     ).toBe(
       "Noted: a hotel. 2 nights have no booked stay yet. Add a stay under Already decided when you book one.",
     );
+    // How many nights lack a stay is never reworded: a rewording once dropped its verb.
+    const sentences = runFull(
+      { type: "taste", topic: "stay", values: ["hotel"] },
+      { trip },
+    ).sentences!;
+    expect(
+      sentences.find(({ template }) => template === "stay-nights-open")?.fixed,
+    ).toBe(true);
   });
 });
 
