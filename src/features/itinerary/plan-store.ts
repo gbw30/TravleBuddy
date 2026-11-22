@@ -117,15 +117,16 @@ export async function writeBuild(
 }
 
 /**
- * The places in the plan that the build chose and the traveller has left
- * where the build put them. They are the agent's choices, not the traveller's.
+ * The slots whose place the build chose and the traveller has left there.
+ * They are the agent's choices, not the traveller's. By slot: the same place
+ * can be the build's on one day and the traveller's on another.
  */
-export function builtPlaceIds(
+export function builtSlots(
   progress: BuildProgress | null,
   state: PlanState,
 ): string[] {
   return Object.entries(progress?.built ?? {}).flatMap(([slot, placeId]) =>
-    state.picks[slot]?.placeId === placeId ? [placeId] : [],
+    state.picks[slot]?.placeId === placeId ? [slot] : [],
   );
 }
 

@@ -5,7 +5,7 @@ import {
   holdsPlace,
   morningStayOf,
   pickPreview,
-  builtPlaceIds,
+  builtSlots,
   kindSuitsSlot,
   provisionalStart,
   readBuild,
@@ -83,7 +83,7 @@ import { computed, fillAll, sentence, type Sentence } from "@/lib/wording";
 
 import { shownWords, wordingOf, wordMessage } from "./wording";
 
-import { briefOf } from "./brief";
+import { briefOf, list } from "./brief";
 import { buildReportOf, reportShown } from "./build-report";
 import { restoresSchema, undoFacts } from "./facts-undo";
 import type { BuildReport, PlanSnapshot } from "./plan-snapshot";
@@ -283,12 +283,28 @@ export async function historyFor(
   };
 }
 
-/** Rules a plan breaks. Unknown opening hours are an uncertainty, not a broken rule. */
-export const brokenRules = (view: PlanView) =>
-  view.days
-    .flatMap((day) => day.entries)
-    .flatMap((entry) => (entry.type === "place" ? entry.flags : []))
-    .filter((flag) => flag.rule !== "hours-unknown").length;
+/** Rules a plan breaks, each as its slot and rule. Unknown opening hours are an uncertainty, not a broken rule. */
+const brokenRules = (view: PlanView) =>
+  new Set(
+    view.days
+      .flatMap((day) => day.entries)
+      .flatMap((entry) =>
+        entry.type === "place"
+          ? entry.flags
+              .filter((flag) => flag.rule !== "hours-unknown")
+              .map((flag) => `${entry.slotId} ${flag.rule}`)
+          : [],
+      ),
+  );
+
+/**
+ * Whether `after` breaks a rule, at a slot, that `before` does not. Counting
+ * them is not enough: a pick can trade one broken rule for another.
+ */
+export const breaksMore = (after: PlanView, before: PlanView) => {
+  const known = brokenRules(before);
+  return [...brokenRules(after)].some((broken) => !known.has(broken));
+};
 
 /**
  * The ranked cards for one slot, from the saved places of its city. With
@@ -432,7 +448,7 @@ export async function cardsFor(
             ...plan.context,
             places: { ...plan.context.places, [place.id]: place },
           });
-          return brokenRules(after) <= brokenRules(view);
+          return !breaksMore(after, view);
         }
       : undefined,
   });
@@ -565,11 +581,16 @@ async function proposalFor(
   };
 }
 
-/** A card for each place already chosen, so the traveller can look at it again. */
+/**
+ * A card for each place already chosen, so the traveller can look at it
+ * again. A place chosen on several days has one card, true of every day:
+ * who chose it for which day, and its leg only when every day shares it.
+ */
 async function chosenCards(
   view: PlanView,
   places: Record<string, PlaceDto>,
   trip: TripDetail,
+  /** The slots whose place the build chose and the traveller left there. */
   built: Set<string>,
   word: boolean,
 ): Promise<Record<string, CardDto>> {
@@ -578,47 +599,60 @@ async function chosenCards(
     "the city";
   const cards: Record<string, CardDto> = {};
   const words: Record<string, { subject: string; sentences: Sentence[] }> = {};
-  for (const day of view.days) {
-    for (const entry of day.entries) {
-      const place = entry.type === "place" ? places[entry.placeId] : undefined;
-      if (entry.type !== "place" || !place) continue;
-      cards[place.id] = toCard(
-        place,
-        cityName(place.cityKey),
-        "",
-        entry.travelIn,
+  const rows = new Map<
+    string,
+    { day: number; entry: Extract<PlanEntry, { type: "place" }> }[]
+  >();
+  for (const day of view.days)
+    for (const entry of day.entries)
+      if (entry.type === "place" && places[entry.placeId])
+        rows.set(entry.placeId, [
+          ...(rows.get(entry.placeId) ?? []),
+          { day: day.day, entry },
+        ]);
+  for (const [placeId, chosen] of rows) {
+    const place = places[placeId];
+    const legs = new Set(
+      chosen.map(({ entry }) => JSON.stringify(entry.travelIn)),
+    );
+    cards[placeId] = toCard(
+      place,
+      cityName(place.cityKey),
+      "",
+      legs.size === 1 ? chosen[0].entry.travelIn : null,
+    );
+    // One sentence for who chose it, the build or the traveller, with its days.
+    const sentences = (["I", "You"] as const).flatMap((who) => {
+      const mine = chosen.filter(
+        ({ entry }) => built.has(entry.slotId) === (who === "I"),
       );
-      words[place.id] = {
-        subject: `card:${entry.slotId}:${place.id}`,
-        sentences: [
-          {
-            template: "chosen",
-            version: 1,
-            text: "{who} chose this for day {day}.",
-            facts: [
-              {
-                gap: "who",
-                value: built.has(place.id) ? "I" : "You",
-                source: {
-                  type: "computation",
-                  name: "chosen-by",
-                  inputs: { built: built.has(place.id) ? "yes" : "no" },
-                },
-              },
-              {
-                gap: "day",
-                value: String(day.day),
-                source: {
-                  type: "computation",
-                  name: "plan-day",
-                  inputs: { slotId: entry.slotId },
-                },
-              },
-            ],
-          },
-        ],
-      };
-    }
+      if (mine.length === 0) return [];
+      const slots = mine.map(({ entry }) => entry.slotId).join(",");
+      const several = new Set(mine.map(({ day }) => day)).size > 1;
+      return [
+        sentence(
+          several ? "chosen-days" : "chosen",
+          several
+            ? "{who} chose this for days {day}."
+            : "{who} chose this for day {day}.",
+          [
+            computed("who", who, "chosen-by", {
+              built: who === "I" ? "yes" : "no",
+            }),
+            computed(
+              "day",
+              list([...new Set(mine.map(({ day }) => String(day)))]),
+              "plan-day",
+              { slotId: slots },
+            ),
+          ],
+        ),
+      ];
+    });
+    words[placeId] = {
+      subject: `card:${chosen[0].entry.slotId}:${placeId}`,
+      sentences,
+    };
   }
   const ids = Object.keys(words);
   const shown = await shownWords(
@@ -721,7 +755,7 @@ async function readPlan(
       view,
       context.places,
       trip,
-      new Set(builtPlaceIds(progress, state)),
+      new Set(builtSlots(progress, state)),
       word,
     ),
     proposing

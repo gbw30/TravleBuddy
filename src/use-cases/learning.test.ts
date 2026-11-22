@@ -40,12 +40,10 @@ vi.mock("@/features/itinerary", () => ({
     canUndo: false,
   })),
   readBuild: vi.fn(async (_db: unknown, tripId: string) => tripId),
-  // A stand-in for "the places a build chose and the traveller left".
-  builtPlaceIds: vi.fn(
+  // A stand-in for "the slots whose place a build chose and the traveller left".
+  builtSlots: vi.fn(
     (tripId: string, plan: { picks: Record<string, { placeId: string }> }) =>
-      Object.values(plan.picks)
-        .slice(0, state.built[tripId] ?? 0)
-        .map((pick) => pick.placeId),
+      Object.keys(plan.picks).slice(0, state.built[tripId] ?? 0),
   ),
 }));
 vi.mock("@/features/places", () => ({

@@ -456,5 +456,7 @@ describe("every day of a plan", () => {
       }
     }
     expect(days).toBeGreaterThan(1000);
-  });
+    // Over a thousand days laid out: about 3 s alone, past the default 5 s
+    // when the whole suite runs beside it.
+  }, 30_000);
 });

@@ -264,16 +264,16 @@ function fixedOn(commitment: CommitmentDto, date: string): Fixed | null {
   const window = windowOf(commitment);
   if (window && commitment.date === date) {
     const from = window.from ? toMinutes(window.from) : 0;
-    const length = commitment.kind === "STAY" ? 30 : 60;
+    const to = window.to ? toMinutes(window.to) : null;
+    // A window shorter than the step holds it for the window's length.
+    const usual = commitment.kind === "STAY" ? 30 : 60;
+    const length =
+      to !== null && to > from ? Math.min(usual, to - from) : usual;
     return {
       commitment,
       start: from,
       end: from + length,
-      window: {
-        shape: window.shape,
-        from,
-        to: window.to ? toMinutes(window.to) : null,
-      },
+      window: { shape: window.shape, from, to },
     };
   }
   if (commitment.date !== date || !commitment.startTime) return null;
@@ -703,17 +703,25 @@ export function buildPlanView(
       // A window waits until the traveller is in its city and out of any
       // station or airport, and is laid at the first gap after that. One that
       // ends "by" a time is laid before the traveller leaves the city.
+      // A "by" the day starts too late for is laid before the day starts,
+      // as an allowance is.
       ...draft.fixed.flatMap((checkIn) => {
-        const segment = checkIn.window?.shape === "BEFORE" ? 0 : draft.stayIn;
-        return checkIn.window && segment !== -1
-          ? [
-              {
-                at: Math.max(checkIn.window.from, draft.segments[segment].from),
-                segment,
-                checkIn,
-              },
-            ]
-          : [];
+        const { window } = checkIn;
+        const segment = window?.shape === "BEFORE" ? 0 : draft.stayIn;
+        if (!window || segment === -1) return [];
+        const length = checkIn.end - checkIn.start;
+        const first = Math.max(window.from, draft.segments[segment].from);
+        const early =
+          window.shape === "BEFORE" &&
+          window.to !== null &&
+          first + length > window.to;
+        return [
+          {
+            at: early ? Math.max(0, window.to! - length) : first,
+            segment,
+            checkIn,
+          },
+        ];
       }),
       ...draft.fixed
         .filter((fixed) => !fixed.window)
@@ -805,7 +813,11 @@ export function buildPlanView(
         spot && lastPoint
           ? travelEstimate(lastPoint, spot, context.means)
           : null;
-      const at = Math.max(step.at, clock + (leg ? leg.minutes + buffer : 0));
+      // Laid before the day starts, it waits for nothing earlier.
+      const before = step.at < draft.segments[step.segment].from;
+      const at = before
+        ? step.at
+        : Math.max(step.at, clock + (leg ? leg.minutes + buffer : 0));
       // It and its leg never run into a booking listed after it: it goes after.
       const booking = steps
         .slice(position + 1)
@@ -819,13 +831,22 @@ export function buildPlanView(
         waiting = step;
         return;
       }
-      // Never moved outside its window: what does not fit is said so.
+      // Never moved outside its window: what does not fit is said so. A
+      // booking is named only when one is in the window.
       if (window?.to != null && at + (end - start) > window.to) {
+        const booked = draft.fixed.some(
+          (other) =>
+            !other.window &&
+            other.start < other.end &&
+            other.start < window.to! &&
+            window.from < other.end,
+        );
         unplaced.push({
           commitmentId: commitment.id,
           title: commitment.title,
-          reason:
-            "It does not fit inside its window today. Widen the window, or move what is booked in it.",
+          reason: booked
+            ? "It does not fit inside its window today. Widen the window, or move what is booked in it."
+            : "It does not fit inside its window today. Widen the window.",
         });
         return;
       }
@@ -848,7 +869,7 @@ export function buildPlanView(
             }
           : {}),
       });
-      clock = at + (end - start);
+      clock = Math.max(clock, at + (end - start));
       lastPoint = spot;
       lastPlace = null;
     };
@@ -860,12 +881,14 @@ export function buildPlanView(
         ].city.name;
       if ("breakfast" in step) {
         // Breakfast where the traveller stays takes its time, as a slot does.
+        // It follows an errand laid before the day starts.
+        const at = Math.max(step.at, clock);
         put({
           type: "breakfast-at-stay",
-          start: toClock(step.at),
+          start: toClock(at),
           minutes: BREAKFAST.minutes,
         });
-        clock = Math.max(clock, step.at + BREAKFAST.minutes);
+        clock = at + BREAKFAST.minutes;
         lastPoint = draft.morningStay?.located ?? null;
         return;
       }

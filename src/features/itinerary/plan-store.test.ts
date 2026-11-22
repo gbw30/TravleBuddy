@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { emptyPlanState, type PlanState } from "./contracts";
 import {
-  builtPlaceIds,
+  builtSlots,
   copyPlan,
   readBuild,
   readPlanState,
@@ -221,7 +221,7 @@ describe("the progress of a build", () => {
     ).rejects.toThrow();
   });
 
-  it("counts a place as built only while it is where the build put it", () => {
+  it("counts a slot as built only while its place is where the build put it", () => {
     const state: PlanState = {
       ...emptyPlanState,
       picks: {
@@ -230,7 +230,7 @@ describe("the progress of a build", () => {
         "d1-lunch": { placeId: "mine", minutes: null },
       },
     };
-    expect(builtPlaceIds(progress, state)).toEqual(["a"]);
-    expect(builtPlaceIds(null, state)).toEqual([]);
+    expect(builtSlots(progress, state)).toEqual(["d1-morning"]);
+    expect(builtSlots(null, state)).toEqual([]);
   });
 });

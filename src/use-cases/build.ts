@@ -25,7 +25,7 @@ import type { TripDetail } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
 
 import {
-  brokenRules,
+  breaksMore,
   cardsFor,
   contextFor,
   historyFor,
@@ -167,7 +167,7 @@ async function prepareDay(
         taste,
       );
       const next = buildPlanView(applied.state, withPlace);
-      if (brokenRules(next) > brokenRules(view)) continue;
+      if (breaksMore(next, view)) continue;
       state = applied.state;
       context = withPlace;
       view = next;

@@ -20,7 +20,7 @@ export {
   type Displaced,
 } from "./plan-actions";
 export {
-  builtPlaceIds,
+  builtSlots,
   copyPlan,
   readBuild,
   readPlanState,

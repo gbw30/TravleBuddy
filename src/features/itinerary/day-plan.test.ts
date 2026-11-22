@@ -2423,18 +2423,53 @@ describe("time windows", () => {
       startTime: "09:00",
       endTime: "10:00",
     });
-    // Too early for the day to hold it.
-    const early = plan([
-      hire({ id: "out", timeShape: "BEFORE", startTime: "09:30" }),
-    ]);
-    expect(early.unplaced.map((u) => u.commitmentId)).toEqual(["out"]);
     // The booking pushes it to 10:00, an hour that ends after 10:00.
     const pushed = plan([
       tea,
       hire({ id: "out", timeShape: "BEFORE", startTime: "10:00" }),
     ]);
     expect(entryOf(pushed, "out")).toBeUndefined();
-    expect(pushed.unplaced.map((u) => u.commitmentId)).toEqual(["out"]);
+    expect(pushed.unplaced).toEqual([
+      expect.objectContaining({
+        commitmentId: "out",
+        reason:
+          "It does not fit inside its window today. Widen the window, or move what is booked in it.",
+      }),
+    ]);
+  });
+
+  it("fits a short window, and an early 'by', on an empty day", () => {
+    // A window shorter than an hour takes only its own length.
+    const short = plan([
+      hire({ timeShape: "BETWEEN", startTime: "10:00", endTime: "10:30" }),
+    ]);
+    expect(short.unplaced).toEqual([]);
+    expect(entryOf(short, "hire")).toMatchObject({
+      start: "10:00",
+      minutes: 30,
+    });
+    // A "by" before the day starts is laid before it, as an allowance is.
+    for (const [by, start] of [
+      ["08:00", "07:00"],
+      ["09:30", "08:30"],
+    ]) {
+      const early = plan([hire({ timeShape: "BEFORE", startTime: by })]);
+      expect(early.unplaced).toEqual([]);
+      expect(entryOf(early, "hire")).toMatchObject({ start, minutes: 60 });
+    }
+  });
+
+  it("asks to move a booking only when one is in the window", () => {
+    // Over before the day starts, with nothing booked: only the window can change.
+    const view = plan([
+      hire({ timeShape: "BETWEEN", startTime: "07:00", endTime: "08:00" }),
+    ]);
+    expect(view.unplaced).toEqual([
+      expect.objectContaining({
+        commitmentId: "hire",
+        reason: "It does not fit inside its window today. Widen the window.",
+      }),
+    ]);
   });
 
   it("never lays a windowed step over breakfast or a meal slot", () => {

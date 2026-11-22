@@ -973,6 +973,64 @@ describe("cards that would break a rule of the plan", () => {
   });
 });
 
+describe("a card that breaks a rule its slot did not", () => {
+  const booking = (startTime: string, endTime: string) => ({
+    id: "c-1",
+    kind: "RESERVATION",
+    title: "Tea ceremony",
+    date: "2027-05-10",
+    startTime,
+    endDate: null,
+    endTime,
+    reference: null,
+    note: null,
+    located: null,
+    transport: null,
+  });
+
+  it("is refused when it trades one broken rule for another, however many there are", async () => {
+    // A 240-minute morning leaves no time for lunch before 14:00. Any lunch
+    // picked now runs into the tea ceremony instead: one flag for another.
+    mocks.getTrip.mockResolvedValue(
+      trip({ commitments: [booking("14:00", "15:00")] as never }),
+    );
+    mocks.readPlanState.mockResolvedValue({
+      state: state({
+        picks: { "d1-morning": { placeId: "s2", minutes: 240 } },
+      }),
+      canUndo: true,
+    });
+    mocks.getPlaces.mockResolvedValue(sights);
+    mocks.readTripTaste.mockResolvedValue({
+      food: { values: ["none"], source: "told" },
+    });
+    const plan = await load("d1-lunch");
+    const morning = plan?.view.days[0].entries.find(
+      (entry) => entry.type === "place" && entry.slotId === "d1-morning",
+    );
+    expect(morning?.type === "place" && morning.flags).toContainEqual(
+      expect.objectContaining({
+        rule: "day",
+        message: "Leaves no time for lunch before 14:00.",
+      }),
+    );
+    expect(plan?.proposal?.cards).toEqual([]);
+  });
+
+  it("is refused when it leaves no time for the open slot after it", async () => {
+    // A two-hour museum from 14:00 leaves no hour for the second afternoon
+    // before 17:00; the shorter places do.
+    mocks.getTrip.mockResolvedValue(
+      trip({ commitments: [booking("17:00", "18:00")] as never }),
+    );
+    const names = (await load("d1-afternoon"))?.proposal?.cards.map(
+      (card) => card.name,
+    );
+    expect(names?.length).toBeGreaterThan(0);
+    expect(names).not.toContain("Tokyo National Museum");
+  });
+});
+
 describe("a place the traveller has already decided", () => {
   it("is not offered again as a card, whatever the case of its name", async () => {
     const names = async () =>
@@ -1062,6 +1120,44 @@ describe("what the plan says of its chosen places", () => {
       unreachable: false,
     });
     expect((await load())?.chosen.s1.reason).toBe("You chose this for day 1.");
+  });
+
+  it("says who chose a place chosen on two days, for each day, and drops a leg the days do not share", async () => {
+    // The build chose Senso-ji for day 1's afternoon, after Ueno Park; the
+    // traveller chose it again to start day 2.
+    mocks.readPlanState.mockResolvedValue({
+      state: state({
+        picks: {
+          "d1-morning": picked("s3"),
+          "d1-afternoon": picked("s1"),
+          "d2-morning": picked("s1"),
+        },
+      }),
+      canUndo: false,
+    });
+    mocks.getPlaces.mockResolvedValue([sights[0], sights[2]]);
+    mocks.readBuild.mockResolvedValue({
+      nextDay: 3,
+      built: { "d1-afternoon": "s1" },
+      close: [],
+      empty: [],
+      unreachable: false,
+    });
+    const plan = await load();
+    const rows = plan!.view.days.flatMap((day) =>
+      day.entries.filter(
+        (entry) => entry.type === "place" && entry.placeId === "s1",
+      ),
+    );
+    expect(rows.map((row) => row.type === "place" && !!row.travelIn)).toEqual([
+      true,
+      false,
+    ]);
+    expect(plan?.chosen.s1.reason).toBe(
+      "I chose this for day 1. You chose this for day 2.",
+    );
+    expect(plan?.chosen.s1.travel).toBeNull();
+    expect(plan?.chosen.s1.essentials).not.toMatch(/min/);
   });
 
   it("times travel from the stop before, and not from a place before a booking", async () => {
