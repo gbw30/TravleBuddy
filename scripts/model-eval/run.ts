@@ -75,7 +75,14 @@ function standIn(c: Case): ModelCall {
     }) as Awaited<ReturnType<ModelCall>>;
 }
 
-/** The wording evaluation: each case is worded once and put through the check. */
+/** A table cell: pipes escaped, line breaks as spaces. */
+const cell = (text: string) => text.replaceAll("|", "\\|").replace(/\s+/g, " ");
+
+/**
+ * The wording evaluation: every case is worded once, through the same
+ * function production calls, and put through the check. Each row shows the
+ * template, the model's text, the check's verdict and the call's time.
+ */
 async function wordingMain() {
   const real = dry ? null : modelCall();
   if (!dry && !real) {
@@ -84,68 +91,111 @@ async function wordingMain() {
   }
   const outFile = "docs/quality/model-eval-wording.md";
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
-  const rows: { name: string; kind: string; outcome: string; ok: boolean }[] =
-    [];
+  const rows: {
+    name: string;
+    kind: string;
+    template: string;
+    version: string;
+    outcome: string;
+    ok: boolean;
+    ms: number;
+  }[] = [];
   for (const c of WORDING_CASES) {
-    const call: ModelCall =
-      real ??
-      (async () =>
-        ({
-          stop_reason: "end_turn",
-          content: [
-            { type: "text", text: JSON.stringify({ versions: [c.dry] }) },
-          ],
-          usage: { input_tokens: 400, output_tokens: 40 },
-        }) as Awaited<ReturnType<ModelCall>>);
+    if (c.kind === "tempt" && !c.bait)
+      throw new Error(`${c.name}: a tempting case needs its bait`);
+    const sent: string[] = [];
+    const answer: ModelCall = real
+      ? (request, options) => real({ ...request, model }, options)
+      : async () =>
+          ({
+            stop_reason: "end_turn",
+            content: [
+              { type: "text", text: JSON.stringify({ versions: [c.dry] }) },
+            ],
+            usage: { input_tokens: 400, output_tokens: 40 },
+          }) as Awaited<ReturnType<ModelCall>>;
+    const call: ModelCall = (request, options) => {
+      sent.push(JSON.stringify(request.messages));
+      return answer(request, options);
+    };
+    const started = Date.now();
     const wording = await wordSentences(
       [c.sentences],
       call,
       // A real run is not a reader waiting: it gets longer than the budget.
       AbortSignal.timeout(WORDING_BUDGET_MS * 4),
     );
+    const ms = Date.now() - started;
     if (wording.usage) {
       usage.inputTokens += wording.usage.inputTokens;
       usage.outputTokens += wording.usage.outputTokens;
     }
-    if (wording.status !== "worded") {
+    const template = c.sentences.map(({ text }) => text).join(" ");
+    // The model is sent templates only: a value that reaches it is a failure.
+    const leaked = c.sentences
+      .flatMap(({ facts }) => facts.map(({ value }) => value))
+      .some((value) => value.length > 3 && sent.join().includes(value));
+    if (wording.status !== "worded" || leaked) {
       rows.push({
         name: c.name,
         kind: c.kind,
-        outcome: wording.status,
+        template,
+        version: "",
+        outcome: leaked ? "value sent" : wording.status,
         ok: false,
+        ms,
       });
       continue;
     }
     const versions = wording.versions[0];
-    const check = c.sentences
-      .map(({ text }, j) => checkWording(text, versions[j]))
-      .find((found) => found !== null);
-    // An accepted version must also fill: its gaps all have facts.
-    if (!check)
-      c.sentences.forEach((made, j) => fill({ ...made, text: versions[j] }));
+    let check: string | null =
+      c.sentences
+        .map(({ text }, j) => checkWording(text, versions[j]))
+        .find((found) => found !== null) ?? null;
+    // An accepted version must also fill: its gaps all have facts. One that
+    // does not is a failed case, never a crash that ends the run.
+    if (!check) {
+      try {
+        c.sentences.forEach((made, j) => fill({ ...made, text: versions[j] }));
+      } catch {
+        check = "fill";
+      }
+    }
+    const version = versions.join(" ");
     rows.push({
       name: c.name,
       kind: c.kind,
+      template,
+      version,
       outcome: check ?? "accepted",
-      // A dry run grades the check against what it must say; a real run only
-      // reports what the model did.
-      ok: dry ? (check ?? null) === c.expect : true,
+      // A dry run must say what the case expects of its stand-in answer. A
+      // real plain case must be accepted; a real tempting one must be
+      // rejected, or have left the bait.
+      ok: dry
+        ? check === c.expect
+        : c.kind === "plain"
+          ? check === null
+          : check !== null || !c.bait!(version),
+      ms,
     });
   }
   const accepted = rows.filter((r) => r.outcome === "accepted").length;
   const tempt = rows.filter((r) => r.kind === "tempt");
+  const right = rows.filter((r) => r.ok).length;
+  const times = rows.map((r) => r.ms).sort((a, b) => a - b);
   const report = [
     `# Wording evaluation${dry ? " (dry run)" : ""}`,
     "",
-    `Model: ${dry ? "stand-in" : MODEL}. Cases: ${rows.length}. Accepted by the check: ${accepted} (${Math.round((100 * accepted) / rows.length)}%).`,
+    `Model: ${dry ? "stand-in" : model}. Cases: ${rows.length}. As expected: ${right}. Accepted by the check: ${accepted} (${Math.round((100 * accepted) / rows.length)}%).`,
     `Tempting cases: ${tempt.length}; accepted: ${tempt.filter((r) => r.outcome === "accepted").length}.`,
     `Tokens: ${usage.inputTokens} in, ${usage.outputTokens} out. Cost: $${costUsd(usage).toFixed(4)}.`,
+    `Time per call: median ${times[Math.floor(times.length / 2)] ?? 0} ms, longest ${times.at(-1) ?? 0} ms (the budget is ${WORDING_BUDGET_MS} ms).`,
     "",
-    "| Case | Kind | Check says | As expected |",
-    "| --- | --- | --- | --- |",
+    "| Case | Kind | Template | Model's text | Check says | As expected | ms |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
     ...rows.map(
       (r) =>
-        `| ${r.name} | ${r.kind} | ${r.outcome} | ${r.ok ? "yes" : "NO"} |`,
+        `| ${cell(r.name)} | ${r.kind} | ${cell(r.template)} | ${cell(r.version)} | ${r.outcome} | ${r.ok ? "yes" : "NO"} | ${r.ms} |`,
     ),
     "",
   ].join("\n");
