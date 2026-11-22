@@ -102,9 +102,9 @@ import {
   loadPlan,
   removeTripPlace,
   runPlanAction,
-  setPlanPace,
   tripsAlsoHolding,
 } from "./plan";
+import { planChange, settleFactsChange } from "./facts-change";
 
 const tokyo = {
   name: "Tokyo",
@@ -786,26 +786,6 @@ describe("the agent's offer of a saved place", () => {
   });
 });
 
-describe("setting the plan's pace from the conversation", () => {
-  const tx = { name: "tx" } as never;
-
-  it("writes a plan version with the new pace, inside the change under way", async () => {
-    expect(await setPlanPace(tx, trip(), "user-1", "relaxed")).toBe(true);
-    expect(mocks.readPlanState).toHaveBeenCalledWith(tx, "trip-1");
-    expect(mocks.writePlanVersion).toHaveBeenCalledWith(
-      tx,
-      "trip-1",
-      expect.objectContaining({ pace: "relaxed" }),
-      "Set the pace to relaxed",
-    );
-  });
-
-  it("writes nothing when the plan already has that pace", async () => {
-    expect(await setPlanPace(tx, trip(), "user-1", "balanced")).toBe(false);
-    expect(mocks.writePlanVersion).not.toHaveBeenCalled();
-  });
-});
-
 describe("the shape of the day in a plan", () => {
   const firstStart = async () => {
     const plan = await load();
@@ -847,7 +827,7 @@ describe("the shape of the day in a plan", () => {
 
   it("lays out a change to the plan from the same shifted day", async () => {
     mocks.readProfile.mockResolvedValue(remembered("early"));
-    await setPlanPace({ name: "tx" } as never, trip(), "user-1", "packed");
+    await answerPace("packed");
     // A packed day for an early riser has its first slot at eight.
     expect(mocks.writePlanVersion).toHaveBeenCalledTimes(1);
     const plan = await load();
@@ -919,16 +899,19 @@ describe("the pace a new plan starts at", () => {
       fresh: true,
     });
     mocks.readProfile.mockResolvedValue(pace("relaxed"));
-    expect(
-      await setPlanPace({ name: "tx" } as never, trip(), "user-1", "relaxed"),
-    ).toBe(false);
+    await answerPace("relaxed");
     expect(mocks.writePlanVersion).not.toHaveBeenCalled();
-    expect(
-      await setPlanPace({ name: "tx" } as never, trip(), "user-1", "packed"),
-    ).toBe(true);
+    await answerPace("packed");
     expect(mocks.writePlanVersion).toHaveBeenCalledTimes(1);
   });
 });
+
+/** The pace answer in conversation: planned, then settled, as a facts save is. */
+async function answerPace(pace: "relaxed" | "balanced" | "packed") {
+  const tx = { name: "tx" } as never;
+  const planned = await planChange(tx, "user-1", trip(), { pace });
+  return planned ? settleFactsChange(tx, trip(), planned) : [];
+}
 
 describe("a trip deleted while its plan is read", () => {
   it("answers as a trip that does not exist, not as a failure", async () => {

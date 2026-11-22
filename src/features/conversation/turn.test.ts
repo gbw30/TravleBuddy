@@ -437,6 +437,52 @@ describe("the nights in each city (2B)", () => {
     });
   });
 
+  it("saves cities and their nights given together on a trip with no cities yet", () => {
+    const told: Intent = {
+      type: "facts",
+      cities: ["Lisbon", "Porto"],
+      nights: [
+        { city: "Lisbon", nights: 4 },
+        { city: "Porto", nights: 2 },
+      ],
+    };
+    const empty = { facts: noFacts, commitments: [] };
+    expect(
+      run(told, { trip: empty, cities: [place("Lisbon"), place("Porto")] }),
+    ).toEqual({
+      change: {
+        type: "facts",
+        facts: {
+          cities: [
+            { city: place("Lisbon"), nights: 4 },
+            { city: place("Porto"), nights: 2 },
+          ],
+        },
+      },
+      says: "Got it: Lisbon, Portugal (4 nights), then Porto, Portugal (2 nights).",
+    });
+    // The total is the message's own when it gives one.
+    expect(
+      run(
+        { ...told, lengthNights: 5 },
+        { trip: empty, cities: [place("Lisbon"), place("Porto")] },
+      ),
+    ).toEqual({
+      change: null,
+      says: "Those add up to 6 nights, but the trip has 5 nights. Please give them again.",
+    });
+    // With no city found, the nights wait and the rest is saved.
+    const lost = runFull(
+      { ...told, adults: 2 },
+      { trip: empty, cities: [null, null] },
+    );
+    expect(lost.change).toEqual({ type: "facts", facts: { adults: 2 } });
+    expect(lost.says).toBe(
+      'Got it: 2 adults. I could not find "Lisbon" and "Porto". Please pick them under the facts. The trip has no cities yet, so I did not set the nights. Give them again once it has its cities.',
+    );
+    expect(lost.sentences.every((made, i) => i === 0 || made.fixed)).toBe(true);
+  });
+
   it("reads the nights slip's tap as one value per city", () => {
     expect(intentOfTap(waiting, ["4 in Lisbon", "2 in Porto"])).toEqual(
       nights(["Lisbon", 4], ["Porto", 2]),

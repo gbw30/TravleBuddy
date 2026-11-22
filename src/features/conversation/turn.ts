@@ -452,13 +452,6 @@ function facts(
   );
   const notes: Sentence[] = [];
 
-  if (intent.nights?.length) {
-    const shared = nightsFor(intent.nights, trip.facts);
-    // Wrong nights are said and asked again; nothing is guessed.
-    if (!Array.isArray(shared)) return nothing(shared);
-    input.cities = shared;
-  }
-
   if (named?.length) {
     // The conversation only sets the cities of a trip that has none: saving
     // them replaces the whole list, and a typed "also Kyoto" must not do that.
@@ -495,6 +488,25 @@ function facts(
         // Several cities: the nights question follows once the length is known.
         input.cities = cities.map((city) => ({ city: city!, nights: null }));
       }
+    }
+  }
+
+  // The nights go on the cities this message sets, or else the trip's, and
+  // add up to the total this message and the trip give together.
+  if (intent.nights?.length) {
+    const on = { ...trip.facts, ...input } as TripFacts;
+    if (on.cities.length === 0) {
+      notes.push(
+        fixed(
+          "nights-no-cities",
+          "The trip has no cities yet, so I did not set the nights. Give them again once it has its cities.",
+        ),
+      );
+    } else {
+      const shared = nightsFor(intent.nights, on);
+      // Wrong nights are said and asked again; nothing is guessed.
+      if (!Array.isArray(shared)) return nothing(shared);
+      input.cities = shared;
     }
   }
 

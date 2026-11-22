@@ -61,7 +61,7 @@ import { db } from "@/lib/db";
 
 import { LAYOUT_TIME, planChange, settleFactsChange } from "./facts-change";
 import { modelGate, payForModel } from "./model-gate";
-import { planDays, setPlanPace } from "./plan";
+import { planDays } from "./plan";
 import { tellProfileIn } from "./profile";
 import { Refusal, runTripAction, type TripActionOutcome } from "./trip-action";
 import { wordingOf, wordMessage } from "./wording";
@@ -385,19 +385,26 @@ export async function takeTurn(input: {
         if (planned) tail.push(...(await settleFactsChange(tx, trip, planned)));
       }
       if (change?.type === "taste") {
+        // The pace answer is also the plan's pace: it sets how many slots a
+        // day has. Planned before the answer is saved, from the pace before
+        // it; picks it takes off their day are named, as for a facts answer.
+        const pace =
+          change.topic === "pace"
+            ? PACES.find((item) => item === change.answer.values[0])
+            : undefined;
+        const planned = pace
+          ? await planChange(tx, userId, trip, { pace })
+          : null;
         await saveTripAnswer(tx, tripId, change.topic, change.answer);
-        // The pace answer is also the plan's pace: it sets how many slots a day has.
-        const pace = PACES.find((item) => item === change.answer.values[0]);
-        if (
-          change.topic === "pace" &&
-          pace &&
-          (await setPlanPace(tx, trip, userId, pace))
-        ) {
-          tail.push(
-            sentence("pace-follows", "The plan now follows a {pace} pace.", [
-              fromTraveller("pace", pace, "trip-taste:pace"),
-            ]),
-          );
+        if (planned) {
+          const moved = await settleFactsChange(tx, trip, planned);
+          if (planned.next.pace !== planned.state.pace)
+            tail.push(
+              sentence("pace-follows", "The plan now follows a {pace} pace.", [
+                fromTraveller("pace", pace!, "trip-taste:pace"),
+              ]),
+            );
+          tail.push(...moved);
         }
       }
       if (change?.type === "remember") {

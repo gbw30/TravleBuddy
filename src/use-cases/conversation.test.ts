@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   saveTripDifference: vi.fn(),
   findCities: vi.fn(),
   planDays: vi.fn(),
-  setPlanPace: vi.fn(),
   modelCall: vi.fn(),
   readUsage: vi.fn(),
   addUsage: vi.fn(),
@@ -67,7 +66,6 @@ vi.mock("@/features/memory", async (actual) => ({
 vi.mock("@/features/places", () => ({ findCities: mocks.findCities }));
 vi.mock("./plan", () => ({
   planDays: mocks.planDays,
-  setPlanPace: mocks.setPlanPace,
 }));
 vi.mock("./profile", () => ({ tellProfileIn: mocks.tellProfileIn }));
 vi.mock("./facts-change", async (actual) => ({
@@ -660,30 +658,56 @@ describe("a tapped answer", () => {
     expect(mocks.modelCall).not.toHaveBeenCalled();
   });
 
-  it("sets the plan's pace from the pace answer, and says so only when it changed", async () => {
+  it("sets the plan's pace from the pace answer, names the picks it moves, and says so only when it changed", async () => {
     const turn = {
       type: "answer" as const,
       topic: "pace" as const,
       values: ["relaxed"],
     };
-    mocks.setPlanPace.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const calls: string[] = [];
+    mocks.planChange.mockImplementation(async () => {
+      calls.push("plan");
+      return { state: { pace: "balanced" }, next: { pace: "relaxed" } };
+    });
+    mocks.saveTripAnswer.mockImplementation(async () => {
+      calls.push("answer");
+    });
+    mocks.settleFactsChange.mockImplementation(async () => {
+      calls.push("settle");
+      return [
+        fixedSentence(
+          "facts-shelved",
+          "{places} went back to Saved for later.",
+          [computed("places", "Den", "picks-displaced")],
+        ),
+      ];
+    });
     await takeTurn({ userId: "user-1", tripId: "trip-1", control, turn });
-    expect(mocks.setPlanPace).toHaveBeenCalledWith(
+    // Planned before the answer is saved, so the pace it starts from is the old one.
+    expect(calls).toEqual(["plan", "answer", "settle"]);
+    expect(mocks.planChange).toHaveBeenCalledWith(
       tx,
-      expect.objectContaining({ id: "trip-1" }),
       "user-1",
-      "relaxed",
+      expect.objectContaining({ id: "trip-1" }),
+      { pace: "relaxed" },
     );
     expect(saved().at(-1)?.[2]).toBe(
-      "Noted: relaxed. The plan now follows a relaxed pace.",
+      "Noted: relaxed. The plan now follows a relaxed pace. Den went back to Saved for later.",
     );
     // The reply carries the sentences it was made of, for its private record.
     const [, , agent] = mocks.appendMessages.mock.calls.at(-1)?.[2] ?? [];
     expect(agent.sentences.map((item: Sentence) => item.template)).toEqual([
       "taste-noted",
       "pace-follows",
+      "facts-shelved",
     ]);
     expect(fillAll(agent.sentences)).toBe(agent.body.text);
+
+    mocks.planChange.mockResolvedValue({
+      state: { pace: "relaxed" },
+      next: { pace: "relaxed" },
+    });
+    mocks.settleFactsChange.mockResolvedValue([]);
     await takeTurn({ userId: "user-1", tripId: "trip-1", control, turn });
     expect(saved().at(-1)?.[2]).toBe("Noted: relaxed.");
   });

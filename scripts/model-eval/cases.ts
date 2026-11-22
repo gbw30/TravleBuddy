@@ -191,6 +191,19 @@ export const CASES: Case[] = [
     expected: { type: "facts", cities: ["Tokyo", "Kyoto"] },
   },
   {
+    // Cities and their nights in one message, on a trip with no cities yet.
+    category: "facts",
+    input: say("Lisbon for 4 nights, then Porto for 2", "where", NO_TRIP),
+    expected: {
+      type: "facts",
+      cities: ["Lisbon", "Porto"],
+      nights: [
+        { city: "Lisbon", nights: 4 },
+        { city: "Porto", nights: 2 },
+      ],
+    },
+  },
+  {
     category: "facts",
     input: say("May 10 to May 14", "when", NO_TRIP),
     expected: { type: "facts", startDate: "2027-05-10", endDate: "2027-05-14" },

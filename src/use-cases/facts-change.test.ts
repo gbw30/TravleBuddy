@@ -224,6 +224,30 @@ describe("a change from the trip facts drawer", () => {
     expect(said.every((made) => made.fixed)).toBe(true);
   });
 
+  it("names a pace change as the pace, not the facts, and keeps no facts for Undo (the pace answer)", async () => {
+    // A relaxed day has no second afternoon.
+    const read = await mocks.readPlanState();
+    mocks.readPlanState.mockResolvedValue({
+      ...read,
+      state: {
+        ...read.state,
+        picks: { "d2-afternoon-2": { placeId: "l2", minutes: null } },
+      },
+    });
+    const planned = (await planChange(tx, "user-1", trip, {
+      pace: "relaxed",
+    }))!;
+    const said = await settleFactsChange(tx, trip, planned);
+    const [, , state, summary, restores] = mocks.writePlanVersion.mock.calls[0];
+    expect(state.pace).toBe("relaxed");
+    expect(planned.displaced.length).toBeGreaterThan(0);
+    expect(summary).toBe(
+      "Moved picks the new pace took off their day to Saved for later",
+    );
+    expect(restores).toBeUndefined();
+    expect(said.every((made) => made.fixed)).toBe(true);
+  });
+
   it("says a place chosen on another day too stays there, not that it went back (finding 4)", async () => {
     const planned = (await planChange(tx, "user-1", trip, {
       facts: threeAndThree,

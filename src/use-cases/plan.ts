@@ -20,7 +20,6 @@ import {
   isMeal,
   PACES,
   SLOT_WORDS,
-  type Pace,
   type PlanAction,
   type PlanDay,
   type PlanEntry,
@@ -35,7 +34,6 @@ import {
   type RememberedEntry,
   type TasteInUse,
 } from "@/features/memory";
-import type { PlanningTransaction } from "@/features/planning";
 import {
   addOwnPlace,
   findPlacesByName,
@@ -805,37 +803,6 @@ function shelfOffer(
   return place
     ? { placeId: place.id, name: place.name, slotId: entry.slotId }
     : null;
-}
-
-/**
- * Sets the plan's pace inside a change that is already under way: the pace
- * answer in conversation. False when the plan already has that pace.
- */
-export async function setPlanPace(
-  tx: PlanningTransaction,
-  trip: TripDetail,
-  userId: string,
-  pace: Pace,
-): Promise<boolean> {
-  const [saved, taste] = await Promise.all([
-    readPlanState(tx, trip.id),
-    tasteOf(userId, trip.id),
-  ]);
-  const state = startingState(saved, trip, taste);
-  if (state.pace === pace) return false;
-  const context = await contextFor(trip, state, userId, [], taste);
-  const applied = applyPlanAction(state, buildPlanView(state, context), {
-    type: "pace",
-    pace,
-  });
-  if ("refused" in applied) return false;
-  await writePlanVersion(
-    tx,
-    trip.id,
-    settle(applied.state, buildPlanView(applied.state, context)),
-    applied.summary,
-  );
-  return true;
 }
 
 /**

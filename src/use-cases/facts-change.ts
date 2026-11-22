@@ -210,7 +210,7 @@ export async function settleFactsChange(
     trip.id,
     settle(shelved, buildPlanView(shelved, nextContext)),
     displaced.length > 0
-      ? "Moved picks the new facts took off their day to Saved for later"
+      ? `Moved picks the new ${restores ? "facts" : "pace"} took off their day to Saved for later`
       : restores
         ? "Changed the trip facts"
         : `Set the pace to ${next.pace}`,
