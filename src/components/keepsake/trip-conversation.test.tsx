@@ -57,6 +57,14 @@ describe("TripConversation", () => {
     expect(html).not.toContain('aria-pressed="');
   });
 
+  it("does not say 'Or' when there is nothing to tap instead", () => {
+    const html = render(
+      snapshot({ waiting: { ...QUESTIONS.pace, choices: [] } }),
+    );
+    expect(html).toContain("Type your answer");
+    expect(html).not.toContain("Or type your answer");
+  });
+
   it("offers a remembered answer with one tap, and the other choices beside it", () => {
     const html = render(
       snapshot({
@@ -118,6 +126,9 @@ describe("TripConversation", () => {
     expect(words(html)).toContain("Where are you going?");
     expect(html).toContain('name="say"');
     expect(html).not.toContain("aria-pressed");
+    // Typing is the only way to answer, so the send button is the dark one.
+    expect(html).toContain("bg-ink text-paper");
+    expect(render(snapshot())).not.toContain("size-11 bg-ink text-paper");
   });
 
   it("says when it is in a limited mode", () => {
@@ -170,11 +181,14 @@ describe("TripConversation", () => {
       messages: [message("1", "agent", { kind: "text", text: "Noted." })],
     };
     const open = render(snapshot(done));
-    expect(open).toContain("That is everything I needed to ask.");
+    // Loaded finished: the log holds it, and nothing is said over again.
+    expect(open).not.toContain("That is everything I needed to ask.");
+    expect(open).not.toContain('aria-current="step"');
     expect(open).toContain("Type a message");
     expect(open).not.toContain("Skip this question");
     const limited = render(snapshot({ ...done, limited: true }));
-    expect(limited).toContain("Pick places below");
+    expect(count(limited, "Noted.")).toBe(1);
+    expect(limited).toContain('data-qa="limited-mode"');
     expect(limited).not.toContain('name="say"');
   });
 
@@ -210,7 +224,7 @@ describe("TripConversation", () => {
     expect(html.indexOf('name="say"')).toBeLessThan(
       html.indexOf('data-qa="limited-mode"'),
     );
-    expect(html).toMatch(/data-qa="limited-mode" class="[^"]*text-\[12\.5px\]/);
+    expect(html).toMatch(/data-qa="limited-mode" class="[^"]*text-\[13px\]/);
   });
 
   it("answers the when question on a calendar, beside typing and skipping (2B)", () => {

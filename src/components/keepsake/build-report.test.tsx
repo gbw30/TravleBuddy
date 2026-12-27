@@ -56,6 +56,21 @@ describe("the report of a build on screen", () => {
     );
   });
 
+  it("is a smaller heading, with no picked-out word, under a question", () => {
+    const html = renderToStaticMarkup(
+      <BuildReportPanel
+        tripId="trip-1"
+        report={done}
+        problem={null}
+        onChoose={() => {}}
+        onContinue={() => {}}
+        onHide={() => {}}
+        headline={false}
+      />,
+    );
+    expect(html).toContain(">Your trip is built</h2>");
+  });
+
   it("lets every assumption be changed, at the step of the brief that holds it", () => {
     const html = show(done);
     expect(html).toContain('href="/trips/trip-1/brief?step=4"');

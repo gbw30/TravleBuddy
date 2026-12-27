@@ -34,9 +34,11 @@ const ratesReply = {
 };
 
 describe("prototype pages", () => {
-  it("layout shows the navigation without a prototype label or Discover", () => {
+  it("layout says it is a sample, offers sign-in, and has no Discover", () => {
     const html = renderToStaticMarkup(PrototypeLayout({ children: null }));
-    expect(html).not.toContain("sample data");
+    expect(html).toContain('role="note"');
+    expect(html).toContain("A sample trip. Nothing here is saved.");
+    expect(html).toMatch(/href="\/login"[^>]*>Sign in to plan your own</);
     expect(html).toContain('href="/prototype/new"');
     expect(html).not.toContain("Discover");
   });
@@ -48,12 +50,17 @@ describe("prototype pages", () => {
     }
     expect(html).toContain('href="/prototype/trip"');
     expect(html).toContain("New trip");
+    expect(html).toContain("Sample · ");
+    expect(html).not.toContain("Welcome back");
+    const photos = [...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
+    expect(photos).toHaveLength(4);
+    expect(new Set(photos).size).toBe(4);
   });
 
   it("profile separates rules from habits and shows sureness and source", async () => {
     vi.stubGlobal("fetch", async () => Response.json(ratesReply));
     const html = renderToStaticMarkup(await PrototypeProfile());
-    expect(html).toContain("Rules I <em>never</em> break");
+    expect(html).toContain("Rules I never break");
     expect(html).toContain("Still a guess. Is this right?");
     expect(html).toContain("Fairly sure");
     expect(html).toContain('type="range"');

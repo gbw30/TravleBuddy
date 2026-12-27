@@ -24,7 +24,14 @@ import {
 } from "./answer-slip";
 import { BudgetFields, PurposeField } from "./facts-fields";
 import { nightsBetween, shortDayLabel } from "./format";
-import { button, buttonSecond, chip, eyebrow, quiet } from "./styles";
+import {
+  button,
+  buttonSecond,
+  cardTitle,
+  chip,
+  eyebrow,
+  quiet,
+} from "./styles";
 
 // The trip facts drawer (F2): every fact's control in one side panel, saved
 // together. Only what changed is sent, and picks the change takes off their
@@ -183,7 +190,7 @@ function Section({
       <legend className="sr-only">{title}</legend>
       <p aria-hidden className="flex items-baseline justify-between gap-3">
         <span className={eyebrow}>{title}</span>
-        {aside && <span className="font-mono text-[12px]">{aside}</span>}
+        {aside && <span className="font-mono text-[13px]">{aside}</span>}
       </p>
       {children}
     </fieldset>
@@ -341,7 +348,7 @@ export function TripFactsDrawer({
     <>
       <button
         type="button"
-        className={quiet}
+        className={buttonSecond}
         aria-haspopup="dialog"
         onClick={() => {
           setProblem(null);
@@ -358,15 +365,12 @@ export function TripFactsDrawer({
           close();
         }}
         onClose={() => setDraft(null)}
-        className="trip-drawer my-0 mr-0 ml-auto h-dvh max-h-dvh w-full max-w-full overflow-y-auto overscroll-contain bg-paper text-ink shadow-2xl sm:max-w-[460px]"
+        className="trip-drawer my-0 mr-0 ml-auto h-dvh max-h-dvh w-full max-w-full overflow-y-auto overscroll-contain bg-paper text-ink shadow-lift sm:max-w-[460px]"
       >
         {draft && (
           <form onSubmit={save} className="flex min-h-full flex-col">
             <header className="sticky top-0 z-[1] flex items-center justify-between gap-4 border-b border-ink/12 bg-paper px-5 py-4">
-              <h2
-                id="trip-facts-title"
-                className="font-serif text-[26px] leading-tight tracking-[-0.01em]"
-              >
+              <h2 id="trip-facts-title" className={cardTitle}>
                 Trip facts
               </h2>
               <button type="button" className={quiet} onClick={close}>
@@ -385,7 +389,7 @@ export function TripFactsDrawer({
                   }
                 >
                   {!shared.fits && (
-                    <p role="alert" className="text-[14px] text-stamp">
+                    <p role="alert" className="text-[15px] text-stamp">
                       Those dates leave fewer nights than cities. Each city
                       needs a night.
                     </p>
@@ -400,7 +404,7 @@ export function TripFactsDrawer({
                       }
                     />
                   ) : (
-                    <p className="text-[14px] text-muted">
+                    <p className="text-[15px] text-muted">
                       Set the dates first, then share the nights.
                     </p>
                   )}
@@ -425,7 +429,7 @@ export function TripFactsDrawer({
               </Section>
 
               <Section title="Who is travelling">
-                <div className="flex flex-wrap gap-x-6 gap-y-3 text-[13.5px]">
+                <div className="flex flex-wrap gap-x-6 gap-y-3 text-[13px]">
                   <Stepper
                     name="Adults"
                     value={facts.adults}
@@ -478,7 +482,7 @@ export function TripFactsDrawer({
               {changed && (
                 <div
                   role="status"
-                  className="grid gap-1 rounded-[6px] bg-tint px-3.5 py-3 text-[14px]"
+                  className="grid gap-1 rounded-control bg-tint px-3.5 py-3 text-[15px]"
                 >
                   <p className={eyebrow}>What this changes</p>
                   {!layout ? (
@@ -543,7 +547,7 @@ export function TripFactsDrawer({
                   Cancel
                 </button>
               </div>
-              <p role="alert" className="font-sans text-[14px] text-stamp">
+              <p role="alert" className="font-sans text-[15px] text-stamp">
                 {problem}
               </p>
             </footer>

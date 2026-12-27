@@ -88,6 +88,16 @@ describe("the trip brief on screen", () => {
     expect(at(4)).toContain("Step 5 of 5: Review");
   });
 
+  it("puts one headline on each step and says the intro once", () => {
+    for (const step of [0, 1, 2, 3, 4]) {
+      const html = at(step);
+      expect(html.match(/<h1/g), `step ${step + 1}`).toHaveLength(1);
+      // A button, not a link: it saves before it leaves.
+      expect(html).toContain("Back to the trip</button>");
+      expect(html.includes("Only the first step is needed")).toBe(step === 0);
+    }
+  });
+
   it("asks where, when and who in step 1, filled in from the trip", () => {
     const html = at(0);
     for (const asks of [

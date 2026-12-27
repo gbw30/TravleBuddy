@@ -39,16 +39,16 @@ export function WindowRow({
     <div
       data-qa="window-row"
       data-shape={window.shape}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card py-3 pr-4 pl-4 text-ink shadow-[0_0_0_1px_rgb(29_26_22/0.12)]"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-photo border border-ink/10 bg-card py-3 pr-4 pl-4 text-ink"
     >
-      <span className="min-w-[3.1rem] shrink-0 font-mono text-sm font-medium tabular-nums">
+      <span className="min-w-[3.1rem] shrink-0 font-mono text-[13px] font-medium tabular-nums">
         {time}
       </span>
       <span className="min-w-0 flex-1 font-serif text-[17px] leading-snug [overflow-wrap:anywhere]">
         {title}
       </span>
       {note && (
-        <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[12.5px] text-muted [overflow-wrap:anywhere]">
+        <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[13px] text-muted [overflow-wrap:anywhere]">
           {note}
         </span>
       )}
@@ -59,7 +59,7 @@ export function WindowRow({
         {window.shape === "AFTER" && window.from}
         {window.shape === "BETWEEN" && window.from}
         {look.left}
-        <i className={`h-1.5 flex-1 rounded-[3px] ${look.shape}`} />
+        <i className={`h-1.5 flex-1 rounded-full ${look.shape}`} />
         {window.shape === "BEFORE" && window.to}
         {window.shape === "BETWEEN" && window.to}
         {look.right}

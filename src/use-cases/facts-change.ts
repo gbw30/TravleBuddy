@@ -27,7 +27,7 @@ import type { DisplacedPick } from "./plan-snapshot";
 import { runTripAction, type TripActionOutcome } from "./trip-action";
 
 // Every save that changes a trip's facts or its pace (the trip facts drawer,
-// the facts form under the plan, the brief, an answer in conversation) goes
+// the API's facts action, the brief, an answer in conversation) goes
 // through here. Picks the change moves off their day go back to Saved for
 // later (option A, developer 2026-11-20; same rule on every path, 2026-11-21).
 // The drawer names them before it saves; the other paths right after.
@@ -271,7 +271,7 @@ export async function tellFactsChange(
 }
 
 /**
- * The facts form under the plan (PATCH, action `facts`): saves the facts,
+ * The API's facts action (PATCH, action `facts`): saves the facts,
  * then moves and names the picks they displace, in one action.
  */
 export async function saveFacts(input: {

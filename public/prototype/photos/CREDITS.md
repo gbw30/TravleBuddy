@@ -1,6 +1,6 @@
 # Prototype sample photos
 
-Used only by the `/prototype` screens. All files come from Wikimedia Commons.
+Used by the `/prototype` screens, the landing and sign-in pages, and as the city covers on Home. All files come from Wikimedia Commons.
 
 | File                  | Source                                                                                                           | Author                             | Licence      |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------ |

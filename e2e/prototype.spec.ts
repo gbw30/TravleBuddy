@@ -108,6 +108,9 @@ test.describe("prototype walkthrough", () => {
     await showItinerary(page);
 
     const flag = sampleTrip.moveFlags["senso-ji@d1-dinner"];
+    await page
+      .getByRole("button", { name: `Options for ${firstSet[0]}` })
+      .press("Enter");
     const move = page.getByLabel(`Move ${firstSet[0]} to…`);
     await move.focus();
     const steps = await move
@@ -165,8 +168,12 @@ test.describe("prototype walkthrough", () => {
       .filter({ has: page.locator('[data-qa="ticket-stub"]') })
       .first();
     await expect(booked).toHaveCount(1);
-    await expect(booked.getByRole("combobox")).toHaveCount(0);
-    await expect(booked.getByRole("button", { name: /Remove/ })).toHaveCount(0);
+    // Hidden ones count too: a booked row can sit in a folded day.
+    const hidden = { includeHidden: true };
+    await expect(booked.getByRole("combobox", hidden)).toHaveCount(0);
+    await expect(
+      booked.getByRole("button", { ...hidden, name: /Options for|Remove/ }),
+    ).toHaveCount(0);
   });
 
   for (const look of ["enlarged", "overlay"]) {
@@ -256,6 +263,26 @@ test.describe("prototype walkthrough", () => {
     ).toBeVisible();
   });
 
+  test("every page says it is a sample and leads to sign-in by keyboard", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const route of routes) {
+      await page.goto(route);
+      await expect(page.getByRole("note")).toContainText(
+        "A sample trip. Nothing here is saved.",
+      );
+      const signIn = page.getByRole("link", {
+        name: "Sign in to plan your own",
+      });
+      await expect(signIn).toHaveAttribute("href", "/login");
+      expect((await signIn.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      // The strip comes before the header, so it is the first Tab stop.
+      await page.keyboard.press("Tab");
+      await expect(signIn).toBeFocused();
+    }
+  });
+
   test("no page scrolls sideways and long names wrap", async ({ page }) => {
     for (const route of routes) {
       await page.goto(route);
@@ -267,6 +294,10 @@ test.describe("prototype walkthrough", () => {
     )!.name;
     await openTrip(page);
     await showItinerary(page);
+    await itinerary(page)
+      .locator("summary")
+      .filter({ hasText: "Day 3" })
+      .click();
     await page
       .getByRole("button", { name: "Choose Day 3 · 14:30 Afternoon" })
       .click();
@@ -293,5 +324,69 @@ test.describe("prototype walkthrough", () => {
         .map((v) => `${route}: ${v.id} (${v.nodes.length})`);
       expect(serious).toEqual([]);
     }
+  });
+});
+
+// The pages anyone can open without signing in.
+test.describe("public pages", () => {
+  test("fit a phone and have no serious accessibility violations", async ({
+    page,
+  }) => {
+    // Sections rise in one after another; axe must not read them half faded.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const route of ["/", "/login"]) {
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(route);
+        await noSidewaysScroll(page);
+      }
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      const results = await new AxeBuilder({ page })
+        .exclude("nextjs-portal")
+        .analyze();
+      const serious = results.violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => `${route}: ${v.id} (${v.nodes.length})`);
+      expect(serious).toEqual([]);
+    }
+  });
+
+  test("the landing page's samples work by keyboard", async ({ page }) => {
+    await page.goto("/");
+
+    const chip = page
+      .getByRole("group", { name: "How packed should the days be?" })
+      .getByRole("button", { name: "Packed" });
+    // Retried because a press made before the page hydrates is lost.
+    await expect(async () => {
+      await chip.press("Enter");
+      await expect(chip).toHaveAttribute("aria-pressed", "true", {
+        timeout: 1000,
+      });
+    }).toPass();
+
+    const flip = postcards(page)
+      .first()
+      .getByRole("button", { name: /Flip card/ });
+    await flip.press("Enter");
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+
+    const remove = page.getByRole("button", { name: "Remove Vegetarian" });
+    await remove.press("Enter");
+    await expect(remove).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Put the sample entries back" })
+      .press("Enter");
+    await expect(remove).toBeVisible();
+  });
+
+  test("sign-in is reached by keyboard", async ({ page }) => {
+    await page.goto("/login");
+    // The wordmark is the first stop, the Google button the next.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Sign in with Google" }),
+    ).toBeFocused();
   });
 });

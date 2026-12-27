@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import {
+  eyebrow,
+  field,
+  panel,
+  stampLabel,
+} from "@/components/keepsake/styles";
 import { contrastRatio } from "@/lib/contrast";
 
 const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
@@ -23,6 +29,7 @@ const textPairs = [
   ["muted", "paper"],
   ["muted", "card"],
   ["paper", "ink"],
+  ["terracotta-light", "ink"],
 ] as const;
 
 // The desk (D1). Its muted also lands on the paper sheets lying on it, and
@@ -38,7 +45,29 @@ const deskPairs = [
   ["desk-muted-dark", "desk-dark"],
 ] as const;
 
+// Ink at an alpha, as it looks over a surface.
+const inkOver = (alpha: number, surface: string) =>
+  `#${[1, 3, 5]
+    .map((at) => {
+      const channel = (hex: string) => parseInt(hex.slice(at, at + 2), 16);
+      const mixed =
+        alpha * channel(token("ink")) + (1 - alpha) * channel(surface);
+      return Math.round(mixed).toString(16).padStart(2, "0");
+    })
+    .join("")}`;
+
 describe("keepsake tokens", () => {
+  it.each(["#ffffff", "card", "paper", "desk"])(
+    "a field's edge reaches 3:1 on %s (WCAG 1.4.11)",
+    (name) => {
+      const surface = name.startsWith("#") ? name : token(name);
+      const alpha = Number(field.match(/ border-ink\/(\d+)/)?.[1]) / 100;
+      expect(
+        contrastRatio(inkOver(alpha, surface), surface),
+      ).toBeGreaterThanOrEqual(3);
+    },
+  );
+
   it.each(textPairs)("%s on %s meets WCAG AA", (fg, bg) => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
   });
@@ -52,5 +81,23 @@ describe("keepsake tokens", () => {
     expect(css).toMatch(
       /\.keepsake-desk \.text-muted \{\s*color: var\(--color-desk-muted\);/,
     );
+  });
+
+  it("names the radius scale, and the styles use it", () => {
+    for (const [name, px] of Object.entries({
+      control: 10,
+      photo: 2,
+      card: 12,
+      sheet: 16,
+      panel: 28,
+    }))
+      expect(css).toContain(`--radius-${name}: ${px}px;`);
+    expect(field).toContain("rounded-control");
+    expect(panel).toContain("rounded-sheet");
+  });
+
+  it("keeps mono capitals for printed objects, not the line above a headline", () => {
+    expect(eyebrow).not.toMatch(/font-mono|uppercase|tracking-/);
+    expect(stampLabel).toMatch(/font-mono .*uppercase/);
   });
 });

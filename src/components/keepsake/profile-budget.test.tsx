@@ -46,10 +46,11 @@ describe("the daily budget card", () => {
   it("stands at the middle level in yen before anything is set, and says it is not set", () => {
     const html = show();
     expect(html).toContain("About ¥15,000 a day");
+    expect(html).toMatch(/<h3 class="[^"]*text-muted[^"]*">About/);
     expect(slider(html)).toContain('value="1"');
     expect(html).toContain("¥8,000");
     expect(html).toContain("¥25,000");
-    expect(html).toContain("Not set yet. Move the slider to tell me.");
+    expect(html).toContain("Not set yet.");
     expect(html).toContain("Choose a currency above");
   });
 

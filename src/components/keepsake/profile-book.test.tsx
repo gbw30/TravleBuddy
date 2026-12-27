@@ -84,8 +84,8 @@ const view = (over: Partial<ProfileView> = {}): ProfileView => ({
   topics,
   ...over,
 });
-const render = (initial: ProfileView, name: string | null = "Ana") =>
-  renderToStaticMarkup(<ProfileBook initial={initial} name={name} />);
+const render = (initial: ProfileView) =>
+  renderToStaticMarkup(<ProfileBook initial={initial} />);
 const count = (html: string, part: string) => html.split(part).length - 1;
 
 describe("the profile's one-sentence picture", () => {
@@ -112,10 +112,11 @@ describe("ProfileBook", () => {
   it("starts fresh when nothing is known, and still lets the traveller tell it something", () => {
     const html = render(view());
     expect(html).toContain("getting to know");
-    expect(html).toContain(
-      "Nothing yet. I will start fresh on your next trip.",
-    );
-    expect(html).toContain("Nothing learned from trips yet");
+    // The heading already says it; no second "nothing yet" line.
+    expect(html).not.toContain("Nothing yet.");
+    // Said once: the lede says nothing is saved and what to do next.
+    expect(html).not.toContain("Nothing learned from trips yet");
+    expect(count(html, "Nothing is saved about you yet.")).toBe(1);
     expect(html).toContain("Tell me something");
     expect(html).toContain("Make it a rule I never break");
     expect(html).not.toContain('id="rules-heading"');
@@ -172,9 +173,8 @@ describe("ProfileBook", () => {
     // A habit is changed with its slider and removed by its topic's name.
     expect(html).toContain('aria-label="Remove Pace"');
     expect(html).not.toContain('aria-label="Change Relaxed"');
-    // The trip it learned from is stamped on the passport, once.
+    // The trips it learned from are counted.
     expect(html).toContain("Learned from 1 trip");
-    expect(count(html, 'aria-label="Lisbon in spring"')).toBe(1);
     expect(html).toContain(
       "<em>You travel slowly</em>, and never eat shellfish.",
     );
@@ -208,15 +208,17 @@ describe("ProfileBook", () => {
 
     it("shows pace and the shape of the day as sliders, even before anything is known", () => {
       const html = render(view());
-      expect(html).toContain("How you like your <em>days</em>");
-      expect(html).toContain("3 habits · drag to correct");
+      expect(html).toContain("How you like your days");
+      expect(html).toContain("3 habits · drag to set");
+      // An unset habit reads as a starting point, not a fact.
+      expect(html).toMatch(/<h3 class="[^"]*text-muted[^"]*">A balanced pace</);
       // Where the site stands when nothing is said, and that it is not a memory.
       expect(slider(html, "Pace")).toContain('aria-valuetext="Balanced"');
       expect(slider(html, "Shape of the day")).toContain(
         'aria-valuetext="Neither"',
       );
       // The two habits and the daily budget.
-      expect(count(html, "Not set yet. Move the slider to tell me.")).toBe(3);
+      expect(count(html, "Not set yet.")).toBe(3);
       expect(html).toContain("A balanced pace");
       expect(html).toContain(
         "Up to three main sights a day, with an hour to wander.",
@@ -282,7 +284,6 @@ describe("ProfileBook", () => {
     const html = renderToStaticMarkup(
       <ProfileBook
         initial={view()}
-        name="Ana"
         shaped={{
           tripId: "trip-9",
           title: "Lisbon",
@@ -295,7 +296,7 @@ describe("ProfileBook", () => {
         }}
       />,
     );
-    expect(html).toContain("How this shaped <em>Lisbon</em>");
+    expect(html).toContain("How this shaped Lisbon");
     expect(html).toContain('href="/trips/trip-9"');
     expect(html).toContain("A relaxed pace");
     expect(html).toContain("So in this trip");
@@ -308,7 +309,6 @@ describe("ProfileBook", () => {
       renderToStaticMarkup(
         <ProfileBook
           initial={view()}
-          name="Ana"
           shaped={{ tripId: "t", title: "Lisbon", pairs: [] }}
         />,
       ),
@@ -340,14 +340,13 @@ describe("ProfileBook", () => {
   });
 
   it("asks before forgetting everything", () => {
-    const html = render(view());
+    expect(render(view())).not.toContain("Forget everything and start again");
+    const html = render(
+      view({ entries: [told("e1", "interests", "views", "Views")] }),
+    );
+    expect(html).toContain("3 habits · drag to set");
     expect(html).toContain("Forget everything and start again");
     expect(html).toContain("your past trips");
     expect(html).toContain("This cannot be undone.");
-  });
-
-  it("uses the traveller's initial on the passport, and a plain one without a name", () => {
-    expect(render(view(), "gabriel")).toMatch(/>G<\/span>/);
-    expect(render(view(), null)).toMatch(/>T<\/span>/);
   });
 });

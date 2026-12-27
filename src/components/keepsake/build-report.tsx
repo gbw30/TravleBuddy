@@ -3,7 +3,13 @@ import Link from "next/link";
 import type { BuildReport, ReportLine } from "@/use-cases/plan-snapshot";
 
 import { dayLabel } from "./format";
-import { buttonSecond, eyebrow, quiet } from "./styles";
+import {
+  buttonSecond,
+  cardTitle,
+  eyebrow,
+  quiet,
+  sectionTitle,
+} from "./styles";
 
 function Lines({
   lines,
@@ -18,8 +24,8 @@ function Lines({
   return (
     <ul className="mt-1.5 space-y-1.5">
       {lines.map(({ line, slotId }) => (
-        <li key={line}>
-          {line}{" "}
+        <li key={line} className="flex flex-col items-end">
+          <span className="self-stretch">{line}</span>
           {slotId && (
             <button
               type="button"
@@ -47,6 +53,7 @@ export function BuildReportPanel({
   onChoose,
   onContinue,
   onHide,
+  headline = true,
 }: {
   tripId: string;
   report: BuildReport;
@@ -55,33 +62,26 @@ export function BuildReportPanel({
   onChoose: (slotId: string) => void;
   onContinue: () => void;
   onHide: () => void;
+  /** False while a question is the page's headline. */
+  headline?: boolean;
 }) {
   const working = report.days.find((day) => !day.built)?.day;
+  const lastWord = report.building ? "trip" : "built";
   return (
     <section
       data-qa="build-report"
       data-building={report.building}
       aria-labelledby="report-heading"
-      className="mb-12 rounded-[14px] bg-card p-6 shadow-sheet md:p-8"
+      className="mb-12 rounded-sheet bg-card p-6 shadow-print md:p-8"
     >
-      <h2
-        id="report-heading"
-        className="font-serif text-[32px] leading-[1.06] tracking-[-0.03em]"
-      >
-        {report.building ? (
-          <>
-            Building your <em>trip</em>
-          </>
-        ) : (
-          <>
-            Your trip is <em>built</em>
-          </>
-        )}
+      <h2 id="report-heading" className={headline ? sectionTitle : cardTitle}>
+        {report.building ? "Building your " : "Your trip is "}
+        {headline ? <em>{lastWord}</em> : lastWord}
       </h2>
 
       {report.building ? (
         <>
-          <p className="mt-3 text-[16.5px] text-ink/80">
+          <p className="mt-3 text-[17px] text-ink/80">
             One day at a time. You can leave and come back; I keep what is
             built.
           </p>
@@ -89,7 +89,7 @@ export function BuildReportPanel({
             {report.days.map((day) => (
               <li
                 key={day.day}
-                className="flex flex-wrap justify-between gap-x-4 rounded-lg px-4 py-2.5 shadow-[0_0_0_1px_rgb(29_26_22/0.12)]"
+                className="flex flex-wrap justify-between gap-x-4 rounded-photo border border-ink/10 px-4 py-2.5"
               >
                 <span>
                   Day {day.day} · {dayLabel(day.date)}
@@ -129,8 +129,8 @@ export function BuildReportPanel({
               ) : (
                 <ul className="mt-1.5 space-y-1.5">
                   {report.assumed.map(({ line, step }) => (
-                    <li key={line}>
-                      {line}{" "}
+                    <li key={line} className="flex flex-col items-end">
+                      <span className="self-stretch">{line}</span>
                       <Link
                         href={`/trips/${tripId}/brief?step=${step}`}
                         className={quiet}

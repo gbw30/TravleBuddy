@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 const look = {
-  item: "rounded-lg bg-card shadow-[0_0_0_1px_rgb(29_26_22/0.12)]",
+  item: "rounded-photo border border-ink/10 bg-card",
   wander: "",
-  open: "rounded-lg border-[1.5px] border-dashed border-ink/25 text-muted",
+  open: "rounded-photo border-[1.5px] border-dashed border-ink/25 text-muted",
   active:
-    "rounded-lg border-[1.5px] border-dashed border-terracotta bg-terracotta/5 text-terracotta",
+    "rounded-photo border-[1.5px] border-dashed border-terracotta bg-terracotta/5 text-terracotta",
 };
 
 export function ItineraryRow({
@@ -29,7 +29,7 @@ export function ItineraryRow({
       data-variant={variant}
       className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-3 pr-4 pl-4 text-ink ${look[variant === "open" && active ? "active" : variant]}`}
     >
-      <span className="w-[3.1rem] shrink-0 font-mono text-sm font-medium tabular-nums">
+      <span className="w-[3.1rem] shrink-0 font-mono text-[13px] font-medium tabular-nums">
         {time}
       </span>
       <span
@@ -46,7 +46,7 @@ export function ItineraryRow({
       </span>
       {children}
       {flag && (
-        <p className="basis-full font-sans text-xs font-medium text-stamp">
+        <p className="basis-full font-sans text-[13px] font-medium text-stamp">
           Needs a look: {flag}
         </p>
       )}

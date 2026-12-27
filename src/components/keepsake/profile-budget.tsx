@@ -16,8 +16,8 @@ import {
 } from "@/lib/currency";
 import type { ShownEntry } from "@/use-cases/profile-view";
 
-import { card, Sure } from "./profile-parts";
-import { eyebrow, field, lift, quiet } from "./styles";
+import { row, Sure } from "./profile-parts";
+import { eyebrow, field, quiet } from "./styles";
 
 /** The three levels of a day's spending, kept in yen and shown in any currency. */
 const YEN_LEVELS = [8000, 15000, 25000];
@@ -80,12 +80,16 @@ export function BudgetCard({
   };
 
   return (
-    <li
-      data-qa="profile-budget"
-      className={`relative flex flex-col px-6 pt-[22px] pb-5 ${lift} ${card}`}
-    >
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <p className={eyebrow}>Daily budget</p>
+    <li data-qa="profile-budget" className={row}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className={eyebrow}>Daily budget</p>
+          <h3
+            className={`text-[19px] leading-snug italic ${entry && saved ? "" : "text-muted"}`}
+          >
+            About {formatMoney(shown.amount, shown.currency)} a day
+          </h3>
+        </div>
         <select
           aria-label="Currency for your daily budget"
           value={currency}
@@ -101,17 +105,14 @@ export function BudgetCard({
               });
             }
           }}
-          className={`${field} h-8 cursor-pointer py-0 font-mono tracking-[0.06em] disabled:cursor-not-allowed disabled:opacity-60`}
+          className={`${field} shrink-0 cursor-pointer py-0 disabled:cursor-not-allowed disabled:opacity-60`}
         >
           {CURRENCIES.map((code) => (
             <option key={code}>{code}</option>
           ))}
         </select>
       </div>
-      <h3 className="mt-2.5 text-[28px] leading-[1.1] tracking-[-0.015em] italic">
-        About {formatMoney(shown.amount, shown.currency)} a day
-      </h3>
-      <p className="mt-2 text-[14px] text-muted">
+      <p className="mt-1 text-[15px] text-muted">
         I fill this in as the budget of a new trip&rsquo;s brief. Suggestions do
         not go by it: I do not know what places cost.
       </p>
@@ -128,7 +129,7 @@ export function BudgetCard({
         onPointerUp={settle}
         onKeyUp={settle}
         onBlur={settle}
-        className="keepsake-range mt-6 disabled:opacity-50"
+        className="keepsake-range mt-4 pointer-coarse:h-11! disabled:opacity-50"
         style={
           {
             "--fill": `${(index / (amounts.length - 1)) * 100}%`,
@@ -137,7 +138,7 @@ export function BudgetCard({
       />
       <p
         aria-hidden
-        className="mt-1.5 flex justify-between font-mono text-[10px] tracking-[0.06em] text-muted uppercase"
+        className="mt-1.5 flex justify-between gap-2 text-[13px] text-muted"
       >
         {amounts.map((amount, at) => (
           <span key={amount} className={at === index ? "text-ink" : ""}>
@@ -147,7 +148,7 @@ export function BudgetCard({
       </p>
       <p
         aria-live="polite"
-        className="mt-3 text-[12.5px] leading-snug text-muted"
+        className="mt-3 text-[13px] leading-snug text-muted"
       >
         {!rates
           ? "Exchange rates are unavailable right now, so amounts stay in yen."
@@ -155,9 +156,9 @@ export function BudgetCard({
             ? "Choose a currency above to see this converted at today’s rate."
             : `1 ${currency} = ${formatMoney(Number((1 / rates.perYen[currency]).toPrecision(3)), "JPY")} · European Central Bank rate of ${rates.date}`}
       </p>
-      <div className="mt-auto pt-6">
+      <div className="mt-3">
         {entry && saved ? (
-          <p className="flex flex-wrap items-center gap-x-3 border-t border-ink/12 pt-3.5 text-[13px] text-muted">
+          <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
             <Sure sureness={entry.sureness} />
             <span className="first-letter:uppercase">
               · {sourceWords(entry.source)}
@@ -173,9 +174,7 @@ export function BudgetCard({
             </button>
           </p>
         ) : (
-          <p className="border-t border-ink/12 pt-3.5 text-[13px] text-muted">
-            Not set yet. Move the slider to tell me.
-          </p>
+          <p className="text-[13px] text-muted">Not set yet.</p>
         )}
       </div>
     </li>

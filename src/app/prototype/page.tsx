@@ -2,19 +2,26 @@ import Link from "next/link";
 
 import { Stamp } from "@/components/keepsake/day-stamp";
 import {
-  buttonArrow,
   buttonLarge,
+  cardTitle,
   eyebrow,
+  pageTitle,
   quiet,
   quietLarge,
+  sectionTitle,
 } from "@/components/keepsake/styles";
 import { TicketStub } from "@/components/keepsake/ticket-stub";
 import { homeTrips, profileEntries } from "@/features/prototype/sample-home";
 
 const stateLabel = { planning: "Planning", upcoming: "Upcoming", past: "Past" };
-const print = "absolute rounded-[4px] bg-card p-2.5 shadow-print";
+const print = "absolute rounded-photo bg-card p-2.5 shadow-print";
 const photo =
-  "block size-full rounded-[2px] object-cover outline outline-1 -outline-offset-1 outline-black/10";
+  "block size-full object-cover outline outline-1 -outline-offset-1 outline-black/10";
+// The hero's second print: a frame no other print on this page uses.
+const second = {
+  src: "/prototype/photos/national-museum.jpg",
+  credit: "Wiiii, CC BY-SA 3.0",
+};
 
 export default function PrototypeHome() {
   const [current, ...others] = homeTrips;
@@ -24,21 +31,18 @@ export default function PrototypeHome() {
       <section className="grid items-center gap-10 py-12 md:grid-cols-[minmax(0,1fr)_min(42vw,520px)] md:gap-14 md:py-20">
         <div>
           <p className={eyebrow}>
-            Welcome back · {stateLabel[current.state]} · {current.dates}
+            Sample · {stateLabel[current.state]} · {current.dates}
           </p>
-          <h1 className="mt-4 text-[46px] leading-[1.02] tracking-[-0.035em] text-balance md:text-[76px]">
+          <h1 className={`mt-4 ${pageTitle}`}>
             Tokyo is waiting on <em>five choices.</em>
           </h1>
-          <p className="mt-5 max-w-[30rem] text-lg text-ink/80 md:text-xl">
+          <p className="mt-5 max-w-[30rem] text-[19px] text-ink/80">
             {current.title}. Your flight, your hotel and your teamLab ticket are
             already in place. {current.progress}.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-6">
             <Link href="/prototype/trip" className={buttonLarge}>
               Continue planning
-              <span aria-hidden className={buttonArrow}>
-                →
-              </span>
             </Link>
             <Link href="/prototype/new" className={quietLarge}>
               New trip
@@ -52,7 +56,7 @@ export default function PrototypeHome() {
             <img
               src={current.photo}
               alt=""
-              className={`${photo} aspect-[4/3.2]`}
+              className={`${photo} aspect-[4/3.2] rounded-photo`}
             />
           </div>
           <div
@@ -60,9 +64,9 @@ export default function PrototypeHome() {
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- static sample photos */}
             <img
-              src="/prototype/photos/nezu-shrine.jpg"
+              src={second.src}
               alt=""
-              className={`${photo} aspect-square`}
+              className={`${photo} aspect-square rounded-photo`}
             />
           </div>
           <div className="absolute bottom-0 left-0 w-[80%] -rotate-[1.5deg] shadow-print md:w-[350px]">
@@ -77,12 +81,9 @@ export default function PrototypeHome() {
 
       <section
         aria-labelledby="trips-heading"
-        className="border-t border-ink/12 pt-12"
+        className="border-t border-ink/10 pt-12"
       >
-        <h2
-          id="trips-heading"
-          className="text-[30px] leading-[1.06] tracking-[-0.03em] md:text-[44px]"
-        >
+        <h2 id="trips-heading" className={sectionTitle}>
           Your other trips
         </h2>
         <ul className="mt-8 grid gap-10 md:grid-cols-[1.25fr_1fr]">
@@ -93,7 +94,7 @@ export default function PrototypeHome() {
                 <img
                   src={trip.photo}
                   alt=""
-                  className={`${photo} aspect-[16/10] rounded-md`}
+                  className={`${photo} aspect-[16/10] rounded-photo`}
                 />
                 {trip.stamp && (
                   <span className="absolute right-3 bottom-4">
@@ -117,7 +118,7 @@ export default function PrototypeHome() {
                 </span>{" "}
                 · {trip.dates}
               </p>
-              <h3 className="mt-1.5 text-[27px] leading-[1.12] tracking-[-0.02em] [overflow-wrap:anywhere]">
+              <h3 className={`mt-1.5 ${cardTitle} [overflow-wrap:anywhere]`}>
                 {trip.title}
               </h3>
             </li>
@@ -127,17 +128,13 @@ export default function PrototypeHome() {
 
       <section
         aria-labelledby="memory-heading"
-        className="mt-16 grid gap-6 border-t border-ink/12 pt-12 md:grid-cols-[300px_minmax(0,1fr)] md:gap-14"
+        className="mt-16 grid gap-6 border-t border-ink/10 pt-12 md:grid-cols-[300px_minmax(0,1fr)] md:gap-14"
       >
         <div>
-          <p className={eyebrow}>What I remember</p>
-          <h2
-            id="memory-heading"
-            className="mt-1 text-[30px] leading-[1.06] tracking-[-0.03em] md:text-[44px]"
-          >
-            Your taste, <em>so far</em>
+          <h2 id="memory-heading" className={sectionTitle}>
+            Your taste, so far
           </h2>
-          <p className="mt-3 text-base text-muted">
+          <p className="mt-3 text-[15px] text-muted">
             Every trip teaches me a little more. You can change or remove
             anything.
           </p>
@@ -149,9 +146,9 @@ export default function PrototypeHome() {
           {profileEntries.slice(0, 4).map((entry) => (
             <li
               key={`${entry.topic}-${entry.value}`}
-              className="grid gap-x-6 gap-y-1 border-b border-ink/12 py-4 first:pt-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-baseline"
+              className="grid gap-x-6 gap-y-1 border-b border-ink/10 py-4 first:pt-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-baseline"
             >
-              <span className="font-serif text-[21px] italic first-letter:uppercase md:text-[24px]">
+              <span className="font-serif text-[19px] italic first-letter:uppercase">
                 {entry.value}
               </span>
               <span className="font-sans text-[13px] text-muted">
@@ -164,8 +161,10 @@ export default function PrototypeHome() {
 
       <p className="mt-16 font-sans text-[11px] text-muted">
         Photographs from Wikimedia Commons:{" "}
-        {homeTrips.map((trip) => trip.photoCredit).join("; ")}; BWard 1997, CC
-        BY 4.0.
+        {[...homeTrips.map((trip) => trip.photoCredit), second.credit].join(
+          "; ",
+        )}
+        .
       </p>
     </>
   );

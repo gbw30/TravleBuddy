@@ -6,7 +6,7 @@ import { shareNights, type Question } from "@/features/conversation/contracts";
 import { DATES_ORDER_MESSAGE } from "@/features/trips/contracts";
 
 import { addDays, nightsBetween, shortDayLabel } from "./format";
-import { button } from "./styles";
+import { button, chip } from "./styles";
 
 // The answer slip (2B): a question answered by drawing the answer on a slip
 // of paper. Each slip answers its question as a conversation turn, the same
@@ -83,7 +83,7 @@ export function fitNights(nights: number[], total: number): number[] | null {
 /** A slip of paper, handed over by the agent. */
 function Slip({ children }: { children: ReactNode }) {
   return (
-    <div className="grid max-w-[560px] gap-3 rounded-[6px] bg-stamp-paper p-4 shadow-print sm:p-[18px]">
+    <div className="grid max-w-[560px] gap-3 rounded-sheet bg-stamp-paper p-4 shadow-print sm:p-[18px]">
       {children}
     </div>
   );
@@ -117,7 +117,7 @@ export function Stepper({
 }) {
   // At its limit a button stays focusable (aria-disabled), so focus is not lost.
   const step =
-    "grid size-8 place-items-center rounded-full bg-ink/6 text-[17px] leading-none transition-colors duration-150 ease-settle hover:bg-ink/12 aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-ink/6";
+    "grid size-8 place-items-center rounded-full pointer-coarse:size-11 bg-ink/6 text-[17px] leading-none transition-colors duration-150 ease-settle hover:bg-ink/12 aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-ink/6";
   return (
     <span className="inline-flex items-center gap-2">
       {name}
@@ -155,7 +155,7 @@ export function Stepper({
 /**
  * The key a nights strip is drawn under. The strip keeps the nights it was
  * opened with, so a change to the trip's total, its cities or the nights they
- * have (saved in the facts form while the question waits) draws it afresh.
+ * have (saved in the trip facts drawer while the question waits) draws it afresh.
  */
 export function nightsSlipKey(share: NonNullable<Question["share"]>): string {
   return `${share.total}:${share.cities.map((city) => `${city.name}=${city.nights ?? ""}`).join("|")}`;
@@ -302,7 +302,7 @@ export function NightsControl({
         {owner.map((city, night) => (
           <span key={night} aria-hidden className="grid gap-1.5 text-center">
             {startDate && total <= 14 && (
-              <small className="font-mono text-[10px] leading-tight tracking-[0.06em] text-muted uppercase">
+              <small className="font-mono text-[11px] leading-tight tracking-[0.06em] text-muted uppercase">
                 {shortDayLabel(addDays(startDate, night))
                   .split(" ")
                   .slice(0, 2)
@@ -314,7 +314,7 @@ export function NightsControl({
               </small>
             )}
             <i
-              className={`block h-[46px] rounded-[5px] ${city % 2 ? "bg-ink/12 shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)]" : "bg-terracotta/18 shadow-[inset_0_0_0_1px_rgb(164_80_44/0.32)]"}`}
+              className={`block h-[46px] rounded-photo ${city % 2 ? "bg-ink/12 shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)]" : "bg-terracotta/18 shadow-[inset_0_0_0_1px_rgb(164_80_44/0.32)]"}`}
             />
           </span>
         ))}
@@ -339,18 +339,18 @@ export function NightsControl({
             className="absolute -bottom-1.5 grid h-[58px] w-6 -translate-x-1/2 cursor-ew-resize touch-none place-items-center"
             style={{ left: lineAt(sum(nights.slice(0, at + 1))) }}
           >
-            <span className="grid h-full w-3.5 place-items-center rounded-full bg-ink shadow-[0_2px_8px_rgb(29_26_22/0.3)]">
+            <span className="grid h-full w-3.5 place-items-center rounded-full bg-ink shadow-print">
               <span className="h-[7px] w-1.5 border-y-[1.5px] border-paper" />
             </span>
           </span>
         ))}
       </div>
-      <p className="mt-1 text-[13.5px]">
+      <p className="mt-1 text-[13px]">
         Drag a line to the night you move on.
         {arrivals.length > 0 && ` You reach ${arrivals.join(", then ")}.`}
       </p>
       <hr className="w-full border-0 border-t-[1.5px] border-dashed border-ink/15" />
-      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 text-[13.5px]">
+      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 text-[13px]">
         {names.map((name, index) => (
           <Stepper
             key={index}
@@ -484,10 +484,10 @@ export function DatesControl({
             aria-pressed={dates.choosing === which}
             disabled={which === "end" && !start}
             onClick={() => setDates({ ...dates, choosing: which })}
-            className="inline-flex min-h-9 items-center gap-2 rounded-full px-4 font-sans text-[13px] shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)] transition-[background-color,color] duration-150 ease-settle aria-pressed:bg-ink aria-pressed:text-paper aria-pressed:shadow-none disabled:opacity-40"
+            className={`${chip} gap-2`}
           >
             {label}
-            <span className="font-mono text-[12px]">
+            <span className="font-mono text-[13px]">
               {value ? shortDayLabel(value) : "—"}
             </span>
           </button>
@@ -497,7 +497,7 @@ export function DatesControl({
         <button
           type="button"
           aria-label="Previous month"
-          className="grid size-9 place-items-center rounded-full text-[18px] hover:bg-ink/6"
+          className="grid size-9 place-items-center rounded-full text-[19px] hover:bg-ink/6 pointer-coarse:size-11"
           onClick={() => setMonth(shiftMonth(month, -1))}
         >
           ‹
@@ -508,7 +508,7 @@ export function DatesControl({
         <button
           type="button"
           aria-label="Next month"
-          className="grid size-9 place-items-center rounded-full text-[18px] hover:bg-ink/6"
+          className="grid size-9 place-items-center rounded-full text-[19px] hover:bg-ink/6 pointer-coarse:size-11"
           onClick={() => setMonth(shiftMonth(month, 1))}
         >
           ›
@@ -519,7 +519,7 @@ export function DatesControl({
           <span
             key={day}
             aria-hidden
-            className="pb-1 font-mono text-[10px] tracking-[0.06em] text-muted uppercase"
+            className="pb-1 font-mono text-[11px] tracking-[0.06em] text-muted uppercase"
           >
             {day}
           </span>
@@ -531,7 +531,7 @@ export function DatesControl({
           return (
             <span
               key={date}
-              className={`grid h-9 place-items-center ${inside || (chosen && end && start !== end) ? "bg-terracotta/12" : ""} ${date === start && end && end !== start ? "rounded-l-full" : ""} ${date === end && start !== end ? "rounded-r-full" : ""}`}
+              className={`grid h-9 place-items-center pointer-coarse:h-10 ${inside || (chosen && end && start !== end) ? "bg-terracotta/12" : ""} ${date === start && end && end !== start ? "rounded-l-full" : ""} ${date === end && start !== end ? "rounded-r-full" : ""}`}
             >
               <button
                 type="button"
@@ -543,7 +543,7 @@ export function DatesControl({
                   year: "numeric",
                 })}
                 onClick={() => setDates(pickDate(dates, date))}
-                className="grid size-8 place-items-center rounded-full font-mono text-[13px] tabular-nums transition-colors duration-150 ease-settle hover:bg-ink/8 aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-paper"
+                className="grid size-8 place-items-center rounded-full pointer-coarse:h-10 pointer-coarse:w-full pointer-coarse:max-w-10 font-mono text-[13px] tabular-nums transition-colors duration-150 ease-settle hover:bg-ink/8 aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-paper"
               >
                 {Number(date.slice(8))}
               </button>
@@ -551,14 +551,14 @@ export function DatesControl({
           );
         })}
       </div>
-      <p role="status" className="text-[13.5px]">
+      <p role="status" className="text-[13px]">
         {start && end
           ? `${shortDayLabel(start)} to ${shortDayLabel(end)} · ${nightWords(nightsBetween(start, end))}`
           : start
             ? "Now the last day."
             : "Pick the first day."}
       </p>
-      <p role="alert" className="font-sans text-[14px] text-stamp">
+      <p role="alert" className="font-sans text-[15px] text-stamp">
         {dates.problem}
       </p>
     </>

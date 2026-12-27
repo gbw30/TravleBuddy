@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -26,8 +27,6 @@ import { CloserLook } from "./closer-look";
 import { DiscardReasons } from "./discard-reasons";
 import { dayLabel, shortDayLabel } from "./format";
 import {
-  currentDay,
-  dayDots,
   PlanItinerary,
   previewNote,
   slotOptions,
@@ -36,7 +35,16 @@ import {
 import { fly, landingOf } from "./pick-flight";
 import { Postcard } from "./postcard";
 import { Shelf } from "./shelf";
-import { button, buttonSecond, chip, eyebrow, field, quiet } from "./styles";
+import {
+  button,
+  buttonSecond,
+  cardTitle,
+  chip,
+  eyebrow,
+  field,
+  quiet,
+  sectionTitle,
+} from "./styles";
 import type { CardPlace } from "./types";
 
 /** A card's data in the shape the postcard draws. Unknown facts stay null. */
@@ -441,15 +449,15 @@ export function TripWorkspace({
   }
 
   const blocked = view.blockers.length > 0;
+  const reportShown =
+    plan.build && (plan.build.building || !reportHidden) ? plan.build : null;
+  // One large headline: a waiting question, else the build report, else the slot.
+  const slotIsHeadline = !asking && !reportShown;
   const slots = view.days
     .flatMap((day) => day.entries)
     .filter((entry) => entry.type === "open" || entry.type === "place");
   const openSlots = slots.filter((entry) => entry.type === "open").length;
   const chosenSlots = slots.length - openSlots;
-  const today = view.days.find((day) => day.day === currentDay(view, focus));
-  const todayOpen = today
-    ? today.entries.filter((entry) => entry.type === "open").length
-    : 0;
   const sheetName = blocked ? "The trip so far" : "Itinerary";
   const stamped = landed?.bar
     ? view.days.flatMap((day) =>
@@ -504,12 +512,13 @@ export function TripWorkspace({
     <section
       data-qa="trip-workspace"
       aria-label="The plan"
-      className="keepsake-desk -mx-3 rounded-[24px] px-4 pt-6 pb-8 sm:mx-0 md:rounded-[28px] md:px-10 md:pt-11 lg:pb-14"
+      className="keepsake-desk -mx-3 rounded-panel px-4 pt-5 pb-6 sm:mx-0 md:px-10 md:pt-7 md:pb-8"
     >
-      {plan.build && (plan.build.building || !reportHidden) && (
+      {reportShown && (
         <BuildReportPanel
           tripId={tripId}
-          report={plan.build}
+          report={reportShown}
+          headline={!asking}
           problem={buildProblem}
           onChoose={(slotId) => void refresh(slotId)}
           onContinue={() => void runBuild(false)}
@@ -517,7 +526,7 @@ export function TripWorkspace({
         />
       )}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-14">
-        <div className="min-w-0 space-y-12">
+        <div className="min-w-0 space-y-8">
           {ask}
           {blocked ? (
             // While a question waits, the conversation is asking for what is
@@ -529,46 +538,36 @@ export function TripWorkspace({
                   {view.blockers
                     .map((blocker) => blockerWord[blocker])
                     .join(" and ")}
-                  . Fill it in under{" "}
-                  <a href="#facts-heading" className={quiet}>
-                    the facts
-                  </a>{" "}
-                  below and I will start proposing places.
+                  .{" "}
+                  {readOnly ? (
+                    "Restore the trip to fill it in."
+                  ) : (
+                    <>
+                      Fill it in on{" "}
+                      <Link href={`/trips/${tripId}/brief`} className={quiet}>
+                        the trip brief
+                      </Link>{" "}
+                      and I will start proposing places.
+                    </>
+                  )}
                 </AgentMessage>
               </div>
             )
           ) : (
             <>
               <div className="space-y-5">
-                <div className="max-w-[620px] space-y-3">
-                  {view.provisionalDates && view.days[0] && (
+                {view.provisionalDates && view.days[0] && (
+                  <div className="max-w-[620px]">
                     <AgentMessage>
                       You have not set dates, so I am planning as if you arrive
                       on {dayLabel(view.days[0].date)}. Change the dates in the
                       facts at any time.
                     </AgentMessage>
-                  )}
-                  <div>
-                    <p className={eyebrow}>Pace of the days</p>
-                    <p className="mt-2.5 flex flex-wrap gap-2">
-                      {PACES.map((pace) => (
-                        <button
-                          key={pace}
-                          type="button"
-                          aria-pressed={view.pace === pace}
-                          disabled={readOnly || busy}
-                          className={chip}
-                          onClick={() => act({ type: "pace", pace }, null)}
-                        >
-                          {pace[0].toUpperCase() + pace.slice(1)}
-                        </button>
-                      ))}
-                    </p>
                   </div>
-                </div>
+                )}
 
                 {focusSlot && (
-                  <div className="pt-4">
+                  <div>
                     <p className={eyebrow}>
                       <span className="font-semibold text-terracotta-deep">
                         Day {focusSlot.day}
@@ -578,10 +577,15 @@ export function TripWorkspace({
                     <h2
                       id="choosing-heading"
                       tabIndex={-1}
-                      className="mt-3 text-[32px] leading-[1.06] tracking-[-0.03em] text-balance focus:outline-none md:text-[46px]"
+                      className={`mt-2 focus:outline-none ${slotIsHeadline ? sectionTitle : cardTitle}`}
                     >
                       {focusSlot.type === "place" ? "Swapping" : "Choosing"}{" "}
-                      your <em>{slotWord[focusSlot.kind].toLowerCase()}</em>
+                      your{" "}
+                      {slotIsHeadline ? (
+                        <em>{slotWord[focusSlot.kind].toLowerCase()}</em>
+                      ) : (
+                        slotWord[focusSlot.kind].toLowerCase()
+                      )}
                     </h2>
                   </div>
                 )}
@@ -666,7 +670,7 @@ export function TripWorkspace({
                     </div>
                   )}
                   {heard && <AgentMessage>{heard}</AgentMessage>}
-                  <p role="alert" className="font-sans text-[14px] text-stamp">
+                  <p role="alert" className="font-sans text-[15px] text-stamp">
                     {problem}
                   </p>
                 </div>
@@ -733,165 +737,173 @@ export function TripWorkspace({
                   </CardRow>
                 )}
 
-                {cards.length > 0 &&
-                  focus &&
-                  !readOnly &&
-                  (discarding ? (
-                    <DiscardReasons
-                      onCancel={() => setDiscarding(null)}
-                      onConfirm={async (given) => {
-                        const placeIds = discarding;
-                        setDiscarding(null);
-                        const reasons = given.filter((text) =>
-                          discardReason(text),
-                        );
-                        const note = given.filter(
-                          (text) => !discardReason(text),
-                        )[0];
-                        await act(
-                          {
-                            type: "others",
-                            slotId: focus,
-                            placeIds,
-                            reasons,
-                            note: note ?? null,
-                          },
-                          focus,
-                        );
-                        setHeard(
-                          given.length > 0
-                            ? `Noted: ${given.join(", ").toLowerCase()}. I will keep that in mind for this trip.`
-                            : null,
-                        );
-                      }}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      className={`${quiet} text-sm`}
-                      onClick={() =>
-                        setDiscarding(cards.map((card) => card.placeId))
-                      }
-                    >
-                      None of these?&nbsp;Show me others
-                      <span aria-hidden>&nbsp;→</span>
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                  {cards.length > 0 &&
+                    focus &&
+                    !readOnly &&
+                    (discarding ? (
+                      <div className="basis-full">
+                        <DiscardReasons
+                          onCancel={() => setDiscarding(null)}
+                          onConfirm={async (given) => {
+                            const placeIds = discarding;
+                            setDiscarding(null);
+                            const reasons = given.filter((text) =>
+                              discardReason(text),
+                            );
+                            const note = given.filter(
+                              (text) => !discardReason(text),
+                            )[0];
+                            await act(
+                              {
+                                type: "others",
+                                slotId: focus,
+                                placeIds,
+                                reasons,
+                                note: note ?? null,
+                              },
+                              focus,
+                            );
+                            setHeard(
+                              given.length > 0
+                                ? `Noted: ${given.join(", ").toLowerCase()}. I will keep that in mind for this trip.`
+                                : null,
+                            );
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className={quiet}
+                        onClick={() =>
+                          setDiscarding(cards.map((card) => card.placeId))
+                        }
+                      >
+                        None of these?&nbsp;Show me others
+                      </button>
+                    ))}
 
-                {!readOnly && focus && (
-                  <details className="max-w-[620px] pt-2">
-                    <summary className="cursor-pointer py-0.5 font-sans text-[13px] font-medium text-ink underline decoration-ink/25 decoration-[1.5px] underline-offset-4">
-                      Add a place of my own
-                    </summary>
-                    <form
-                      onSubmit={searchByName}
-                      className="mt-3 flex flex-wrap items-end gap-2"
-                    >
-                      <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
-                        Find a place by name
-                        <input
-                          name="q"
-                          maxLength={80}
-                          className={`${field} mt-1 block w-full`}
-                        />
-                      </label>
-                      <button type="submit" className={buttonSecond}>
-                        Find place
-                      </button>
-                    </form>
-                    <p
-                      role="status"
-                      className="mt-1.5 font-sans text-[13px] text-muted"
-                    >
-                      {searchNote}
-                    </p>
-                    {found && found.length > 0 && (
-                      <ul className="mt-2 space-y-2">
-                        {found.map((card) => (
-                          <li
-                            key={card.placeId}
-                            className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-card px-4 py-3 shadow-[0_0_0_1px_rgb(29_26_22/0.12)]"
-                          >
-                            <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                              <span className="block font-serif text-[19px] leading-tight">
-                                {card.name}
-                              </span>
-                              <span className="block font-sans text-[12.5px] text-muted">
-                                {card.essentials}
-                                {card.address ? ` · ${card.address}` : ""}
-                              </span>
-                            </span>
-                            <button
-                              type="button"
-                              className={button}
-                              onClick={() => pick(card.placeId, focus)}
+                  {!readOnly && focus && (
+                    <details className="max-w-[620px] open:basis-full">
+                      <summary
+                        className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+                      >
+                        Add a place of my own
+                      </summary>
+                      <form
+                        onSubmit={searchByName}
+                        className="mt-3 flex flex-wrap items-end gap-2"
+                      >
+                        <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
+                          Find a place by name
+                          <input
+                            name="q"
+                            maxLength={80}
+                            className={`${field} mt-1 block w-full`}
+                          />
+                        </label>
+                        <button type="submit" className={buttonSecond}>
+                          Find place
+                        </button>
+                      </form>
+                      <p
+                        role="status"
+                        className="mt-1.5 font-sans text-[13px] text-muted"
+                      >
+                        {searchNote}
+                      </p>
+                      {found && found.length > 0 && (
+                        <ul className="mt-2 space-y-2">
+                          {found.map((card) => (
+                            <li
+                              key={card.placeId}
+                              className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-photo border border-ink/10 bg-card px-4 py-3"
                             >
-                              Pick
-                              <span className="sr-only"> {card.name}</span>
-                            </button>
-                            <button
-                              aria-label={`Save for later: ${card.name}`}
-                              type="button"
-                              className={quiet}
-                              onClick={() => {
-                                setFound(null);
-                                void act(
-                                  { type: "save", placeId: card.placeId },
-                                  focus,
-                                );
-                              }}
-                            >
-                              Save for later
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <form
-                      onSubmit={addByHand}
-                      className="mt-4 flex flex-wrap items-end gap-2"
-                    >
-                      <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
-                        Or add it by hand
-                        <input
-                          name="name"
-                          required
-                          maxLength={160}
-                          className={`${field} mt-1 block w-full`}
-                        />
-                      </label>
-                      <label className="font-sans text-[13px] text-muted">
-                        Kind
-                        <select name="kind" className={`${field} mt-1 block`}>
-                          {PLACE_KINDS.map((kind) => (
-                            <option key={kind} value={kind}>
-                              {kindLabel(kind)}
-                            </option>
+                              <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+                                <span className="block font-serif text-[19px] leading-tight">
+                                  {card.name}
+                                </span>
+                                <span className="block font-sans text-[13px] text-muted">
+                                  {card.essentials}
+                                  {card.address ? ` · ${card.address}` : ""}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                className={button}
+                                onClick={() => pick(card.placeId, focus)}
+                              >
+                                Pick
+                                <span className="sr-only"> {card.name}</span>
+                              </button>
+                              <button
+                                aria-label={`Save for later: ${card.name}`}
+                                type="button"
+                                className={quiet}
+                                onClick={() => {
+                                  setFound(null);
+                                  void act(
+                                    { type: "save", placeId: card.placeId },
+                                    focus,
+                                  );
+                                }}
+                              >
+                                Save for later
+                              </button>
+                            </li>
                           ))}
-                        </select>
-                      </label>
-                      <button type="submit" className={buttonSecond}>
-                        Add
-                      </button>
-                    </form>
-                  </details>
-                )}
+                        </ul>
+                      )}
+                      <form
+                        onSubmit={addByHand}
+                        className="mt-4 flex flex-wrap items-end gap-2"
+                      >
+                        <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
+                          Or add it by hand
+                          <input
+                            name="name"
+                            required
+                            maxLength={160}
+                            className={`${field} mt-1 block w-full`}
+                          />
+                        </label>
+                        <label className="font-sans text-[13px] text-muted">
+                          Kind
+                          <select name="kind" className={`${field} mt-1 block`}>
+                            {PLACE_KINDS.map((kind) => (
+                              <option key={kind} value={kind}>
+                                {kindLabel(kind)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button type="submit" className={buttonSecond}>
+                          Add
+                        </button>
+                      </form>
+                    </details>
+                  )}
+                </div>
               </div>
 
-              <Shelf
-                places={view.shelf.flatMap((item) =>
-                  plan.chosen[item.placeId]
-                    ? [toCardPlace(plan.chosen[item.placeId])]
-                    : [],
-                )}
-                showPhoto
-                openSlots={readOnly ? [] : slotOptions(view)}
-                onPlace={(placeId, slotId) => pick(placeId, slotId)}
-                onLook={(placeId) =>
-                  plan.chosen[placeId] &&
-                  setLooking(toCardPlace(plan.chosen[placeId]))
-                }
-              />
+              {/* An empty shelf says nothing the cards' Save does not. */}
+              {view.shelf.some((item) => plan.chosen[item.placeId]) && (
+                <Shelf
+                  places={view.shelf.flatMap((item) =>
+                    plan.chosen[item.placeId]
+                      ? [toCardPlace(plan.chosen[item.placeId])]
+                      : [],
+                  )}
+                  showPhoto
+                  openSlots={readOnly ? [] : slotOptions(view)}
+                  onPlace={(placeId, slotId) => pick(placeId, slotId)}
+                  onLook={(placeId) =>
+                    plan.chosen[placeId] &&
+                    setLooking(toCardPlace(plan.chosen[placeId]))
+                  }
+                />
+              )}
               <p className="font-sans text-[11px] text-muted">
                 Place data © OpenStreetMap contributors. Travel times and visit
                 lengths are estimates.
@@ -909,14 +921,14 @@ export function TripWorkspace({
         >
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-4 -top-2.5 h-5 rounded-t-xl bg-tint shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:translate-x-1.5 lg:translate-y-1 lg:rotate-1 lg:rounded-[6px] lg:bg-stamp-paper lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
+            className="pointer-events-none absolute inset-x-4 -top-2.5 h-5 rounded-t-sheet bg-tint shadow-print lg:inset-0 lg:-bottom-2 lg:h-auto lg:translate-x-1.5 lg:translate-y-1 lg:rotate-1 lg:rounded-sheet lg:bg-stamp-paper"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-2 -top-[5px] h-5 rounded-t-xl bg-stamp-paper shadow-[0_-1px_2px_rgb(29_26_22/0.1)] lg:inset-0 lg:-bottom-2 lg:h-auto lg:-translate-x-2 lg:translate-y-2.5 lg:-rotate-[1.6deg] lg:rounded-[6px] lg:shadow-[0_1px_3px_rgb(29_26_22/0.12)]"
+            className="pointer-events-none absolute inset-x-2 -top-[5px] h-5 rounded-t-sheet bg-stamp-paper shadow-print lg:inset-0 lg:-bottom-2 lg:h-auto lg:-translate-x-2 lg:translate-y-2.5 lg:-rotate-[1.6deg] lg:rounded-sheet"
           />
           <div
-            className={`relative overflow-hidden rounded-2xl shadow-[0_10px_30px_rgb(29_26_22/0.3)] lg:overflow-visible lg:rounded-[6px] lg:px-[22px] lg:pt-[22px] lg:pb-[26px] lg:shadow-print ${sheet}`}
+            className={`relative overflow-hidden rounded-sheet shadow-sheet lg:overflow-visible lg:px-[22px] lg:pt-[22px] lg:pb-[26px] lg:shadow-print ${sheet}`}
           >
             <button
               type="button"
@@ -924,11 +936,12 @@ export function TripWorkspace({
               aria-expanded={sheetOpen}
               aria-controls="itinerary-sheet"
               onClick={() => setSheetOpen((open) => !open)}
-              className="flex min-h-12 w-full items-center gap-2.5 border-b border-ink/12 px-[18px] font-sans text-sm font-medium text-ink lg:hidden"
+              // The phone's postmark is pressed inside this bar, so it grows to hold it.
+              className={`flex w-full items-center gap-2.5 px-[18px] text-ink lg:hidden ${stamped ? "min-h-20" : "min-h-14"} ${sheetOpen ? "border-b border-row-edge" : ""}`}
             >
-              <span>{sheetName}</span>
+              <span className="font-serif text-[19px]">{sheetName}</span>
               {!blocked && (
-                <small className="ml-auto text-[12px] font-normal text-muted">
+                <small className="ml-auto font-sans text-[13px] text-muted">
                   {chosenSlots} of {slots.length} chosen
                 </small>
               )}
@@ -947,28 +960,6 @@ export function TripWorkspace({
                 <path d="M3 9l4-4 4 4" />
               </svg>
             </button>
-            {/* The day being chosen peeks out of the closed bar. */}
-            {!sheetOpen && today && (
-              <p
-                aria-hidden
-                className="flex items-center gap-3 px-[18px] py-3 font-sans text-[13px] lg:hidden"
-              >
-                <span className="flex-1 font-mono text-[11px] tracking-[0.14em] uppercase">
-                  Day {today.day} · {shortDayLabel(today.date)}
-                </span>
-                <span className="flex items-center gap-1">
-                  {dayDots(today, focus).map((dot, index) => (
-                    <i
-                      key={index}
-                      className={`block size-2 rounded-full ${dot === "filled" ? "bg-ink" : dot === "active" ? "bg-terracotta" : dot === "open" ? "shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)]" : "h-2 w-[13px] rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--color-terracotta)]"}`}
-                    />
-                  ))}
-                </span>
-                <span className="text-muted">
-                  {todayOpen > 0 ? `${todayOpen} open` : "all chosen"}
-                </span>
-              </p>
-            )}
             {stamped && (
               <span
                 aria-hidden
@@ -991,9 +982,7 @@ export function TripWorkspace({
               }
             >
               <div className="flex items-baseline justify-between gap-3">
-                <h2 className="hidden text-[30px] leading-none tracking-[-0.025em] lg:block">
-                  {sheetName}
-                </h2>
+                <h2 className={`hidden lg:block ${cardTitle}`}>{sheetName}</h2>
                 {blocked ? (
                   <span className="font-sans text-[13px] text-muted">
                     becomes the itinerary
@@ -1035,7 +1024,7 @@ export function TripWorkspace({
                     </div>
                     <span
                       aria-hidden
-                      className="block h-[3px] overflow-hidden rounded-sm bg-ink/12"
+                      className="block h-[3px] overflow-hidden rounded-full bg-ink/12"
                     >
                       <i
                         className="block h-full bg-ink motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-settle"
@@ -1044,6 +1033,23 @@ export function TripWorkspace({
                         }}
                       />
                     </span>
+                  </div>
+                  <div className="mb-3">
+                    <p className={eyebrow}>Pace of the days</p>
+                    <p className="mt-1.5 flex flex-wrap gap-2">
+                      {PACES.map((pace) => (
+                        <button
+                          key={pace}
+                          type="button"
+                          aria-pressed={view.pace === pace}
+                          disabled={readOnly || busy}
+                          className={chip}
+                          onClick={() => act({ type: "pace", pace }, null)}
+                        >
+                          {pace[0].toUpperCase() + pace.slice(1)}
+                        </button>
+                      ))}
+                    </p>
                   </div>
                   {itinerary}
                 </>

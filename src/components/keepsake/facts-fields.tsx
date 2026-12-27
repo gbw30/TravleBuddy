@@ -1,15 +1,15 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ComponentProps } from "react";
 
 import { cityLabel } from "@/features/places/contracts";
 import type { Firmness, TripFacts } from "@/features/trips/contracts";
 import { CURRENCIES } from "@/lib/currency";
 
 import { CityPicker } from "./city-picker";
-import { fieldControl, fieldLabel, quiet } from "./styles";
+import { field, fieldControl, fieldLabel, quiet } from "./styles";
 
-// The fields for a trip's facts (PRD 7.2), shared by the facts form on the
+// The fields for a trip's facts (PRD 7.2), shared by the trip facts drawer on the
 // trip page and the steps of the trip brief.
 
 const months = [
@@ -35,6 +35,22 @@ type Fields = {
   set: (change: Partial<TripFacts>) => void;
 };
 
+/** A native select in the field style, with a chevron that is drawn, not typed. */
+function Select(props: ComponentProps<"select">) {
+  return (
+    <span className="relative mt-1 block">
+      <select
+        {...props}
+        className={`${field} block w-full appearance-none pr-9`}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-3.5 size-2 -translate-y-[70%] rotate-45 border-r-[1.5px] border-b-[1.5px] border-ink/70"
+      />
+    </span>
+  );
+}
+
 /** What is wrong with the fields above it, said as soon as it is (TB-QPL-05). */
 export function Problem({ text }: { text?: string }) {
   return (
@@ -59,9 +75,12 @@ export function FirmnessChoice({
   onChange: (value: Firmness) => void;
 }) {
   return (
-    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-sans text-[14px]">
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-sans text-[15px]">
       {(Object.keys(words) as Firmness[]).map((option) => (
-        <label key={option} className="inline-flex min-h-8 items-center gap-2">
+        <label
+          key={option}
+          className="inline-flex min-h-8 items-center gap-2 pointer-coarse:min-h-11"
+        >
           <input
             type="radio"
             name={name}
@@ -98,13 +117,13 @@ export function WhereFields({
           {facts.cities.map(({ city, nights }, index) => (
             <li
               key={`${cityLabel(city)}-${index}`}
-              className="flex flex-wrap items-end gap-x-4 gap-y-1 rounded-lg bg-card px-4 py-3 shadow-[0_0_0_1px_rgb(29_26_22/0.12)]"
+              className="flex flex-wrap items-end gap-x-4 gap-y-1 rounded-card border border-row-edge bg-card px-4 py-3"
             >
               <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                <span className="block font-serif text-[20px] leading-tight">
+                <span className="block font-serif text-[19px] leading-tight">
                   {city.name}
                 </span>
-                <span className="block font-sans text-[12.5px] text-muted">
+                <span className="block font-sans text-[13px] text-muted">
                   {[city.region, city.country].filter(Boolean).join(", ")}
                 </span>
               </span>
@@ -204,7 +223,7 @@ export function WhenFields({
           />
         </label>
       </div>
-      <p className="mt-4 text-[14px] text-muted">
+      <p className="mt-4 text-[15px] text-muted">
         No dates yet? A length and a rough time of year is enough to start.
       </p>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -223,10 +242,9 @@ export function WhenFields({
         </label>
         <label className={fieldLabel}>
           Around which month
-          <select
+          <Select
             value={facts.timeOfYear ?? ""}
             onChange={(event) => set({ timeOfYear: whole(event.target.value) })}
-            className={fieldControl}
           >
             <option value="">Not sure yet</option>
             {months.map((month, index) => (
@@ -234,7 +252,7 @@ export function WhenFields({
                 {month}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <Problem text={problem} />
@@ -300,7 +318,7 @@ export function BudgetFields({ facts, set }: Fields) {
       </label>
       <label className={fieldLabel}>
         Currency
-        <select
+        <Select
           value={facts.budgetCurrency ?? ""}
           onChange={(event) =>
             set({
@@ -308,17 +326,16 @@ export function BudgetFields({ facts, set }: Fields) {
                 (event.target.value as TripFacts["budgetCurrency"]) || null,
             })
           }
-          className={fieldControl}
         >
           <option value="">Choose</option>
           {CURRENCIES.map((currency) => (
             <option key={currency}>{currency}</option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className={fieldLabel}>
         That is
-        <select
+        <Select
           value={facts.budgetBasis ?? ""}
           onChange={(event) =>
             set({
@@ -326,12 +343,11 @@ export function BudgetFields({ facts, set }: Fields) {
                 (event.target.value as TripFacts["budgetBasis"]) || null,
             })
           }
-          className={fieldControl}
         >
           <option value="">Choose</option>
           <option value="TRIP">for the whole trip</option>
           <option value="DAY">a day</option>
-        </select>
+        </Select>
       </label>
     </div>
   );
@@ -346,7 +362,7 @@ export const PURPOSES = [
 ];
 
 export function PurposeField({ facts, set }: Fields) {
-  // Its own list: the trip facts drawer and the facts form share a page.
+  // Its own list: the trip facts drawer and the brief can share a page.
   const list = useId();
   return (
     <>

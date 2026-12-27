@@ -242,6 +242,8 @@ describe("PlanItinerary", () => {
       /<button[^>]*aria-expanded="false"[^>]*aria-label="Options for Tokyo National Museum"[^>]*>[\s\S]*?<\/button><span id="([^"]+)" hidden=""/,
     );
     expect(tools).not.toBeNull();
+    // The button ends the title line, so it comes before the full-width note.
+    expect(tools!.index).toBeLessThan(html.indexOf("Museum · 2 h (estimate)"));
     // The menus are in the hidden part, out of the row's middle.
     const hidden = html.slice(html.indexOf(`id="${tools![1]}"`));
     expect(hidden).toContain("Move Tokyo National Museum to…");

@@ -19,7 +19,7 @@ import { dayLabel, shortDayLabel, weekdayName } from "./format";
 import { ItineraryRow } from "./itinerary-row";
 import { MoveMenu } from "./move-menu";
 import { RowTools } from "./row-tools";
-import { eyebrow, field, quiet } from "./styles";
+import { stampLabel, field, quiet } from "./styles";
 import { TicketStub } from "./ticket-stub";
 import { WindowRow } from "./window-row";
 
@@ -52,7 +52,7 @@ function TravelLine({
 }) {
   return (
     <p
-      className={`${className} relative py-2 pl-[5.6rem] font-sans text-xs text-muted before:absolute before:inset-y-0 before:left-[2.45rem] before:border-l-[1.5px] before:border-dotted before:border-ink/25`}
+      className={`${className} relative py-2 pl-[5.6rem] font-sans text-[13px] text-muted before:absolute before:inset-y-0 before:left-[2.45rem] before:border-l-[1.5px] before:border-dotted before:border-ink/25`}
     >
       about {leg.minutes} min {meansPhrase[leg.means]}
       {leg.walk && ` · or ${walkWords(leg.walk)} on foot`}
@@ -137,7 +137,7 @@ const dotLook: Record<Dot, string> = {
   open: "size-2 rounded-full shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)]",
   active: "size-2 rounded-full bg-terracotta",
   ticket:
-    "h-2 w-[13px] rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--color-terracotta)]",
+    "h-2 w-[13px] rounded-photo shadow-[inset_0_0_0_1.5px_var(--color-terracotta)]",
 };
 
 const hours = (minutes: number) =>
@@ -221,7 +221,7 @@ export function PlanItinerary({
   return (
     <div data-qa="live-itinerary" className="space-y-4">
       {view.unplaced.length > 0 && (
-        <div className="rounded-lg border-[1.5px] border-dashed border-stamp/50 px-4 py-3">
+        <div className="rounded-photo border-[1.5px] border-dashed border-stamp/50 px-4 py-3">
           <p className="font-sans text-[13px] font-medium text-stamp">
             Still to fit in
           </p>
@@ -229,7 +229,7 @@ export function PlanItinerary({
             {view.unplaced.map((item) => (
               <li key={item.commitmentId}>
                 <span className="[overflow-wrap:anywhere]">{item.title}</span>
-                <span className="block font-sans text-xs text-muted">
+                <span className="block font-sans text-[13px] text-muted">
                   {item.reason}
                 </span>
               </li>
@@ -324,7 +324,7 @@ export function PlanItinerary({
                           if (start) onTransfer(day.day, start);
                         }}
                       >
-                        <label className="font-sans text-xs text-muted">
+                        <label className="font-sans text-[13px] text-muted">
                           Leave at{" "}
                           <input
                             name="start"
@@ -452,18 +452,18 @@ export function PlanItinerary({
                 {preview?.slotId === entry.slotId ? (
                   <div
                     data-qa="pick-preview"
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-[1.5px] border-dashed border-terracotta bg-terracotta/5 py-3 pr-4 pl-4 text-terracotta-deep"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-photo border-[1.5px] border-dashed border-terracotta bg-terracotta/5 py-3 pr-4 pl-4 text-terracotta-deep"
                   >
-                    <span className="w-[3.1rem] shrink-0 font-mono text-sm font-medium tabular-nums">
+                    <span className="w-[3.1rem] shrink-0 font-mono text-[13px] font-medium tabular-nums">
                       {preview.start}
                     </span>
                     <span className="min-w-0 flex-1 font-serif text-[17px] leading-snug italic [overflow-wrap:anywhere]">
                       {preview.name}
                     </span>
-                    <span className="rounded-full border border-terracotta/30 px-2 py-px font-mono text-[10px] font-medium tracking-[0.14em] uppercase">
+                    <span className="rounded-full border border-terracotta/30 px-2 py-px font-mono text-[11px] font-medium tracking-[0.14em] uppercase">
                       Preview
                     </span>
-                    <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[12.5px]">
+                    <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[13px]">
                       {preview.note}
                     </span>
                   </div>
@@ -484,11 +484,6 @@ export function PlanItinerary({
                         : null
                     }
                   >
-                    <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[12.5px] text-muted">
-                      {card && `${kindLabel(card.kind)} · `}
-                      {hours(entry.minutes)}
-                      {entry.minutesEstimated ? " (estimate)" : ""}
-                    </span>
                     <RowTools name={card?.name ?? "this place"}>
                       <button
                         type="button"
@@ -547,6 +542,11 @@ export function PlanItinerary({
                         </>
                       )}
                     </RowTools>
+                    <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[13px] text-muted">
+                      {card && `${kindLabel(card.kind)} · `}
+                      {hours(entry.minutes)}
+                      {entry.minutesEstimated ? " (estimate)" : ""}
+                    </span>
                   </ItineraryRow>
                 ) : (
                   <ItineraryRow
@@ -586,7 +586,7 @@ export function PlanItinerary({
               {/* Every other day folds to one line; its rows stay in the page. */}
               <details open={unfolded} className="group/day">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
-                  <h3 className={`${eyebrow} min-w-0 flex-1`}>
+                  <h3 className={`${stampLabel} min-w-0 flex-1`}>
                     Day {day.day} · {dayLabel(day.date).slice(0, -5)}
                   </h3>
                   <span
@@ -696,7 +696,7 @@ function DayRows({
               data-qa="city-group"
               className="ml-0.5 border-l-[3px] border-terracotta pl-3"
             >
-              <h4 className="mb-2 font-serif text-[22px] leading-tight tracking-[-0.02em]">
+              <h4 className="mb-2 font-serif text-[19px] leading-tight tracking-[-0.02em]">
                 {block.city}
                 {repeated.has(blockIndex) && (
                   <span className="ml-2 font-sans text-[13px] tracking-normal text-terracotta-deep">
@@ -715,7 +715,7 @@ function DayRows({
           <div
             key={block.at[0]}
             data-qa="journey-strip"
-            className="ml-0.5 rounded-xl bg-tint p-3"
+            className="ml-0.5 rounded-photo bg-tint p-3"
           >
             {from !== to && (
               <p className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-medium tracking-[0.12em] text-terracotta-deep uppercase">

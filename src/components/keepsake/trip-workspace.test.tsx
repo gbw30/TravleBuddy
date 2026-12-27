@@ -108,6 +108,16 @@ describe("a day named in the conversation", () => {
   });
 });
 
+describe("an empty shelf", () => {
+  it("is left out, and the pace sits with the itinerary", () => {
+    const html = show(plan("d1-morning", []));
+    expect(html).not.toContain("Nothing saved yet");
+    expect(html.indexOf("Pace of the days")).toBeGreaterThan(
+      html.indexOf('id="itinerary-sheet"'),
+    );
+  });
+});
+
 describe("what the plan still needs, while the conversation asks", () => {
   const blocked = {
     ...plan("d1-morning", []),

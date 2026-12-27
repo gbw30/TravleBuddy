@@ -9,6 +9,7 @@ import {
   webkit,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -27,7 +28,7 @@ import { isMovement, onlyColourDiffers, type Look } from "./rules";
 //
 // It needs a local server started with FAIR_USE_LIMITS=off, PLACE_PROVIDER_MODE=mock, AI_MODE=off
 // and the development sign-in. It signs in as the development user, resets
-// that user's profile, and deletes the trips it makes (four per browser).
+// that user's profile, and deletes the trips it makes (seven per browser).
 
 const base = process.argv[2] ?? "http://localhost:3100";
 const out = process.argv[3] ?? "docs/quality/design-checks.md";
@@ -44,6 +45,10 @@ const INIT = `
   window.__name = (fn) => fn;
   window.__fly = 0;
   window.__stamps = 0;
+  // Next's development badge is not the product, and in Firefox Tab cannot leave it.
+  new MutationObserver(() => {
+    document.querySelectorAll("nextjs-portal").forEach((node) => node.remove());
+  }).observe(document, { childList: true, subtree: true });
   const animate = Element.prototype.animate;
   Element.prototype.animate = function (...args) {
     if (this.dataset && this.dataset.qa === "pick-flyer") window.__fly += 1;
@@ -79,6 +84,8 @@ type Data = {
   /** A guided trip waiting on "when", and one of two cities on "nights". */
   askingWhen: string;
   askingNights: string;
+  /** Started and left empty: Home folds it into its drafts line. */
+  draft: string;
 };
 type Screen = {
   name: string;
@@ -560,8 +567,24 @@ async function keyboardRow(page: Page, screen: string): Promise<Row> {
   await page.evaluate(() =>
     (document.activeElement as HTMLElement | null)?.blur(),
   );
-  for (let press = 0; press < Math.min(controls.length + 20, 260); press += 1) {
-    await page.keyboard.press("Tab");
+  const presses = Math.min(controls.length + 20, 260);
+  // Headless Firefox does not wrap Tab from the last control round to the
+  // first, so what a sweep begun mid-page has not reached is walked back to
+  // with Shift+Tab.
+  for (let press = 0; press < presses * 2; press += 1) {
+    if (
+      press === presses &&
+      controls.every(
+        (item) =>
+          reached.has(item.kb) ||
+          controls.some(
+            (other) =>
+              other.group === item.group && item.group && reached.has(other.kb),
+          ),
+      )
+    )
+      break;
+    await page.keyboard.press(press < presses ? "Tab" : "Shift+Tab");
     const at = await page.evaluate(focusNow);
     if (!at || at.say.startsWith("nextjs-portal")) continue;
     if (at.kb) reached.add(at.kb);
@@ -723,22 +746,254 @@ async function phoneRows(
       screen.name,
       "Touch targets are at least 24 by 24 px",
       "TB-DSN-04",
-      controls
-        .filter(
-          (item) =>
-            !item.inline &&
-            !item.native &&
-            item.box.width > 2 &&
-            (item.box.width < 24 || item.box.height < 24),
-        )
-        .map(
-          (item) =>
-            `${item.say} is ${Math.round(item.box.width)} by ${Math.round(item.box.height)}`,
-        ),
+      smallTargets(controls),
       `${controls.length} controls, none too small`,
     ),
   );
+  if (screen.cards) rows.push(await phoneItineraryRow(page, screen.name));
   return rows;
+}
+
+/** On a phone the itinerary, with the pace of the days, is folded behind its bar. */
+async function phoneItineraryRow(page: Page, screen: string): Promise<Row> {
+  await page.locator("[data-qa='itinerary-toggle']").click();
+  const problems: string[] = [];
+  const pace = page.getByRole("button", { name: "Relaxed", exact: true });
+  if (!(await pace.isVisible())) {
+    problems.push("the opened itinerary shows no pace of the days");
+  }
+  for (const size of [NARROW, PHONE]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(250);
+    const found = await page.evaluate(scanWidth);
+    if (found.scroll > found.width + 1) {
+      problems.push(
+        `at ${size.width} px the page is ${found.scroll} px wide: ${found.wide.join(", ")}`,
+      );
+    }
+    const { controls } = await page.evaluate(scanControls, CONTROLS);
+    problems.push(...smallTargets(controls));
+  }
+  return row(
+    screen,
+    "The itinerary, opened from its bar, holds the pace and fits 390 and 320 px",
+    "TB-DSN-04",
+    problems,
+    "no sideways scrolling and no control under 24 by 24 px",
+  );
+}
+
+/** Controls under 24 by 24 px; a link in a line of text and a native box are let be. */
+const smallTargets = (
+  controls: ReturnType<typeof scanControls>["controls"],
+): string[] =>
+  controls
+    .filter(
+      (item) =>
+        !item.inline &&
+        !item.native &&
+        item.box.width > 2 &&
+        (item.box.width < 24 || item.box.height < 24),
+    )
+    .map(
+      (item) =>
+        `${item.say} is ${Math.round(item.box.width)} by ${Math.round(item.box.height)}`,
+    );
+
+/**
+ * Actions folded behind a button or a line: Enter opens it, Tab reaches what
+ * is inside, and the page still fits a phone with it open.
+ */
+async function foldedRows(
+  page: Page,
+  screen: string,
+  path: string,
+  what: string,
+  opener: Locator,
+  inside: ["button" | "link", RegExp][],
+  escapes = false,
+): Promise<Row[]> {
+  const opens = `${what} opens with Enter, and Tab reaches what is inside`;
+  const fits = `${what}, opened, fits 390 and 320 px`;
+  await open(page, path);
+  if ((await opener.count()) === 0) {
+    return [
+      row(screen, opens, "TB-DSN-05", [`${what} is not on the page`], ""),
+    ];
+  }
+  await opener.first().focus();
+  await page.keyboard.press("Enter");
+  const problems: string[] = [];
+  // The button's or the summary's parent holds what it opens.
+  const box = opener.first().locator("..");
+  for (const [role, name] of inside) {
+    if (!(await box.getByRole(role, { name }).first().isVisible())) {
+      problems.push(`Enter did not show the ${role} ${name.source}`);
+    }
+  }
+  const walked = await keyboardRow(page, screen);
+  if (!walked.ok) problems.push(walked.detail);
+  // A menu closes when focus leaves it, as the Tab sweep just did; a details stays open.
+  if ((await opener.first().getAttribute("aria-expanded")) === "false") {
+    await opener.first().focus();
+    await page.keyboard.press("Enter");
+  }
+
+  const phone: string[] = [];
+  for (const size of [PHONE, NARROW]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(250);
+    const found = await page.evaluate(scanWidth);
+    if (found.scroll > found.width + 1) {
+      phone.push(
+        `at ${size.width} px the page is ${found.scroll} px wide: ${found.wide.join(", ")}`,
+      );
+    }
+    const { controls } = await page.evaluate(scanControls, CONTROLS);
+    phone.push(...smallTargets(controls));
+  }
+  await page.setViewportSize(DESKTOP);
+
+  if (escapes) {
+    await box.getByRole(inside[0][0], { name: inside[0][1] }).first().focus();
+    await page.keyboard.press("Escape");
+    if (
+      !(await opener.first().evaluate((el) => el === document.activeElement)) ||
+      (await opener.first().getAttribute("aria-expanded")) !== "false"
+    ) {
+      problems.push("Escape did not close it onto its button");
+    }
+  }
+  return [
+    row(screen, opens, "TB-DSN-05", problems, walked.detail),
+    row(
+      screen,
+      fits,
+      "TB-DSN-04",
+      phone,
+      "no sideways scrolling and no control under 24 by 24 px",
+    ),
+  ];
+}
+
+/** The trip's "More actions" menu, and Home's rows and drafts. */
+async function foldedActions(page: Page, data: Data): Promise<Row[]> {
+  const summary = (text: RegExp) =>
+    page.locator("main summary").filter({ hasText: text });
+  return [
+    ...(await foldedRows(
+      page,
+      "Trip",
+      `/trips/${data.guided}`,
+      "The More actions menu",
+      page.getByRole("button", { name: /^More actions for / }),
+      [
+        ["link", /^Open the trip brief$/],
+        ["button", /^(Mark the plan as finished|Reopen the plan)$/],
+        ["button", /^Rename /],
+        ["button", /^Archive /],
+        ["button", /^Delete /],
+      ],
+      true,
+    )),
+    ...(await foldedRows(
+      page,
+      "Home",
+      "/home",
+      "A trip row's More line",
+      summary(/^More for /),
+      [
+        ["button", /^Rename /],
+        ["button", /^Archive /],
+        ["button", /^Delete /],
+      ],
+    )),
+    ...(await foldedRows(
+      page,
+      "Home",
+      "/home",
+      "The drafts line",
+      summary(/drafts? not started$/),
+      [
+        ["link", /^Draft \d+$/],
+        ["button", /^Rename Draft \d+$/],
+        ["button", /^Archive Draft \d+$/],
+        ["button", /^Delete Draft \d+$/],
+      ],
+    )),
+  ];
+}
+
+/**
+ * Signing out asks first, in a dialog of the site's own. Sign out inside it is
+ * never pressed, so the walk stays signed in.
+ */
+async function signOutDialog(page: Page): Promise<Row> {
+  await open(page, "/home");
+  const opener = page
+    .locator("header")
+    .getByRole("button", { name: "Sign out" });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Sign out of TravleBuddy?",
+  });
+  const problems: string[] = [];
+  if (!(await dialog.isVisible())) {
+    problems.push("Enter on Sign out opened no dialog");
+  } else {
+    const reached = new Set<string>();
+    // Forwards, then back: headless Firefox does not wrap Tab inside a dialog.
+    for (let press = 0; press < 8; press += 1) {
+      await page.keyboard.press(press < 4 ? "Tab" : "Shift+Tab");
+      const name = await page.evaluate(() =>
+        document.activeElement?.closest("dialog[open]")
+          ? (document.activeElement.textContent?.trim() ?? "")
+          : "",
+      );
+      if (!name) continue;
+      reached.add(name);
+      let ring = false;
+      for (let look = 0; look < 5 && !ring; look += 1) {
+        await page.waitForTimeout(200);
+        ring = (await page.evaluate(focusNow))?.ring ?? false;
+      }
+      if (!ring) problems.push(`no visible focus on “${name}”`);
+    }
+    for (const name of ["Sign out", "Stay"]) {
+      if (!reached.has(name)) problems.push(`Tab did not reach “${name}”`);
+    }
+    for (const size of [PHONE, NARROW]) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(250);
+      const found = await page.evaluate(scanWidth);
+      if (found.scroll > found.width + 1) {
+        problems.push(
+          `at ${size.width} px the page is ${found.scroll} px wide: ${found.wide.join(", ")}`,
+        );
+      }
+      const { controls } = await page.evaluate(
+        scanControls,
+        "dialog[open] button",
+      );
+      problems.push(...smallTargets(controls));
+    }
+    await page.setViewportSize(DESKTOP);
+    await page.keyboard.press("Escape");
+    if (
+      (await dialog.isVisible()) ||
+      !(await opener.evaluate((el) => el === document.activeElement))
+    ) {
+      problems.push("Escape did not close the dialog onto Sign out");
+    }
+  }
+  return row(
+    "Sign out",
+    "The sign-out question is walked with the keyboard, fits a phone and Escape keeps you signed in",
+    "TB-DSN-05",
+    problems,
+    "Enter opens it, Tab reaches Sign out and Stay, and Escape returns to the header",
+  );
 }
 
 /** The trip page with cards: what moves, with motion on or asked off. */
@@ -1145,6 +1400,9 @@ async function setUp(call: Call): Promise<Data> {
     return { id, change };
   };
 
+  // Made first, so every other trip is newer and Home does not lead with it.
+  const draft = await trip("GUIDED", []);
+
   // A trip planned in conversation: a ticket, a booking, answers, one pick.
   const guided = await trip("GUIDED", [
     {
@@ -1293,6 +1551,7 @@ async function setUp(call: Call): Promise<Data> {
     drawer: drawer.id,
     askingWhen: askingWhen.id,
     askingNights: askingNights.id,
+    draft: draft.id,
   };
 }
 
@@ -1428,8 +1687,9 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
   const strayed: string[] = [];
   const names: string[] = [];
   // The calendar alone holds a button for each day of the month.
-  for (let step = 0; step < 100; step += 1) {
-    await page.keyboard.press("Tab");
+  // Forwards, then back: headless Firefox does not wrap Tab inside a dialog.
+  for (let step = 0; step < 200; step += 1) {
+    await page.keyboard.press(step < 100 ? "Tab" : "Shift+Tab");
     const where = await page.evaluate(() => {
       const active = document.activeElement;
       if (!active || active === document.body)
@@ -2083,6 +2343,8 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   for (const screen of screens) {
     rows.push(...(await screenRows(desktop.page, screen, admin, data)));
   }
+  rows.push(...(await foldedActions(desktop.page, data)));
+  rows.push(await signOutDialog(desktop.page));
   rows.push(...(await keyboardActions(desktop.page, admin, data)));
   rows.push(...(await dragMove(desktop.page, admin, data)));
   rows.push(...(await checkItYourself(desktop.page, admin, data)));
@@ -2181,6 +2443,7 @@ async function main() {
           await admin("delete", `/trips/${data.drawer}`);
           await admin("delete", `/trips/${data.askingWhen}`);
           await admin("delete", `/trips/${data.askingNights}`);
+          await admin("delete", `/trips/${data.draft}`);
         }
       }
     }

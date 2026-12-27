@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import {
   TICKET_MODES,
@@ -13,18 +18,16 @@ import {
 import { callApi } from "@/lib/trip-api";
 
 import { Stamp } from "./day-stamp";
-import { NoteChip } from "./note-chip";
-import { ProgressSteps } from "./progress-steps";
 import {
   button,
-  buttonArrow,
   buttonLarge,
-  eyebrow,
+  cardTitle,
+  fieldLabel,
   fieldLarge,
   lift,
   pageTitle,
   quiet,
-  sectionTitle,
+  stampLabel,
 } from "./styles";
 import { TicketStub } from "./ticket-stub";
 
@@ -57,13 +60,50 @@ const typeWord: Record<TicketInput["mode"], string> = {
   BUS: "Bus",
   FERRY: "Ferry",
 };
-const label =
-  "block font-mono text-[10.5px] tracking-[0.14em] text-muted uppercase";
-const input = `${fieldLarge} mt-1.5 block h-12 w-full tracking-normal normal-case`;
+const input = `${fieldLarge} mt-1.5 block h-12 w-full`;
 // Blocks arrive one after another, in reading order.
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
-const miniPrint =
-  "absolute w-[92px] rounded-[3px] bg-card p-[5px] pb-[17px] shadow-[0_6px_14px_rgb(29_26_22/0.18)]";
+const slip =
+  "absolute top-4 left-1/2 block w-[256px] -translate-x-1/2 rounded-photo bg-card p-3 shadow-print";
+const answer =
+  "rounded-full px-2.5 py-0.5 shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)]";
+
+/** What each way gives you, in small: a question to answer, or a built day. */
+const outcome: Record<Way, ReactNode> = {
+  together: (
+    <span className={`${slip} -rotate-2`}>
+      <span className="block font-serif text-[17px] leading-tight italic">
+        How full should a day be?
+      </span>
+      <span className="mt-3 flex flex-wrap gap-1.5 text-[13px]">
+        <span className="rounded-full bg-ink px-2.5 py-0.5 text-paper">
+          Relaxed
+        </span>
+        <span className={answer}>In between</span>
+        <span className={answer}>Full</span>
+      </span>
+    </span>
+  ),
+  brief: (
+    <span className={`${slip} rotate-2`}>
+      {[
+        ["09:30", "Meiji Jingu"],
+        ["13:00", "Yanaka Ginza"],
+        ["17:00", "Senso-ji"],
+      ].map(([time, place]) => (
+        <span
+          key={time}
+          className="flex items-baseline gap-3 border-b border-ink/10 py-1 last:border-b-0"
+        >
+          <span className="font-mono text-[11px] text-muted tabular-nums">
+            {time}
+          </span>
+          <span className="font-serif text-[15px]">{place}</span>
+        </span>
+      ))}
+    </span>
+  ),
+};
 
 /**
  * The start of a trip: tickets already held, then how to plan (PRD 5). With
@@ -118,33 +158,63 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
   }
 
   return (
-    <div className="grid items-start gap-16 py-10 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-20 lg:py-14">
+    <div className="grid items-start gap-16 py-8 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-20 lg:py-14">
       <div className="min-w-0">
-        <NoteChip label="New trip" style={rise(0)}>
-          Two questions · about a minute
-        </NoteChip>
-        <h1 className={`rise mt-6 ${pageTitle}`} style={rise(1)}>
-          Where to <em>next?</em>
+        <h1 id="plan-heading" className={`rise ${pageTitle}`} style={rise(0)}>
+          How would you like to <em>plan?</em>
         </h1>
         <p
-          className="rise mt-5 max-w-[31rem] text-lg text-ink/75"
-          style={rise(2)}
+          className="rise mt-4 text-[17px] text-pretty text-ink/75"
+          style={rise(1)}
         >
-          Nothing here is final. You can change your mind at any point, and I
-          will rebuild around it.
+          Both end in the same place: an itinerary you can keep changing.
         </p>
 
-        <ProgressSteps
-          steps={["Tickets", "How to plan", "Begin"]}
-          current={1}
-          className="rise mt-10"
-          style={rise(3)}
-        />
+        <div
+          role="radiogroup"
+          aria-labelledby="plan-heading"
+          className="rise mt-6 grid gap-4 sm:grid-cols-2"
+          style={rise(2)}
+        >
+          {(Object.keys(ways) as Way[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={way === key}
+              onClick={() => setWay(key)}
+              className={`group/choice relative flex flex-col overflow-hidden rounded-card border border-row-edge bg-card text-left shadow-sheet active:scale-[0.98] aria-checked:border-ink aria-checked:ring-2 aria-checked:ring-ink ${lift}`}
+            >
+              <span
+                aria-hidden
+                className="absolute top-3.5 right-3.5 z-[2] grid size-6 place-items-center rounded-full bg-card text-[13px] text-paper shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)] transition-colors duration-150 group-aria-checked/choice:bg-ink group-aria-checked/choice:shadow-none"
+              >
+                ✓
+              </span>
+              <span
+                aria-hidden
+                className="relative block h-32 shrink-0 overflow-hidden bg-tint"
+              >
+                {outcome[key]}
+              </span>
+              <span className="block flex-1 px-5 pt-4">
+                <span className={`block ${cardTitle}`}>{ways[key].title}</span>
+                <span className="mt-2 block text-[15px] leading-normal text-ink/75">
+                  {ways[key].text}
+                </span>
+              </span>
+              <span className="mx-5 mt-3 block border-t border-ink/10 pt-3 pb-4 text-[13px] text-muted">
+                <span className="font-medium text-ink">{ways[key].time}</span> ·{" "}
+                {ways[key].note}
+              </span>
+            </button>
+          ))}
+        </div>
 
         <section
           aria-label="Your tickets"
-          className="rise mt-6 rounded-xl bg-card shadow-[0_0_0_1px_rgb(29_26_22/0.12)]"
-          style={rise(4)}
+          className="rise mt-5 rounded-sheet border border-row-edge bg-card shadow-sheet"
+          style={rise(3)}
         >
           <div className="flex items-center gap-3.5 px-[18px] py-3 text-[15px]">
             <span className="font-medium">Tickets</span>
@@ -202,15 +272,15 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
               {/* Shaped like a boarding pass: the form on the left, what it becomes on the right. */}
               <form
                 onSubmit={addTicket}
-                className="mt-5 grid rounded-2xl bg-paper/60 shadow-[inset_0_0_0_1px_rgb(29_26_22/0.12)] md:grid-cols-[minmax(0,1fr)_210px]"
+                className="mt-5 grid rounded-card bg-paper/60 shadow-[inset_0_0_0_1px_rgb(29_26_22/0.12)] md:grid-cols-[minmax(0,1fr)_210px]"
               >
                 <div className="grid gap-4 p-5 sm:grid-cols-2">
-                  <fieldset className="flex w-fit gap-1 rounded-full bg-tint p-1 sm:col-span-2">
+                  <fieldset className="flex w-fit max-w-full flex-wrap gap-1 rounded-panel bg-tint p-1 sm:col-span-2">
                     <legend className="sr-only">Kind of ticket</legend>
                     {TICKET_MODES.map((type, index) => (
                       <label
                         key={type}
-                        className="cursor-pointer rounded-full px-3.5 py-1.5 text-[13.5px] text-ink/75 transition-colors duration-150 has-checked:bg-card has-checked:font-medium has-checked:text-ink has-checked:shadow-[0_1px_3px_rgb(29_26_22/0.14)] has-focus-visible:outline-2 has-focus-visible:outline-terracotta"
+                        className="cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] text-ink/75 pointer-coarse:py-3 transition-colors duration-150 has-checked:bg-card has-checked:font-medium has-checked:text-ink has-checked:shadow-print has-focus-visible:outline-2 has-focus-visible:outline-terracotta"
                       >
                         <input
                           type="radio"
@@ -223,11 +293,11 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                       </label>
                     ))}
                   </fieldset>
-                  <label className={label}>
+                  <label className={fieldLabel}>
                     From
                     <input name="from" required className={input} />
                   </label>
-                  <label className={label}>
+                  <label className={fieldLabel}>
                     To
                     <input
                       name="to"
@@ -239,7 +309,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                       }
                     />
                   </label>
-                  <label className={label}>
+                  <label className={fieldLabel}>
                     Leaves on
                     <input
                       name="departDate"
@@ -248,7 +318,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                       className={input}
                     />
                   </label>
-                  <label className={label}>
+                  <label className={fieldLabel}>
                     Leaves at
                     <input
                       name="departTime"
@@ -257,7 +327,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                       className={input}
                     />
                   </label>
-                  <label className={label}>
+                  <label className={fieldLabel}>
                     Arrives on
                     <input
                       name="arriveDate"
@@ -266,7 +336,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                       className={input}
                     />
                   </label>
-                  <label className={label}>
+                  <label className={fieldLabel}>
                     Arrives at
                     <input
                       name="arriveTime"
@@ -279,7 +349,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                       }
                     />
                   </label>
-                  <label className={`${label} sm:col-span-2`}>
+                  <label className={`${fieldLabel} sm:col-span-2`}>
                     Flight or train number · optional
                     <input
                       name="reference"
@@ -292,7 +362,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                   </label>
                 </div>
                 <div className="flex flex-col gap-4 border-t border-dashed border-ink/15 p-5 md:border-t-0 md:border-l">
-                  <p className={eyebrow}>On your itinerary</p>
+                  <p className={stampLabel}>On your itinerary</p>
                   <p aria-live="polite">
                     <span className="block font-serif text-[40px] leading-none tracking-[-0.02em]">
                       {draft.time || "--:--"}
@@ -318,131 +388,28 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
           )}
         </section>
 
-        <section
-          aria-labelledby="plan-heading"
-          className="rise mt-10"
-          style={rise(5)}
-        >
-          <p className={eyebrow}>Question 2 of 2</p>
-          <h2 id="plan-heading" className={`mt-2.5 ${sectionTitle}`}>
-            How would you like to <em>plan?</em>
-          </h2>
-          <p className="mt-2.5 text-[16.5px] text-muted">
-            Both end in the same place: an itinerary you can keep changing.
-          </p>
-          <div
-            role="radiogroup"
-            aria-labelledby="plan-heading"
-            className="mt-7 grid gap-[18px] sm:grid-cols-2"
-          >
-            {(Object.keys(ways) as Way[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={way === key}
-                onClick={() => setWay(key)}
-                className={`group/choice relative overflow-hidden rounded-2xl bg-card text-left shadow-[0_0_0_1px_rgb(29_26_22/0.12),var(--shadow-sheet)] active:scale-[0.98] aria-checked:shadow-[0_0_0_2px_var(--color-ink),var(--shadow-sheet)] ${lift}`}
-              >
-                {key === "together" && (
-                  <span className="absolute top-3.5 left-3.5 z-[2] rounded-full bg-ink px-2.5 py-1.5 font-mono text-[10px] tracking-[0.1em] text-paper uppercase">
-                    Best for a first trip
-                  </span>
-                )}
-                <span
-                  aria-hidden
-                  className="absolute top-3.5 right-3.5 z-[2] grid size-6 place-items-center rounded-full bg-card text-xs text-paper shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)] transition-colors duration-150 group-aria-checked/choice:bg-ink group-aria-checked/choice:shadow-none"
-                >
-                  ✓
-                </span>
-                <span
-                  aria-hidden
-                  className="relative block h-[156px] overflow-hidden bg-tint"
-                >
-                  {key === "together" ? (
-                    ["meiji-jingu", "senso-ji", "nezu-shrine"].map(
-                      (photo, index) => (
-                        <span
-                          key={photo}
-                          className={`${miniPrint} ${["top-[38px] left-[calc(50%-124px)] -rotate-[7deg]", "top-6 left-[calc(50%-46px)] z-[1]", "top-10 left-[calc(50%+32px)] rotate-6"][index]}`}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element -- static sample photos */}
-                          <img
-                            src={`/prototype/photos/${photo}.jpg`}
-                            alt=""
-                            className="aspect-[4/3] w-full rounded-[1px] object-cover"
-                          />
-                        </span>
-                      ),
-                    )
-                  ) : (
-                    <span className="absolute top-[22px] left-1/2 grid w-[200px] -translate-x-1/2 -rotate-2 gap-2 rounded-lg bg-card p-3.5 shadow-[0_6px_14px_rgb(29_26_22/0.16)]">
-                      <span className="h-4 w-[55%] rounded bg-tint" />
-                      <span className="h-4 rounded shadow-[inset_0_0_0_1px_rgb(29_26_22/0.12)]" />
-                      <span className="h-4 rounded bg-tint" />
-                      <span className="h-4 rounded border border-dashed border-ink/25" />
-                      <span className="h-4 w-4/5 rounded bg-tint" />
-                    </span>
-                  )}
-                </span>
-                <span className="block px-6 pt-[22px]">
-                  <span className="block font-serif text-[29px] leading-[1.05] tracking-[-0.02em]">
-                    {ways[key].title}
-                  </span>
-                  <span className="mt-2.5 block text-[15px] leading-normal text-ink/75">
-                    {ways[key].text}
-                  </span>
-                </span>
-                <span className="mx-6 mt-[18px] flex items-center gap-2 border-t border-ink/12 pt-3.5 pb-[18px] text-[13px] text-muted">
-                  <span>
-                    <span className="font-medium text-ink">
-                      {ways[key].time}
-                    </span>{" "}
-                    · {ways[key].note}
-                  </span>
-                  <span
-                    aria-hidden
-                    className="ml-auto grid size-[30px] shrink-0 place-items-center rounded-full text-ink shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.25)] transition-colors duration-150 group-hover/choice:bg-ink group-hover/choice:text-paper group-hover/choice:shadow-none group-aria-checked/choice:bg-ink group-aria-checked/choice:text-paper group-aria-checked/choice:shadow-none"
-                  >
-                    →
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <p className="mt-5 text-[13px] text-muted">
-            Coming later: start from a template, or build on someone else’s
-            trip.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            {sample ? (
-              <Link href={sample[way]} className={buttonLarge}>
-                {ways[way].go}
-                <span aria-hidden className={buttonArrow}>
-                  →
-                </span>
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled={starting}
-                onClick={begin}
-                className={buttonLarge}
-              >
-                {starting ? "Starting your trip…" : ways[way].go}
-                <span aria-hidden className={buttonArrow}>
-                  →
-                </span>
-              </button>
-            )}
-            <Link href={sample?.back ?? "/home"} className={quiet}>
-              Back
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+          {sample ? (
+            <Link href={sample[way]} className={buttonLarge}>
+              {ways[way].go}
             </Link>
-          </div>
-          <p role="alert" className="mt-3 text-[15px] text-stamp">
-            {problem}
-          </p>
-        </section>
+          ) : (
+            <button
+              type="button"
+              disabled={starting}
+              onClick={begin}
+              className={buttonLarge}
+            >
+              {starting ? "Starting your trip…" : ways[way].go}
+            </button>
+          )}
+          <Link href={sample?.back ?? "/home"} className={quiet}>
+            Back
+          </Link>
+        </div>
+        <p role="alert" className="mt-3 text-[15px] text-stamp">
+          {problem}
+        </p>
       </div>
 
       {/* Keepsakes beside the questions: a print, a postmark and a postcard waiting to be written. */}
@@ -466,19 +433,22 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
           <circle cx="470" cy="150" r="54" />
           <path d="M20 600C140 470 300 440 520 520" strokeDasharray="3 7" />
         </svg>
-        <div className="absolute top-2 left-14 w-[330px] rotate-[2.5deg] rounded-[4px] bg-card p-2.5 shadow-print">
+        <div className="absolute top-2 left-14 w-[330px] rotate-[2.5deg] rounded-photo bg-card p-2.5 shadow-print">
           {/* eslint-disable-next-line @next/next/no-img-element -- static sample photos */}
           <img
             src="/prototype/photos/alfama-tram.jpg"
             alt=""
-            className="aspect-[3/3.7] w-full rounded-[2px] object-cover outline outline-1 -outline-offset-1 outline-black/10"
+            className="aspect-[3/3.3] w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10"
           />
+          <p className="mt-1.5 text-right text-[11px] text-muted">
+            Photo: Sonse, CC BY 2.0
+          </p>
         </div>
         <span className="absolute top-[430px] -right-3 rotate-[14deg]">
           <Stamp label="PAR AVION" spoken="" />
         </span>
-        <div className="absolute bottom-6 left-0 w-[300px] -rotate-[4deg] rounded-[4px] bg-stamp-paper px-6 pt-6 pb-8 shadow-print">
-          <span className="absolute top-[18px] right-[18px] grid h-[62px] w-[52px] place-items-center rounded-[2px] border-[1.5px] border-dashed border-ink/30 text-center font-mono text-[7.5px] leading-snug tracking-[0.1em] text-muted">
+        <div className="absolute bottom-6 left-0 w-[300px] -rotate-[4deg] rounded-photo bg-stamp-paper px-6 pt-6 pb-8 shadow-print">
+          <span className="absolute top-[18px] right-[18px] grid h-[62px] w-[52px] place-items-center rounded-photo border-[1.5px] border-dashed border-ink/30 text-center font-mono text-[11px] leading-snug text-muted">
             PLACE STAMP HERE
           </span>
           <p className="font-serif text-[28px] leading-[1.12] italic">
@@ -486,7 +456,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
             <br />
             starts here.
           </p>
-          <span className="mt-[18px] block h-px w-[62%] bg-ink/12 shadow-[0_14px_0_rgb(29_26_22/0.12),0_28px_0_rgb(29_26_22/0.12)]" />
+          <span className="mt-4 block h-7 w-[62%] border-y border-ink/10 bg-[linear-gradient(var(--color-row-edge),var(--color-row-edge))] bg-[length:100%_1px] bg-center bg-no-repeat" />
         </div>
       </aside>
     </div>

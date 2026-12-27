@@ -42,7 +42,8 @@ export function Postcard({
       <button
         type="button"
         aria-pressed={flipped}
-        aria-label={`${place.name}. Flip card`}
+        // The name carries the visible cue, so voice control can say it (WCAG 2.5.3).
+        aria-label={`${place.name}. ${flipped ? "Turn back" : "Turn over for why"}. Flip card`}
         aria-describedby={flipped ? backId : frontId}
         onClick={() => setFlipped((value) => !value)}
         className="block w-full flex-1 cursor-pointer text-left text-ink [perspective:1000px]"

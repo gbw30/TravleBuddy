@@ -35,18 +35,32 @@ import {
 import {
   buttonLarge,
   buttonSecond,
+  cardTitle,
   chip,
   eyebrow,
   field,
+  pageTitle,
+  panel,
   quiet,
   quietLarge,
 } from "./styles";
 import { TripCommitments } from "./trip-commitments";
 
-const legend = "font-serif text-[21px] leading-tight";
+const legend = cardTitle;
 const aside = "mt-1 font-sans text-[13px] text-muted";
-const sheet =
-  "rounded-lg bg-card px-4 py-3 shadow-[0_0_0_1px_rgb(29_26_22/0.12)]";
+const sheet = "rounded-card border border-row-edge bg-card px-4 py-3";
+// Reading size for every field on the brief; 16 px on touch so an iPhone does not zoom.
+const readable =
+  "[&_:is(input,select,textarea)]:min-h-11 [&_:is(input,select,textarea)]:text-[15px] pointer-coarse:[&_:is(input,select,textarea)]:text-base";
+
+/** Each step's question, the one headline on the screen. */
+const HEADLINES = [
+  ["Where, when and", "who?"],
+  ["What is already", "booked?"],
+  ["What shapes", "this trip?"],
+  ["How do you like to", "travel?"],
+  ["Have I got this", "right?"],
+] as const;
 
 type Group = "where" | "when" | "who";
 const GROUP_OF: Record<BriefProblem["field"], Group> = {
@@ -233,6 +247,8 @@ export function BriefSteps({
     );
   }
 
+  const last = BRIEF_STEPS.length - 1;
+
   async function go(target: number) {
     if (busy || !(await save())) return;
     // Only step 1 is required, and nothing after it opens without it.
@@ -293,28 +309,45 @@ export function BriefSteps({
     router.push(`/trips/${brief.tripId}`);
   }
 
-  const last = BRIEF_STEPS.length - 1;
-
   return (
-    <div data-qa="trip-brief" data-ready={ready}>
+    <div data-qa="trip-brief" data-ready={ready} className="max-w-[640px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <p className={`${eyebrow} [overflow-wrap:anywhere]`}>
+          Quick plan · {brief.title}
+        </p>
+        {/* Saves first: nothing else on the site edits cities or firmness. */}
+        <button
+          type="button"
+          className={quiet}
+          disabled={busy}
+          onClick={async () => {
+            if (await save()) router.push(`/trips/${brief.tripId}`);
+          }}
+        >
+          Back to the trip
+        </button>
+      </div>
       <p
         ref={marker}
         tabIndex={-1}
         data-qa="brief-progress"
-        className={`${eyebrow} outline-none`}
+        className={`${eyebrow} mt-6 outline-none`}
       >
         Step {step + 1} of {BRIEF_STEPS.length}: {BRIEF_STEPS[step]}
       </p>
-      <div aria-hidden className="mt-2 flex gap-1">
-        {BRIEF_STEPS.map((name, index) => (
-          <span
-            key={name}
-            className={`h-[3px] flex-1 rounded-full ${index <= step ? "bg-ink" : "bg-ink/12"}`}
-          />
-        ))}
-      </div>
+      <h1 className={`mt-2 ${pageTitle}`}>
+        {HEADLINES[step]![0]} <em>{HEADLINES[step]![1]}</em>
+      </h1>
+      {step === 0 && (
+        <p className="mt-4 text-[17px] text-ink/80">
+          Only the first step is needed. I fill the rest from what I remember,
+          and tell you what I assumed.
+        </p>
+      )}
 
-      <div className="mt-8 space-y-9">
+      <div
+        className={`mt-8 space-y-9 ${readable} ${step === last ? "" : `${panel} p-5 sm:p-8`}`}
+      >
         {step === 0 && (
           <>
             <Question asks="Where are you going?">
@@ -478,7 +511,7 @@ export function BriefSteps({
                       Edit<span className="sr-only"> {part.title}</span>
                     </button>
                   </div>
-                  <ul className="mt-2 space-y-1 text-[15.5px]">
+                  <ul className="mt-2 space-y-1 text-[15px]">
                     {part.lines.map((line) => (
                       <li key={line}>{line}</li>
                     ))}
@@ -522,7 +555,7 @@ export function BriefSteps({
                             key={`${item.topic}-${item.value}`}
                             className={`${sheet} flex flex-wrap items-center justify-between gap-x-4 gap-y-1`}
                           >
-                            <span className="text-[15.5px]">
+                            <span className="text-[15px]">
                               {item.name}: {item.label}
                             </span>
                             {item.inUse ? (
@@ -569,7 +602,7 @@ export function BriefSteps({
                         I could not turn this into an answer, so it does not
                         affect suggestions yet.
                       </p>
-                      <ul className="mt-2 space-y-1 text-[15.5px]">
+                      <ul className="mt-2 space-y-1 text-[15px]">
                         {brief.said.unused.map((sentence) => (
                           <li key={sentence}>“{sentence}”</li>
                         ))}
@@ -577,7 +610,7 @@ export function BriefSteps({
                     </div>
                   )}
                   {brief.said.allergies.length > 0 && (
-                    <p className="text-[15.5px]">
+                    <p className="text-[15px]">
                       An allergy holds for every trip, so it belongs on your
                       profile: {brief.said.allergies.join(", ")}.{" "}
                       <Link href="/profile" className={quiet}>
@@ -594,7 +627,7 @@ export function BriefSteps({
 
       <p
         role="status"
-        className={`mt-6 min-h-5 font-sans text-[14px] ${failure ? "text-stamp" : "text-ink"}`}
+        className={`mt-6 min-h-5 font-sans text-[15px] ${failure ? "text-stamp" : "text-ink"}`}
       >
         {failure ?? moved}
       </p>
@@ -630,7 +663,7 @@ export function BriefSteps({
         )}
         <button
           type="button"
-          className={`${quietLarge} ml-auto`}
+          className={`${quietLarge} max-sm:w-full sm:ml-auto`}
           disabled={busy}
           onClick={talkInstead}
         >

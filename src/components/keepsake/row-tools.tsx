@@ -24,7 +24,7 @@ export function RowTools({
         aria-controls={id}
         aria-label={`Options for ${name}`}
         onClick={() => setOpen((value) => !value)}
-        className="grid size-8 shrink-0 place-items-center rounded-full text-ink transition-colors duration-150 ease-settle hover:bg-ink/8 aria-expanded:bg-ink/8"
+        className="grid size-8 shrink-0 place-items-center rounded-full pointer-coarse:size-11 text-ink transition-colors duration-150 ease-settle hover:bg-ink/8 aria-expanded:bg-ink/8"
       >
         <svg aria-hidden width="16" height="4" viewBox="0 0 16 4">
           <circle cx="2" cy="2" r="1.6" fill="currentColor" />
@@ -36,7 +36,7 @@ export function RowTools({
         id={id}
         hidden={!open}
         // After the note and any flag, under the whole row.
-        className="order-1 flex basis-full flex-wrap items-center gap-x-3 gap-y-1 pl-[calc(3.1rem+12px)]"
+        className="order-1 flex basis-full flex-wrap items-center gap-x-3 gap-y-1 pointer-coarse:gap-y-0 pl-[calc(3.1rem+12px)]"
       >
         {children}
       </span>

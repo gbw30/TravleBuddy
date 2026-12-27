@@ -139,7 +139,7 @@ function CommitmentForm({
           {TICKET_MODES.map((mode) => (
             <label
               key={mode}
-              className="cursor-pointer rounded-full px-3.5 py-1.5 text-[13.5px] text-ink/75 has-checked:bg-card has-checked:font-medium has-checked:text-ink has-checked:shadow-[0_1px_3px_rgb(29_26_22/0.14)] has-focus-visible:outline-2 has-focus-visible:outline-terracotta"
+              className="cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] pointer-coarse:py-3 text-ink/80 has-checked:bg-card has-checked:font-medium has-checked:text-ink has-checked:shadow-print has-focus-visible:outline-2 has-focus-visible:outline-terracotta"
             >
               <input
                 type="radio"
@@ -273,6 +273,7 @@ export function TripCommitments({
   initial,
   cities,
   readOnly,
+  headingClass = eyebrow,
 }: {
   tripId: string;
   revision: number;
@@ -280,6 +281,7 @@ export function TripCommitments({
   /** The trip's cities: an address is looked up near one of them. */
   cities: City[];
   readOnly: boolean;
+  headingClass?: string;
 }) {
   const router = useRouter();
   // What our own last change returned, shown until the page reloads past it.
@@ -322,10 +324,10 @@ export function TripCommitments({
 
   return (
     <section data-qa="commitments" aria-labelledby="commitments-heading">
-      <h2 id="commitments-heading" className={eyebrow}>
+      <h2 id="commitments-heading" className={headingClass}>
         Already decided
       </h2>
-      <p role="alert" className="mt-1 text-[14px] text-stamp">
+      <p role="alert" className="mt-1 text-[15px] text-stamp">
         {clashes.length > 0 &&
           `${clashes.length === 1 ? "Two of these overlap" : "Some of these overlap"}. I have kept them all; change whichever is wrong.`}
         {problem && ` ${problem}`}
@@ -356,7 +358,7 @@ export function TripCommitments({
 
           if (editing === c.id) {
             return (
-              <li key={c.id} className="rounded-lg bg-card p-4 shadow-sheet">
+              <li key={c.id} className="rounded-sheet bg-card p-4 shadow-sheet">
                 <p className="font-sans text-[13px] font-medium">
                   Change “{c.title}”
                 </p>
@@ -391,11 +393,11 @@ export function TripCommitments({
               ) : c.startTime ? (
                 <TicketStub time={c.startTime} title={c.title} note={note} />
               ) : (
-                <div className="rounded-lg border-[1.5px] border-dashed border-ink/25 px-4 py-3 text-[15px]">
+                <div className="rounded-photo border-[1.5px] border-dashed border-ink/25 px-4 py-3 text-[15px]">
                   <span className="block [overflow-wrap:anywhere]">
                     {c.title}
                   </span>
-                  <span className="block font-sans text-xs text-muted">
+                  <span className="block font-sans text-[13px] text-muted">
                     {note} · no time yet, I will fit it in first
                   </span>
                 </div>
@@ -442,7 +444,9 @@ export function TripCommitments({
       </ul>
       {!readOnly && (
         <details className="mt-4">
-          <summary className="cursor-pointer py-0.5 font-sans text-[13px] font-medium text-ink underline decoration-ink/25 decoration-[1.5px] underline-offset-4">
+          <summary
+            className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+          >
             Add something already decided
           </summary>
           <CommitmentForm

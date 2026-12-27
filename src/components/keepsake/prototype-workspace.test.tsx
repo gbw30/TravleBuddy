@@ -30,6 +30,18 @@ describe("prototype workspace", () => {
     expect(html).toContain("choosing now");
   });
 
+  it("counts the slots to choose, folds row changes away and never calls itself a prototype", () => {
+    const html = renderToStaticMarkup(
+      <PrototypeWorkspace trip={sampleTrip} options={options} />,
+    );
+    expect(html).toContain("2 of 7 slots chosen");
+    expect(html).toContain('aria-label="Options for Itosho"');
+    expect(html).toContain("Start the sample again");
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Relaxed</);
+    expect(html).not.toMatch(/Reset prototype|finished product/);
+    expect(html.match(/<details open=""/g)).toHaveLength(1);
+  });
+
   it("shows the build report when opened from Quick plan", () => {
     const html = renderToStaticMarkup(
       <PrototypeWorkspace

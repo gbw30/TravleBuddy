@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import type { Commitment } from "@/features/prototype/types";
 
-import { eyebrow, field, button } from "./styles";
+import { eyebrow, field, button, quiet } from "./styles";
 import { TicketStub } from "./ticket-stub";
 
 const kinds: Commitment["kind"][] = [
@@ -51,11 +51,11 @@ export function CommitmentsPanel({ initial }: { initial: Commitment[] }) {
                 note={`${c.date} · ${c.kind}`}
               />
             ) : (
-              <div className="rounded-lg border-[1.5px] border-dashed border-ink/25 px-4 py-3 text-[15px]">
+              <div className="rounded-photo border-[1.5px] border-dashed border-ink/25 px-4 py-3 text-[15px]">
                 <span className="block [overflow-wrap:anywhere]">
                   {c.title}
                 </span>
-                <span className="block font-sans text-xs text-muted">
+                <span className="block font-sans text-[13px] text-muted">
                   {c.date} · {c.kind} · no time yet, I will fit it in first
                 </span>
               </div>
@@ -63,9 +63,17 @@ export function CommitmentsPanel({ initial }: { initial: Commitment[] }) {
           </li>
         ))}
       </ul>
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer py-0.5 font-sans text-[13px] text-ink underline decoration-ink/25 underline-offset-4">
+      <details className="group mt-3 text-[15px]">
+        <summary
+          className={`${quiet} cursor-pointer list-none gap-2 [&::-webkit-details-marker]:hidden`}
+        >
           Add something already decided
+          <span
+            aria-hidden
+            className="group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-200"
+          >
+            ›
+          </span>
         </summary>
         <form onSubmit={add} className="mt-2 grid gap-2 sm:grid-cols-2">
           <label>

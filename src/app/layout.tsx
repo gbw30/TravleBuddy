@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -21,9 +21,14 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "TravleBuddy",
-  description: "Secure AI-assisted travel planning workspace.",
+  title: { default: "TravleBuddy", template: "%s · TravleBuddy" },
+  description:
+    "A travel planner that asks a few questions, remembers what you have booked and builds your days around it.",
+  // No metadataBase: on Vercel, Next takes the deployment's own URL for the preview image.
+  openGraph: { type: "website", siteName: "TravleBuddy" },
 };
+
+export const viewport: Viewport = { themeColor: "#f4eee3" };
 
 export default function RootLayout({
   children,

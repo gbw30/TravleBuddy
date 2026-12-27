@@ -1,13 +1,6 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
 
@@ -21,6 +14,7 @@
   --color-row-edge: #d8cfbf;
   --color-terracotta: #a4502c;
   --color-terracotta-deep: #7a3319;
+  --color-terracotta-light: #e2a07c; /* the accent word on ink */
   --color-stamp: #8a2420;
   --color-stamp-paper: #f8f1e2;
   --shadow-print:
@@ -40,20 +34,25 @@
   --color-desk-dark: #0f0d0b;
   --color-desk-ink-dark: #efe7d8;
   --color-desk-muted-dark: #a69c8d;
+  /* Paper has square corners; the desk is the roundest thing on screen. */
+  --radius-control: 10px;
+  --radius-photo: 2px;
+  --radius-card: 12px;
+  --radius-sheet: 16px;
+  --radius-panel: 28px;
   /* Fast start, soft landing: the curve measured on the reference sites. */
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* The paper is light only: the canvas behind it never follows a dark system. */
+html {
+  background: var(--color-paper);
+  color-scheme: only light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -66,9 +65,12 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
-.keepsake-paper :is(h1, h2, h3) {
-  font-family: var(--font-serif);
-  font-weight: 400;
+/* In the base layer so a utility on a heading (font-mono) still wins. */
+@layer base {
+  .keepsake-paper :is(h1, h2, h3) {
+    font-family: var(--font-serif);
+    font-weight: 400;
+  }
 }
 
 /* Keyboard users always see where they are. Text fields draw their own ring.
@@ -200,7 +202,7 @@ body {
   width: 34px;
   height: 32px;
   border-radius: 2px;
-  background: #f8f1e2;
+  background: var(--color-stamp-paper);
   box-shadow: inset 0 0 0 1px rgb(138 36 32 / 0.45);
 }
 .pick-stamp {
@@ -365,6 +367,10 @@ body {
   box-shadow:
     0 0 0 2px var(--color-ink),
     0 3px 8px rgb(29 26 22 / 0.25);
+  transition:
+    box-shadow 150ms var(--ease-settle),
+    background-color 150ms var(--ease-settle),
+    scale 150ms var(--ease-settle);
 }
 @media (hover: hover) {
   .keepsake-range:hover::-webkit-slider-thumb {
@@ -372,8 +378,17 @@ body {
       0 0 0 2px var(--color-ink),
       0 0 0 8px rgb(29 26 22 / 0.08);
   }
+  .keepsake-range:hover::-moz-range-thumb {
+    box-shadow:
+      0 0 0 2px var(--color-ink),
+      0 0 0 8px rgb(29 26 22 / 0.08);
+  }
 }
 .keepsake-range:active::-webkit-slider-thumb {
+  background: var(--color-ink);
+  scale: 1.18;
+}
+.keepsake-range:active::-moz-range-thumb {
   background: var(--color-ink);
   scale: 1.18;
 }
@@ -410,11 +425,21 @@ body {
   color: var(--color-desk-muted-dark);
 }
 
-/* The one word a heading picks out. */
-.keepsake-paper em {
-  color: var(--color-terracotta);
-  font-style: italic;
-  font-weight: 400;
+/* The one word a heading picks out. In the base layer so a dark panel can
+   give it a lighter accent. */
+@layer base {
+  .keepsake-paper em {
+    color: var(--color-terracotta);
+    font-style: italic;
+    font-weight: 400;
+  }
+}
+
+/* Rings drawn with box-shadow vanish in forced colours: give them an edge. */
+@media (forced-colors: active) {
+  .keepsake-paper :where([class*="0_0_0_1px"], [class*="0_0_0_1.5px"]) {
+    outline: 1px solid;
+  }
 }
 
 /* A picked card travels to its itinerary slot; not for people who asked for less motion. */

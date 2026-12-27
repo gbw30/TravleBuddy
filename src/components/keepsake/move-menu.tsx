@@ -34,7 +34,7 @@ export function MoveMenu({
         aria-label={label}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className={`${field} max-w-28`}
+        className={`${field} max-w-28 pointer-coarse:max-w-36`}
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (

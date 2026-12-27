@@ -23,27 +23,19 @@ import type {
 } from "@/features/prototype/sample-home";
 
 import { Stamp } from "./day-stamp";
-import { NoteChip } from "./note-chip";
-import {
-  card,
-  guessCard,
-  Icon,
-  ProfilePrinciples,
-  rise,
-  SectionHead,
-} from "./profile-parts";
+import { ForgetDialog, rise, row, rows, Section, sheet } from "./profile-parts";
 import {
   button,
-  buttonArrow,
   buttonLarge,
   buttonSecond,
+  cardTitle,
   eyebrow,
   field,
+  fieldLabel,
   fieldLarge,
-  lift,
   pageTitle,
+  panel,
   quiet,
-  sectionTitle,
 } from "./styles";
 
 type Entry = ProfileEntry & { id: number };
@@ -146,7 +138,7 @@ export function ProfileList({
 
   const editForm = (entry: Entry) => (
     <form
-      className="flex min-w-0 gap-2"
+      className="flex min-w-0 flex-wrap gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         const value = String(
@@ -170,8 +162,8 @@ export function ProfileList({
   );
 
   const ask = (entry: Entry, onNotQuite: () => void) => (
-    <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-terracotta/8 py-3 pr-3 pl-4 text-[13.5px]">
-      <p className="min-w-0 flex-1 leading-snug font-medium">
+    <div className="flex flex-wrap items-center gap-2.5 rounded-control bg-terracotta/8 py-3 pr-3 pl-4 text-[13px]">
+      <p className="flex-1 basis-40 leading-snug font-medium">
         Still a guess. Is this right?
         <span className="block font-normal text-muted first-letter:uppercase">
           {entry.source}
@@ -196,447 +188,375 @@ export function ProfileList({
     </div>
   );
 
-  const confirmed = (entry: Entry, place = "top-4 right-4") =>
+  const confirmed = (entry: Entry) =>
     stamped.includes(entry.id) && (
-      <span className={`stamp-in absolute ${place}`}>
+      <span className="stamp-in mt-2 block">
         <Stamp label="CONFIRMED" spoken="Confirmed by you" />
       </span>
     );
 
   return (
     <div className="py-10 md:py-14">
-      <section className="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-[72px]">
-        <div>
-          <NoteChip label="What I remember" style={rise(0)}>
-            Learned from 2 trips
-          </NoteChip>
-          {/* Sample sentence: the real product writes this from the entries below. */}
-          <h1 className={`rise mt-6 ${pageTitle}`} style={rise(1)}>
-            You travel <em>slowly,</em> start late, and never eat shellfish.
-          </h1>
-          <p
-            className="rise mt-6 max-w-[34rem] text-lg text-ink/75"
-            style={rise(2)}
-          >
-            This is my picture of you so far. I use it to make better first
-            suggestions, and you can correct any of it.
-          </p>
-        </div>
-        <div className={`rise overflow-hidden ${card}`} style={rise(3)}>
-          <div className="flex items-center gap-3.5 border-b border-dashed border-ink/15 px-6 py-5">
-            <span className="grid size-[54px] shrink-0 place-items-center rounded-full bg-ink font-serif text-[28px] leading-none text-paper">
-              T
-            </span>
-            <p>
-              <span className="block font-serif text-[25px] leading-tight">
-                Your travel passport
-              </span>
-              <span className="text-[13px] text-muted">
-                Travelling with TravleBuddy since 2026
-              </span>
-            </p>
-          </div>
-          <p className={`${eyebrow} px-6 pt-5`}>Learned from</p>
-          <div className="flex flex-wrap gap-x-1 gap-y-4 px-4 pt-4 pb-5">
-            <Stamp label="KYOTO · 2026" spoken="Kyoto, 2026" />
-            <Stamp label="LISBON · 2027" spoken="Lisbon, 2027" />
-          </div>
-          <dl className="grid grid-cols-2 border-t border-ink/12">
-            {[
-              [rules.length, "rules I never break"],
-              [habits.length + tastes.length, "things you usually like"],
-            ].map(([count, name], index) => (
-              <div
-                key={name}
-                className={`px-6 pt-4 pb-[18px] ${index ? "border-l border-ink/12" : ""}`}
-              >
-                <dd className="font-serif text-[40px] leading-none">{count}</dd>
-                <dt className="mt-1 text-[12.5px] text-muted">{name}</dt>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      <ProfilePrinciples />
-
-      {entries.length === 0 && (
-        <p className="mt-14 font-serif text-2xl italic">
-          Nothing yet. I will start fresh on your next trip.
+      <header className="mx-auto max-w-[52rem]">
+        <p className={`rise mb-4 ${eyebrow}`} style={rise(0)}>
+          Learned from 2 trips
         </p>
-      )}
+        {/* Sample sentence: the real product writes this from the entries below. */}
+        <h1 className={`rise ${pageTitle}`} style={rise(1)}>
+          You travel <em>slowly,</em> start late, and never eat shellfish.
+        </h1>
+        <p
+          className="rise mt-6 max-w-[34rem] text-[17px] text-ink/75"
+          style={rise(2)}
+        >
+          This is my picture of you so far. I use it to make better first
+          suggestions, and you can correct any of it. What you say about one
+          trip always wins, and does not change this page.
+        </p>
+      </header>
 
-      {rules.length > 0 && (
-        <section aria-labelledby="rules-heading" className="mt-[76px]">
-          <SectionHead
-            id="rules-heading"
-            label={`${rules.length} rules · apply to every trip`}
-            note="I will not suggest a place that breaks one of these, however well it fits otherwise."
-          >
-            Rules I <em>never</em> break
-          </SectionHead>
-          <ul className="grid gap-[18px] md:grid-cols-2">
-            {rules.map((entry) => (
-              <li
-                key={entry.id}
-                className="relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-[18px] rounded-2xl bg-card px-6 py-6 shadow-[0_0_0_1.5px_rgb(138_36_32/0.35),var(--shadow-sheet)]"
-              >
-                <Icon
-                  name={/^no\b/i.test(entry.value) ? "never" : "food"}
-                  className="size-[52px] bg-stamp/10 text-stamp"
-                />
-                <div className="min-w-0">
-                  {editing === entry.id ? (
-                    editForm(entry)
-                  ) : (
-                    <>
-                      <h3 className="pr-20 text-[31px] leading-[1.05] tracking-[-0.02em] [overflow-wrap:anywhere]">
-                        {entry.value}
-                      </h3>
-                      {entry.detail && (
-                        <p className="mt-2 text-[14.5px] text-ink/75">
-                          {entry.detail}
+      <div className="mx-auto mt-10 max-w-[52rem]">
+        <div className={sheet}>
+          {entries.length === 0 && (
+            <p className="py-8 font-serif text-[19px] italic">
+              Nothing yet. I will start fresh on your next trip.
+            </p>
+          )}
+
+          {rules.length > 0 && (
+            <Section
+              id="rules-heading"
+              title="Rules I never break"
+              label={`${rules.length} rules · apply to every trip`}
+              note="I will not suggest a place that breaks one of these, however well it fits otherwise."
+            >
+              <ul className={rows}>
+                {rules.map((entry) => (
+                  <li key={entry.id} className={row}>
+                    {editing === entry.id ? (
+                      editForm(entry)
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <h3 className="min-w-0 text-[19px] leading-snug [overflow-wrap:anywhere]">
+                            {entry.value}
+                          </h3>
+                          <Stamp
+                            label={
+                              /^no\b/i.test(entry.value) ? "NEVER" : "ALWAYS"
+                            }
+                            spoken="A rule I never break"
+                          />
+                        </div>
+                        {entry.detail && (
+                          <p className="mt-1 text-[15px] text-ink/75">
+                            {entry.detail}
+                          </p>
+                        )}
+                        <p className="mt-2 flex flex-wrap items-center gap-x-4 text-[13px] text-muted">
+                          <span className="first-letter:uppercase">
+                            {entry.source}
+                          </span>
+                          {actions(entry, entry.value)}
+                        </p>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {habits.length > 0 && (
+            <Section
+              id="habits-heading"
+              title="How you like your days"
+              label={`${habits.length} habits · drag to correct`}
+              note="Habits, not rules. I lean this way unless a trip calls for something else."
+            >
+              <ul className={rows}>
+                {habits.map((entry) => {
+                  // Money is kept in yen and written in the traveller's currency.
+                  const yen = entry.scale!.yen;
+                  const scale = yen
+                    ? {
+                        ...entry.scale!,
+                        stops: budgetStops(yen, currency, rates),
+                      }
+                    : entry.scale!;
+                  const name = topicName[entry.topic] ?? entry.topic;
+                  const guess = entry.sureness === "I think";
+                  return (
+                    <li key={entry.id} className={row}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className={eyebrow}>{name}</p>
+                          <h3 className="text-[19px] leading-snug italic">
+                            {habitText(scale)}
+                          </h3>
+                        </div>
+                        {yen && (
+                          <select
+                            aria-label="Currency for your daily budget"
+                            value={rates ? currency : "JPY"}
+                            disabled={!rates}
+                            onChange={(event) => {
+                              const next = event.target.value as Currency;
+                              setCurrency(next);
+                              // The saved sentence follows the currency shown.
+                              change(entry.id, (e) => ({
+                                ...e,
+                                value: habitText({
+                                  ...scale,
+                                  stops: budgetStops(yen, next, rates),
+                                }),
+                              }));
+                            }}
+                            className={`${field} shrink-0 cursor-pointer py-0 disabled:cursor-not-allowed disabled:opacity-50`}
+                          >
+                            {CURRENCIES.map((code) => (
+                              <option key={code}>{code}</option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                      {confirmed(entry)}
+                      <input
+                        type="range"
+                        id={`habit-${entry.id}`}
+                        min={0}
+                        max={scale.stops.length - 1}
+                        step={1}
+                        value={scale.index}
+                        aria-label={name}
+                        aria-valuetext={scale.stops[scale.index]}
+                        onChange={(event) =>
+                          change(entry.id, (e) => {
+                            const index = Number(event.target.value);
+                            const moved = moveHabit(e, index);
+                            return yen
+                              ? {
+                                  ...moved,
+                                  value: habitText({ ...scale, index }),
+                                }
+                              : moved;
+                          })
+                        }
+                        className="keepsake-range mt-4 pointer-coarse:h-11!"
+                        style={
+                          {
+                            "--fill": `${(scale.index / (scale.stops.length - 1)) * 100}%`,
+                          } as CSSProperties
+                        }
+                      />
+                      <p
+                        aria-hidden
+                        className="mt-1.5 flex justify-between gap-2 text-[13px] text-muted"
+                      >
+                        {scale.stops.map((stop, index) => (
+                          <span
+                            key={stop}
+                            className={index === scale.index ? "text-ink" : ""}
+                          >
+                            {stop}
+                          </span>
+                        ))}
+                      </p>
+                      {yen && (
+                        <p
+                          aria-live="polite"
+                          className="mt-3 text-[13px] leading-snug text-muted"
+                        >
+                          {!rates
+                            ? "Exchange rates are unavailable right now, so amounts stay in yen."
+                            : currency === "JPY"
+                              ? "Choose a currency above to see this converted at today’s rate."
+                              : `1 ${currency} = ${formatMoney(Number((1 / rates.perYen[currency]).toPrecision(3)), "JPY")} · European Central Bank rate of ${rateDay(rates.date)}. Amounts are rounded.`}
                         </p>
                       )}
-                      <p className="mt-4 flex flex-wrap items-center gap-x-4 text-[13px] text-muted">
-                        <span className="first-letter:uppercase">
-                          {entry.source}
-                        </span>
-                        {actions(entry, entry.value)}
-                      </p>
-                    </>
-                  )}
-                </div>
-                <span className="absolute top-5 right-4">
-                  <Stamp
-                    label={/^no\b/i.test(entry.value) ? "NEVER" : "ALWAYS"}
-                    spoken="A rule I never break"
-                  />
+                      <div className="mt-3">
+                        {guess ? (
+                          ask(entry, () =>
+                            document
+                              .getElementById(`habit-${entry.id}`)
+                              ?.focus(),
+                          )
+                        ) : (
+                          <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
+                            <Sure entry={entry} />
+                            <span className="first-letter:uppercase">
+                              · {entry.source}
+                            </span>
+                            <button
+                              type="button"
+                              className={`${quiet} ml-auto`}
+                              aria-label={`Remove ${name}`}
+                              onClick={() => remove(entry.id)}
+                            >
+                              Remove
+                            </button>
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Section>
+          )}
+
+          {tastes.length > 0 && (
+            <Section
+              id="tastes-heading"
+              title="What you gravitate to"
+              label={`${tastes.length} tastes`}
+              note="The dots show how sure I am. Three dots means you told me yourself."
+            >
+              <ul className={rows}>
+                {tastes.map((entry) => {
+                  const guess = entry.sureness === "I think";
+                  return (
+                    <li key={entry.id} className={row}>
+                      {editing === entry.id ? (
+                        editForm(entry)
+                      ) : (
+                        <>
+                          <h3 className="text-[19px] leading-snug [overflow-wrap:anywhere]">
+                            {entry.value}
+                          </h3>
+                          <p className="mt-1 text-[13px] text-muted first-letter:uppercase">
+                            {entry.source}
+                          </p>
+                        </>
+                      )}
+                      {confirmed(entry)}
+                      <div className="mt-2">
+                        {guess ? (
+                          ask(entry, () => setEditing(entry.id))
+                        ) : (
+                          <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
+                            <Sure entry={entry} />
+                            {actions(entry, entry.value)}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Section>
+          )}
+        </div>
+
+        {/* Sample consequences: memory is only understandable if you can see what it did. */}
+        <section
+          aria-labelledby="shaped-heading"
+          className="mt-7 grid gap-6 rounded-sheet bg-ink px-5 py-8 text-paper md:px-10"
+        >
+          <div>
+            <h2 id="shaped-heading" className={`${cardTitle}`}>
+              How this shaped Tokyo
+            </h2>
+            <p className="mt-2 text-[15px] text-paper/70">
+              Every suggestion can be traced back to something on this page.
+            </p>
+            <Link
+              href="/prototype/trip"
+              className="mt-5 inline-flex min-h-8 items-center text-[15px] font-medium underline decoration-paper/40 pointer-coarse:min-h-11 decoration-[1.5px] underline-offset-4 transition-colors duration-150 hover:decoration-paper"
+            >
+              Open the Tokyo trip
+            </Link>
+          </div>
+          <ul>
+            {[
+              ["Late starts, around ten", "Every day begins at 10:00"],
+              ["Vegetarian food", "Every meal has vegetarian choices"],
+              [
+                "A relaxed pace",
+                "One main sight each morning, then time to wander",
+              ],
+            ].map(([memory, effect]) => (
+              <li
+                key={memory}
+                className="grid items-center gap-x-5 gap-y-2 border-b border-paper/15 py-[18px] first:pt-1 md:grid-cols-2"
+              >
+                <span className="font-serif text-[19px] leading-snug italic">
+                  {memory}
+                </span>
+                <span className="text-[15px] text-paper/85">
+                  <span className="mb-0.5 block text-[13px] text-paper/60">
+                    So in Tokyo
+                  </span>
+                  {effect}
                 </span>
               </li>
             ))}
           </ul>
         </section>
-      )}
 
-      {habits.length > 0 && (
-        <section aria-labelledby="habits-heading" className="mt-[76px]">
-          <SectionHead
-            id="habits-heading"
-            label={`${habits.length} habits · drag to correct`}
-            note="Habits, not rules. I lean this way unless a trip calls for something else."
-          >
-            How you like your <em>days</em>
-          </SectionHead>
-          <ul className="grid gap-[18px] md:grid-cols-3">
-            {habits.map((entry) => {
-              // Money is kept in yen and written in the traveller's currency.
-              const yen = entry.scale!.yen;
-              const scale = yen
-                ? { ...entry.scale!, stops: budgetStops(yen, currency, rates) }
-                : entry.scale!;
-              const name = topicName[entry.topic] ?? entry.topic;
-              const guess = entry.sureness === "I think";
-              return (
-                <li
-                  key={entry.id}
-                  className={`relative flex flex-col px-6 pt-[22px] pb-5 ${lift} ${guess ? guessCard : card}`}
-                >
-                  <div className="flex min-h-8 items-center justify-between gap-3">
-                    <p className={eyebrow}>{name}</p>
-                    {yen && (
-                      <select
-                        aria-label="Currency for your daily budget"
-                        value={rates ? currency : "JPY"}
-                        disabled={!rates}
-                        onChange={(event) => {
-                          const next = event.target.value as Currency;
-                          setCurrency(next);
-                          // The saved sentence follows the currency shown.
-                          change(entry.id, (e) => ({
-                            ...e,
-                            value: habitText({
-                              ...scale,
-                              stops: budgetStops(yen, next, rates),
-                            }),
-                          }));
-                        }}
-                        className={`${field} h-8 cursor-pointer py-0 font-mono tracking-[0.06em] disabled:cursor-not-allowed disabled:opacity-50`}
-                      >
-                        {CURRENCIES.map((code) => (
-                          <option key={code}>{code}</option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                  <h3 className="mt-2.5 text-[28px] leading-[1.1] tracking-[-0.015em] italic">
-                    {habitText(scale)}
-                  </h3>
-                  {confirmed(entry, "top-14 right-4")}
-                  <input
-                    type="range"
-                    id={`habit-${entry.id}`}
-                    min={0}
-                    max={scale.stops.length - 1}
-                    step={1}
-                    value={scale.index}
-                    aria-label={name}
-                    aria-valuetext={scale.stops[scale.index]}
-                    onChange={(event) =>
-                      change(entry.id, (e) => {
-                        const index = Number(event.target.value);
-                        const moved = moveHabit(e, index);
-                        return yen
-                          ? { ...moved, value: habitText({ ...scale, index }) }
-                          : moved;
-                      })
-                    }
-                    className="keepsake-range mt-6"
-                    style={
-                      {
-                        "--fill": `${(scale.index / (scale.stops.length - 1)) * 100}%`,
-                      } as CSSProperties
-                    }
-                  />
-                  <p
-                    aria-hidden
-                    className="mt-1.5 flex justify-between font-mono text-[10px] tracking-[0.06em] text-muted uppercase"
-                  >
-                    {scale.stops.map((stop, index) => (
-                      <span
-                        key={stop}
-                        className={index === scale.index ? "text-ink" : ""}
-                      >
-                        {stop}
-                      </span>
-                    ))}
-                  </p>
-                  {yen && (
-                    <p
-                      aria-live="polite"
-                      className="mt-3 text-[12.5px] leading-snug text-muted"
-                    >
-                      {!rates
-                        ? "Exchange rates are unavailable right now, so amounts stay in yen."
-                        : currency === "JPY"
-                          ? "Choose a currency above to see this converted at today’s rate."
-                          : `1 ${currency} = ${formatMoney(Number((1 / rates.perYen[currency]).toPrecision(3)), "JPY")} · European Central Bank rate of ${rateDay(rates.date)}. Amounts are rounded.`}
-                    </p>
-                  )}
-                  <div className="mt-auto pt-6">
-                    {guess ? (
-                      ask(entry, () =>
-                        document.getElementById(`habit-${entry.id}`)?.focus(),
-                      )
-                    ) : (
-                      <p className="flex flex-wrap items-center gap-x-3 border-t border-ink/12 pt-3.5 text-[13px] text-muted">
-                        <Sure entry={entry} />
-                        <span className="first-letter:uppercase">
-                          · {entry.source}
-                        </span>
-                        <button
-                          type="button"
-                          className={`${quiet} ml-auto`}
-                          aria-label={`Remove ${name}`}
-                          onClick={() => remove(entry.id)}
-                        >
-                          Remove
-                        </button>
-                      </p>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {tastes.length > 0 && (
-        <section aria-labelledby="tastes-heading" className="mt-[76px]">
-          <SectionHead
-            id="tastes-heading"
-            label={`${tastes.length} tastes`}
-            note="The dots show how sure I am. Three dots means you told me yourself."
-          >
-            What you <em>gravitate</em> to
-          </SectionHead>
-          <ul className="grid gap-[18px] md:grid-cols-2">
-            {tastes.map((entry) => {
-              const guess = entry.sureness === "I think";
-              return (
-                <li
-                  key={entry.id}
-                  className={`relative flex flex-col gap-4 px-[22px] py-5 ${lift} ${guess ? guessCard : card}`}
-                >
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4">
-                    <Icon name={entry.topic} />
-                    {editing === entry.id ? (
-                      editForm(entry)
-                    ) : (
-                      <div className="min-w-0">
-                        <h3 className="text-[25px] leading-[1.1] tracking-[-0.015em] [overflow-wrap:anywhere]">
-                          {entry.value}
-                        </h3>
-                        <p className="mt-1.5 text-[13px] text-muted first-letter:uppercase">
-                          {entry.source}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                  {confirmed(entry)}
-                  {guess ? (
-                    ask(entry, () => setEditing(entry.id))
-                  ) : (
-                    <p className="mt-auto flex flex-wrap items-center gap-x-3 border-t border-ink/12 pt-3.5 text-[13px] text-muted">
-                      <Sure entry={entry} />
-                      {actions(entry, entry.value)}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {/* Sample consequences: memory is only understandable if you can see what it did. */}
-      <section
-        aria-labelledby="shaped-heading"
-        className="mt-[84px] grid gap-8 rounded-[20px] bg-ink px-6 py-8 text-paper md:px-12 md:py-11 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-16"
-      >
-        <div>
-          <p className="font-mono text-[11px] tracking-[0.14em] text-paper/60 uppercase">
-            Why this matters
-          </p>
-          <h2
-            id="shaped-heading"
-            className="mt-2.5 text-[34px] leading-[1.04] tracking-[-0.03em] md:text-[46px] [&_em]:text-[#e2a07c]"
-          >
-            How this shaped <em>Tokyo</em>
-          </h2>
-          <p className="mt-3.5 text-[15.5px] text-paper/70">
-            Every suggestion can be traced back to something on this page.
-          </p>
-          <Link
-            href="/prototype/trip"
-            className="mt-5 inline-flex min-h-8 items-center text-[14.5px] font-medium underline decoration-paper/40 decoration-[1.5px] underline-offset-4 transition-colors duration-150 hover:decoration-paper"
-          >
-            Open the Tokyo trip
-          </Link>
-        </div>
-        <ul>
-          {[
-            ["Late starts, around ten", "Every day begins at 10:00"],
-            ["Vegetarian food", "Every meal has vegetarian choices"],
-            [
-              "A relaxed pace",
-              "One main sight each morning, then time to wander",
-            ],
-          ].map(([memory, effect]) => (
-            <li
-              key={memory}
-              className="grid items-center gap-x-5 gap-y-2 border-b border-paper/15 py-[18px] first:pt-1 md:grid-cols-[1fr_auto_1fr]"
-            >
-              <span className="font-serif text-[23px] leading-[1.15] italic">
-                {memory}
-              </span>
-              <span
-                aria-hidden
-                className="grid size-[34px] place-items-center rounded-full shadow-[inset_0_0_0_1.5px_rgb(244_238_227/0.35)] max-md:rotate-90"
-              >
-                →
-              </span>
-              <span className="text-[15px] text-paper/85">
-                <span className="mb-0.5 block font-mono text-[10.5px] tracking-[0.14em] text-paper/60 uppercase">
-                  So in Tokyo
-                </span>
-                {effect}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <form
-        onSubmit={addEntry}
-        aria-labelledby="tell-heading"
-        className={`mt-7 grid gap-7 rounded-[20px] px-6 py-8 md:px-12 md:py-10 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-16 ${card}`}
-      >
-        <div>
-          <p className={eyebrow}>Add something</p>
-          <h2 id="tell-heading" className={`mt-2.5 ${sectionTitle}`}>
-            Tell me something <em>new</em>
-          </h2>
-          <p className="mt-3 text-[15.5px] text-muted">
-            Say it however you like. I work out where it belongs and show you
-            before I save it.
-          </p>
-        </div>
-        <div>
-          <label
-            htmlFor="tell"
-            className="block font-mono text-[10.5px] tracking-[0.14em] text-muted uppercase"
-          >
-            What should I remember?
-          </label>
-          <textarea
-            id="tell"
-            name="value"
-            required
-            rows={2}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            aria-describedby="tell-example"
-            className={`${fieldLarge} mt-2 block w-full resize-none rounded-xl px-[18px] py-4 font-serif text-[22px] leading-tight italic`}
-          />
-          <p id="tell-example" className="mt-2.5 text-[12.5px] text-muted">
-            For example: “I get tired of museums after two hours” or “I need a
-            lift, I can’t do stairs”.
-          </p>
-          <p
-            aria-live="polite"
-            className="mt-3.5 inline-flex min-h-8 items-center rounded-full bg-tint px-3 text-[13px] text-ink/75 empty:hidden"
-          >
-            {draft.trim() && (
-              <>
-                I would file this under&nbsp;
-                <b className="font-medium text-ink capitalize">
-                  {guessTopic(draft)}
-                </b>
-              </>
-            )}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <button type="submit" className={buttonLarge}>
-              Remember this
-              <span aria-hidden className={buttonArrow}>
-                →
-              </span>
-            </button>
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-              <input type="checkbox" name="hard" className="peer sr-only" />
-              <span
-                aria-hidden
-                className="relative h-[22px] w-[38px] rounded-full bg-tint shadow-[inset_0_0_0_1px_rgb(29_26_22/0.2)] transition-colors duration-150 peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta after:absolute after:top-[3px] after:left-[3px] after:size-4 after:rounded-full after:bg-card after:shadow-[0_1px_3px_rgb(29_26_22/0.3)] after:transition-transform after:duration-150 peer-checked:after:translate-x-4"
-              />
-              Make it a rule I never break
-            </label>
+        <form
+          onSubmit={addEntry}
+          aria-labelledby="tell-heading"
+          className={`mt-7 grid gap-6 px-5 py-8 md:px-10 ${panel}`}
+        >
+          <div>
+            <h2 id="tell-heading" className={cardTitle}>
+              Tell me something new
+            </h2>
+            <p className="mt-2 text-[15px] text-muted">
+              Say it however you like. I work out where it belongs and show you
+              before I save it.
+            </p>
           </div>
-        </div>
-      </form>
+          <div>
+            <label htmlFor="tell" className={fieldLabel}>
+              What should I remember?
+            </label>
+            <textarea
+              id="tell"
+              name="value"
+              required
+              rows={2}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              aria-describedby="tell-example"
+              className={`${fieldLarge} mt-2 block w-full resize-none px-4 py-3 font-serif text-[19px] leading-snug italic`}
+            />
+            <p id="tell-example" className="mt-2.5 text-[13px] text-muted">
+              For example: “I get tired of museums after two hours” or “I need a
+              lift, I can’t do stairs”.
+            </p>
+            <p
+              aria-live="polite"
+              className="mt-3.5 inline-flex min-h-8 items-center rounded-full bg-tint px-3 text-[13px] text-ink/75 empty:hidden"
+            >
+              {draft.trim() && (
+                <>
+                  I would file this under&nbsp;
+                  <b className="font-medium text-ink capitalize">
+                    {guessTopic(draft)}
+                  </b>
+                </>
+              )}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
+              <button type="submit" className={buttonLarge}>
+                Remember this
+              </button>
+              <label className="flex cursor-pointer items-center gap-2.5 text-[15px] pointer-coarse:min-h-11">
+                <input type="checkbox" name="hard" className="peer sr-only" />
+                <span
+                  aria-hidden
+                  className="relative h-[22px] w-[38px] rounded-full bg-tint shadow-[inset_0_0_0_1px_rgb(29_26_22/0.5)] transition-colors duration-150 peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta after:absolute after:top-[3px] after:left-[3px] after:size-4 after:rounded-full after:bg-card after:shadow-print after:transition-transform after:duration-150 peer-checked:after:translate-x-4"
+                />
+                Make it a rule I never break
+              </label>
+            </div>
+          </div>
+        </form>
 
-      <button
-        type="button"
-        className={`${quiet} mt-8`}
-        onClick={() => {
-          if (window.confirm("Forget everything I remember about you?")) {
-            setEntries([]);
-          }
-        }}
-      >
-        Forget everything and start again
-      </button>
+        <ForgetDialog className="mt-8" onForget={() => setEntries([])} />
+      </div>
     </div>
   );
 }

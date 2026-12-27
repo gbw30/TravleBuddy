@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { fixtureManifest, ownerStatePath } from "./support";
@@ -14,6 +16,9 @@ test.describe("critical authenticated journeys", () => {
 
     await expect(page).toHaveURL(/\/trips\/[^/]+$/);
     await expect(page.getByRole("heading", { name: "New trip" })).toBeVisible();
+    await page
+      .getByRole("button", { name: "More actions for New trip" })
+      .click();
     await page.getByRole("button", { name: /^Rename/ }).click();
     await page.getByLabel("New name").fill(title);
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -31,7 +36,7 @@ test.describe("critical authenticated journeys", () => {
 
     await expect(page.locator('[data-qa="trip-workspace"]')).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "The facts" }),
+      page.getByRole("button", { name: "Trip facts" }),
     ).toBeVisible();
     await expect(page.locator('[data-qa="commitments"]')).toBeVisible();
   });
@@ -44,14 +49,26 @@ test.describe("critical authenticated journeys", () => {
     await page.goto("/trips/new");
     await page.getByRole("button", { name: "Start planning together" }).click();
     await expect(page).toHaveURL(/\/trips\/[^/]+$/);
-    const facts = page.getByRole("form", { name: "The facts" });
-    await facts.getByLabel("Add a city").fill("Lisbon");
-    await facts.getByRole("button", { name: "Find city" }).click();
-    await facts.getByRole("button", { name: /^Lisbon/ }).click();
-    await facts.getByLabel("First day").fill("2027-04-01");
-    await facts.getByLabel("Last day").fill("2027-04-05");
-    await facts.getByRole("button", { name: "Save the facts" }).click();
-    await expect(facts.getByText("Saved.")).toBeVisible();
+    // The page's own facts editor sets no city, so the setup uses its route.
+    const trip = `/api/v1/trips/${new URL(page.url()).pathname.split("/").pop()}`;
+    const found = await page.request.get("/api/v1/places/cities?q=Lisbon");
+    const lisbon = (await found.json()).cities.find(
+      (city: { name: string }) => city.name === "Lisbon",
+    );
+    const brief = await (await page.request.get(`${trip}/brief`)).json();
+    const saved = await page.request.patch(trip, {
+      data: {
+        action: "facts",
+        facts: {
+          cities: [{ city: lisbon, nights: null }],
+          startDate: "2027-04-01",
+          endDate: "2027-04-05",
+        },
+        operationId: randomUUID(),
+        expectedRevision: brief.brief.revision,
+      },
+    });
+    expect(saved.ok()).toBe(true);
     await page.reload();
 
     const waiting = page.getByRole("group", { name: "Who is travelling?" });
@@ -63,16 +80,25 @@ test.describe("critical authenticated journeys", () => {
       .click();
     await expect(waiting).toBeHidden();
 
+    // The page reads the trip again; a save before that would be refused.
+    await page.waitForLoadState("networkidle");
+
     // The traveller then saves the facts with something else changed.
-    await facts.getByLabel("Nights", { exact: true }).fill("4");
-    await facts.getByRole("button", { name: "Save the facts" }).click();
-    await expect(facts.getByText("Saved.")).toBeVisible();
-    await expect(facts.getByLabel("Nights", { exact: true })).toHaveValue("4");
+    const opener = page.getByRole("button", { name: "Trip facts" });
+    const dialog = page.getByRole("dialog", { name: "Trip facts" });
+    await opener.click();
+    await dialog.getByLabel("What is the trip for?").fill("Celebration");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toBeHidden();
 
     await page.reload();
-    await expect(facts.getByLabel("Nights", { exact: true })).toHaveValue("4");
-    await expect(facts.getByLabel("Adults")).toHaveValue("2");
-    await expect(facts.getByLabel("Children")).toHaveValue("1");
+    await opener.click();
+    await expect(dialog.getByLabel("What is the trip for?")).toHaveValue(
+      "Celebration",
+    );
+    await expect(dialog.getByText("2 adults")).toBeVisible();
+    await expect(dialog.getByText("1 child")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
     await expect(
       page.getByRole("group", { name: "Who is travelling?" }),
     ).toBeHidden();

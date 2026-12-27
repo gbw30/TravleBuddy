@@ -26,7 +26,7 @@ import {
   nightsSlipKey,
 } from "./answer-slip";
 import { ProgressSteps } from "./progress-steps";
-import { button, chipLarge, quiet } from "./styles";
+import { button, chipLarge, quiet, sectionTitle } from "./styles";
 
 /** How far a thread goes: message ids only go up. */
 const newest = (conversation: ConversationSnapshot) =>
@@ -37,14 +37,14 @@ function Line({ message }: { message: ConversationMessage }) {
   const { body } = message;
   if (message.from === "traveller") {
     return (
-      <li className="ml-auto max-w-[85%] rounded-2xl bg-tint px-4 py-2 font-sans text-[14px] [overflow-wrap:anywhere]">
+      <li className="ml-auto max-w-[85%] rounded-card bg-tint px-4 py-2 font-sans text-[15px] [overflow-wrap:anywhere]">
         <span className="sr-only">You: </span>
         {body.text}
       </li>
     );
   }
   return (
-    <li className="max-w-[85%] font-serif text-[16.5px] leading-[1.45] text-ink/80 italic">
+    <li className="max-w-[85%] font-serif text-[17px] leading-[1.45] text-ink/80 italic">
       <span className="sr-only">TravleBuddy: </span>
       {body.text}
       {body.kind === "proposal" && body.placeNames.length > 0 && (
@@ -106,7 +106,7 @@ function stepOf(waiting: Question | null) {
 
 /** The agent's mark. */
 const avatar =
-  "grid size-[34px] shrink-0 place-items-center rounded-full border-[1.5px] border-terracotta font-serif text-[14px] text-terracotta-deep italic md:size-11 md:text-[18px]";
+  "grid size-[34px] shrink-0 place-items-center rounded-full border-[1.5px] border-terracotta font-serif text-[15px] text-terracotta-deep italic md:size-11 md:text-[19px]";
 
 /**
  * The guided conversation (PRD 7): the agent's question with its choices to
@@ -207,7 +207,33 @@ export function TripConversation({
   const { current, count } = stepOf(waiting);
   const prompt = waiting && splitPrompt(waiting.prompt);
   const space = prompt?.head.lastIndexOf(" ") ?? -1;
-  const typeWords = waiting ? "Or type your answer" : "Type a message";
+  // "Or" only when there is something above to tap instead.
+  const tappable =
+    waiting !== null &&
+    (waiting.choices.length > 0 ||
+      Boolean(waiting.remembered?.length) ||
+      waiting.topic === "when" ||
+      Boolean(waiting.share));
+  const typeWords = !waiting
+    ? "Type a message"
+    : tappable
+      ? "Or type your answer"
+      : "Type your answer";
+
+  const done = waiting === null;
+  const stepsShown = !readOnly && !done;
+  // Once nothing waits, a reply loaded with the page is only in the log, unless
+  // a typed message can still be answered or it asks for something.
+  const replyShown = !done || !limited || offered || answered !== null;
+  const limitedNote = limited && (
+    <p
+      data-qa="limited-mode"
+      className="flex items-baseline gap-2 font-sans text-[13px] text-muted before:size-[7px] before:shrink-0 before:translate-y-[-1px] before:rounded-full before:shadow-[inset_0_0_0_1.5px_currentColor] before:content-['']"
+    >
+      I am in a limited mode right now: I can read the choices you tap and
+      simple typed answers.
+    </p>
+  );
 
   return (
     <section
@@ -215,18 +241,19 @@ export function TripConversation({
       aria-label="The conversation"
       className="max-w-[700px] space-y-5 md:space-y-6"
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5">
-        <span aria-hidden className={avatar}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        {/* A narrow phone has no room for the avatar beside the steps. */}
+        <span
+          aria-hidden
+          className={`${avatar} ${stepsShown ? "max-sm:hidden" : ""}`}
+        >
           tb
         </span>
-        <p className="font-mono text-[11px] tracking-[0.14em] text-ink uppercase">
-          Planning together
-        </p>
-        {!readOnly && (
+        {stepsShown && (
           <ProgressSteps
             compact
             current={current}
-            className="col-span-2 sm:col-span-1 sm:col-start-2 sm:-mt-1.5"
+            className="min-w-0 flex-1"
             steps={STEPS.map((step, index) =>
               index === current ? (
                 <span key={step}>
@@ -244,25 +271,27 @@ export function TripConversation({
             )}
           />
         )}
+        {messages.length > 0 && (
+          <details className={done ? "open:basis-full" : "basis-full"}>
+            <summary
+              className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+            >
+              The conversation so far ({messages.length})
+            </summary>
+            {/* A region that scrolls must be reachable by keyboard. */}
+            <ol
+              tabIndex={0}
+              aria-label="The conversation so far"
+              className="mt-3 flex max-h-[420px] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-sheet bg-card p-4 shadow-print"
+            >
+              {messages.map((message) => (
+                <Line key={message.id} message={message} />
+              ))}
+            </ol>
+          </details>
+        )}
+        {done && !readOnly && limitedNote}
       </div>
-
-      {messages.length > 0 && (
-        <details className="group">
-          <summary className={`${quiet} cursor-pointer`}>
-            The conversation so far ({messages.length})
-          </summary>
-          {/* A region that scrolls must be reachable by keyboard. */}
-          <ol
-            tabIndex={0}
-            aria-label="The conversation so far"
-            className="mt-3 flex max-h-[420px] flex-col gap-2.5 overflow-y-auto rounded-2xl bg-card p-4 shadow-sheet"
-          >
-            {messages.map((message) => (
-              <Line key={message.id} message={message} />
-            ))}
-          </ol>
-        </details>
-      )}
 
       <div aria-live="polite" className="space-y-3">
         {messages.length === 0 && !readOnly && (
@@ -271,7 +300,7 @@ export function TripConversation({
             type one, or skip.
           </Said>
         )}
-        {reply && <Said>{reply.body.text}</Said>}
+        {reply && replyShown && <Said>{reply.body.text}</Said>}
         {offered && !readOnly && (
           <button
             type="button"
@@ -283,7 +312,7 @@ export function TripConversation({
           </button>
         )}
         {busy && (
-          <p className="font-sans text-[14px] text-muted">One moment…</p>
+          <p className="font-sans text-[15px] text-muted">One moment…</p>
         )}
       </div>
 
@@ -302,9 +331,7 @@ export function TripConversation({
                     {prompt.lead}
                   </span>
                 )}
-                <h2
-                  className={`font-serif tracking-[-0.04em] text-balance ${prompt.head.length > 48 ? "text-[30px] leading-[1.08] md:text-[40px] xl:text-[44px]" : "text-[40px] leading-[1.04] md:text-[52px] lg:text-[48px] xl:text-[64px] xl:leading-none"}`}
-                >
+                <h2 className={`${sectionTitle} [overflow-wrap:anywhere]`}>
                   {prompt.head.slice(0, space + 1)}
                   <em>{prompt.head.slice(space + 1)}</em>
                 </h2>
@@ -418,6 +445,7 @@ export function TripConversation({
               )}
             </fieldset>
           ) : (
+            answered &&
             messages.length > 0 && (
               <Said>
                 That is everything I needed to ask.{" "}
@@ -441,13 +469,14 @@ export function TripConversation({
                   autoComplete="off"
                   disabled={busy}
                   placeholder={typeWords}
-                  className="w-full rounded-[6px] bg-transparent px-1 py-1 font-serif text-[19px] text-ink italic transition-shadow duration-150 ease-settle placeholder:text-desk-muted focus-visible:shadow-[0_0_0_2px_var(--color-terracotta)] focus-visible:outline-none md:text-[21px]"
+                  className="w-full rounded-control bg-transparent px-1 py-1 font-serif text-[19px] text-ink italic transition-shadow duration-150 ease-settle placeholder:text-desk-muted focus-visible:shadow-[0_0_0_2px_var(--color-terracotta)] focus-visible:outline-none"
                 />
               </label>
               <button
                 type="submit"
                 disabled={busy}
-                className="grid size-10 shrink-0 place-items-center rounded-full text-ink shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)] transition-[background-color,color,box-shadow] duration-150 ease-settle hover:bg-ink hover:text-paper hover:shadow-none disabled:opacity-40"
+                // Dark only when typing is the one way to answer.
+                className={`grid shrink-0 place-items-center rounded-full transition-[background-color,color,box-shadow,scale] duration-150 ease-settle disabled:opacity-40 ${waiting && !tappable ? "size-11 bg-ink text-paper hover:bg-black enabled:active:scale-[0.96]" : "size-10 text-ink shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)] hover:bg-ink hover:text-paper hover:shadow-none pointer-coarse:size-11"}`}
               >
                 <svg
                   aria-hidden
@@ -467,36 +496,26 @@ export function TripConversation({
             </form>
           )}
 
-          {(waiting || limited) && (
+          {waiting && (
             <div className="flex flex-wrap items-baseline gap-x-[22px] gap-y-2">
-              {waiting && (
-                <button
-                  type="button"
-                  className={quiet}
-                  disabled={busy}
-                  onClick={() =>
-                    void take({ type: "skip", topic: waiting.topic })
-                  }
-                >
-                  Skip this question
-                </button>
-              )}
-              {/* Limited mode sits under the message line, in small text. */}
-              {limited && (
-                <p
-                  data-qa="limited-mode"
-                  className="flex items-baseline gap-2 font-sans text-[12.5px] text-muted before:size-[7px] before:shrink-0 before:translate-y-[-1px] before:rounded-full before:shadow-[inset_0_0_0_1.5px_currentColor] before:content-['']"
-                >
-                  I am in a limited mode right now: I can read the choices you
-                  tap and simple typed answers.
-                </p>
-              )}
+              <button
+                type="button"
+                className={quiet}
+                disabled={busy}
+                onClick={() =>
+                  void take({ type: "skip", topic: waiting.topic })
+                }
+              >
+                Skip this question
+              </button>
+              {/* While a question waits, under the message line. */}
+              {limitedNote}
             </div>
           )}
         </div>
       )}
 
-      <p role="alert" className="font-sans text-[14px] text-stamp">
+      <p role="alert" className="font-sans text-[15px] text-stamp">
         {problem}
       </p>
     </section>

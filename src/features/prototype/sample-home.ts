@@ -16,9 +16,9 @@ export const homeTrips: HomeTrip[] = [
     title: "Three slow days in Tokyo",
     dates: "10–12 May 2027",
     state: "planning",
-    progress: "5 of 11 slots still open",
-    photo: "/prototype/photos/yanaka-ginza.jpg",
-    photoCredit: "Yoshikazu Takada, CC BY 2.0",
+    progress: "5 of 7 slots still open",
+    photo: "/prototype/photos/meiji-jingu.jpg",
+    photoCredit: "Asanagi, CC0",
     stamp: null,
   },
   {

@@ -155,6 +155,18 @@ Build order: Overpass from Vercel, then Part 1 (traceable place facts), Part 4 (
 
 **Status: planned, approved by the developer on 2026-11-19.** Nothing is built yet. It adds TB-AGT-16, TB-FIX-07 and TB-ITN-21 to 24 to the [requirements](requirements.md).
 
+## Milestone 10: A keepsake look with craft
+
+Make the public pages and the main screens look made by hand, not generated, without changing what the product does.
+
+Branch `milestone/10-keepsake-look`, cut from `milestone/9-trustworthy-wording` because Milestone 9 is not yet on `main`.
+
+**In progress since 2026-12-26.** Built so far: a full landing page, a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons. All 1,300 unit tests, lint and the build pass, and the design checks pass 102 of 102 in Chromium, Firefox and WebKit.
+
+- Decided by the developer on 2026-12-26: the look stays keepsake, so TB-DSN-01 is unchanged; a started trip leads Home, and a traveller with none sees what a started trip looks like; cities, trip length and firmness are edited in the trip brief only.
+- Open: more colour, detail and background across the site, and the landing page as a scroll story or as richer sections. Mockups of both wait for the developer's pick, and nothing of them is built.
+- Not yet run: the local `@critical` browser tests and the sample travellers (planning code changed in comments only).
+
 ## Later stages
 
 Discover and collections, templates and starting from another itinerary, publishing, observations on Home, planning together, and a phone app follow the first version. Each needs its own product decisions and is listed under TB-LTR in the [requirements](requirements.md#14-later-stages).

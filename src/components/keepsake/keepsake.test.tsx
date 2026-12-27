@@ -32,7 +32,9 @@ describe("keepsake components", () => {
     );
     expect(html).toContain("Sometaro");
     expect(html).toContain('aria-pressed="false"');
-    expect(html).toContain('aria-label="Sometaro. Flip card"');
+    expect(html).toContain(
+      'aria-label="Sometaro. Turn over for why. Flip card"',
+    );
     expect(html).toContain(">Pick<");
     expect(html).not.toContain(">Save for later<");
     // The card is as tall as its front: the back is out of the flow until turned.

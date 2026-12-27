@@ -5,9 +5,9 @@ function Leaf({ date, old = false }: { date: string; old?: boolean }) {
   return (
     <span
       aria-hidden
-      className={`w-[52px] shrink-0 overflow-hidden rounded-[5px] bg-card text-center shadow-[0_0_0_1px_rgb(29_26_22/0.25),2px_3px_0_var(--color-tint)] ${old ? "-mr-5 rotate-[5deg] opacity-55" : "-rotate-[4deg]"}`}
+      className={`w-[52px] shrink-0 overflow-hidden rounded-photo bg-card text-center shadow-[0_0_0_1px_rgb(29_26_22/0.25),2px_3px_0_var(--color-tint)] ${old ? "-mr-5 rotate-[5deg] opacity-55" : "-rotate-[4deg]"}`}
     >
-      <span className="block bg-stamp py-0.5 font-mono text-[9px] tracking-[0.14em] text-white">
+      <span className="block bg-stamp py-0.5 font-mono text-[11px] tracking-[0.14em] text-paper">
         {month}
       </span>
       <span className="block font-serif text-[22px] leading-[1.15]">{day}</span>
@@ -24,14 +24,14 @@ export function BackADay({ left, lands }: { left: string; lands: string }) {
   return (
     <div
       data-qa="back-a-day"
-      className="mt-2.5 flex items-center gap-3 rounded-xl border-[1.5px] border-dashed border-terracotta bg-terracotta/5 px-3.5 py-2.5"
+      className="mt-2.5 flex items-center gap-3 rounded-photo border-[1.5px] border-dashed border-terracotta bg-terracotta/5 px-3.5 py-2.5"
     >
       <span className="flex items-center">
         <Leaf date={left} old />
         <Leaf date={lands} />
       </span>
       <p className="font-sans text-[13px] text-ink">
-        <b className="block font-serif text-lg leading-tight font-normal text-terracotta-deep">
+        <b className="block font-serif text-[17px] leading-tight font-normal text-terracotta-deep">
           You go back a day
         </b>
         You get {weekdayName(lands)} twice. {weekdayName(left)} ends up behind
@@ -46,7 +46,7 @@ export function EarlierClock({ lands }: { lands: string }) {
   return (
     <p
       data-qa="earlier-clock"
-      className="mt-1.5 flex items-center gap-1.5 pl-[calc(3.1rem+28px)] font-sans text-[12.5px] text-terracotta-deep"
+      className="mt-1.5 flex items-center gap-1.5 pl-[calc(3.1rem+28px)] font-sans text-[13px] text-terracotta-deep"
     >
       <svg
         width="16"

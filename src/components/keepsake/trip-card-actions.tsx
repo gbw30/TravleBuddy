@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
@@ -12,10 +13,13 @@ type Trip = { id: string; title: string; revision: number; archived: boolean };
 /** Rename, archive or restore, and delete a trip from Home (TB-HOM-03). */
 export function TripCardActions({
   trip,
+  name = trip.title,
   afterDelete,
   className = "mt-2",
 }: {
   trip: Trip;
+  /** What the page calls the trip, where that is not its title. */
+  name?: string;
   /** Where to go once the trip is deleted, when the page showing it is the trip itself. */
   afterDelete?: string;
   className?: string;
@@ -23,6 +27,12 @@ export function TripCardActions({
   const router = useRouter();
   const confirm = useRef<HTMLDialogElement>(null);
   const [renaming, setRenaming] = useState(false);
+  const renameButton = useRef<HTMLButtonElement>(null);
+  // The form's buttons leave the page with it; focus goes back to what opened it.
+  function closeRename() {
+    flushSync(() => setRenaming(false));
+    renameButton.current?.focus();
+  }
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const path = `/api/v1/trips/${trip.id}`;
@@ -44,14 +54,14 @@ export function TripCardActions({
     const saved = await run(() =>
       changeTrip(trip.id, trip.revision, "PATCH", { action: "rename", title }),
     );
-    if (saved) setRenaming(false);
+    if (saved) closeRename();
   }
 
   return (
     <div className={className}>
       {renaming ? (
         <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
-          <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
+          <label className="min-w-0 flex-[1_1_10rem] font-sans text-[13px] text-muted">
             New name
             <input
               name="title"
@@ -65,11 +75,7 @@ export function TripCardActions({
           <button type="submit" disabled={busy} className={button}>
             Save
           </button>
-          <button
-            type="button"
-            className={quiet}
-            onClick={() => setRenaming(false)}
-          >
+          <button type="button" className={quiet} onClick={closeRename}>
             Cancel
           </button>
         </form>
@@ -77,12 +83,13 @@ export function TripCardActions({
         <div className="flex flex-wrap gap-x-5">
           {!trip.archived && (
             <button
+              ref={renameButton}
               type="button"
               className={quiet}
               onClick={() => setRenaming(true)}
             >
               Rename
-              <span className="sr-only"> {trip.title}</span>
+              <span className="sr-only"> {name}</span>
             </button>
           )}
           <button
@@ -98,7 +105,7 @@ export function TripCardActions({
             }
           >
             {trip.archived ? "Restore" : "Archive"}
-            <span className="sr-only"> {trip.title}</span>
+            <span className="sr-only"> {name}</span>
           </button>
           <button
             type="button"
@@ -106,7 +113,7 @@ export function TripCardActions({
             onClick={() => confirm.current?.showModal()}
           >
             Delete
-            <span className="sr-only"> {trip.title}</span>
+            <span className="sr-only"> {name}</span>
           </button>
         </div>
       )}
@@ -126,8 +133,7 @@ export function TripCardActions({
           Delete this trip?
         </h3>
         <p className="mt-3 text-[15px] text-ink/80 [overflow-wrap:anywhere]">
-          “{trip.title}” and everything in it will be removed. This cannot be
-          undone.
+          “{name}” and everything in it will be removed. This cannot be undone.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <button
