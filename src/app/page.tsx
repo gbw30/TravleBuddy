@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 
+import { PhotoCredit } from "@/components/keepsake/photo-credit";
 import { button, buttonLarge, navLink } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
 import {
@@ -23,17 +24,20 @@ const photo = (name: string) => `/prototype/photos/${name}.jpg`;
 const nth = (i: number) => ({ "--i": i }) as CSSProperties;
 
 const bookings = [
-  ["14:05", "Flight NH 212 lands at Haneda", "Mon 10 May", "Transport"],
+  ["14:05", "Flight NH\u00a0212 lands at Haneda", "Mon 10 May", "Transport"],
   ["15:00", "teamLab Planets ticket", "Tue 11 May", "Reservation"],
-  ["15:30", "Tea ceremony", "Tue 11 May", "Reservation"],
+  ["15:00", "Tea ceremony", "Tue 11 May", "Reservation"],
 ];
 
 const report = [
   [
     "What I built",
-    "3 days in Tokyo, planned around 3 things already decided. I chose 6 places: 4 to see and 2 to eat at.",
+    "4 days in Tokyo, planned around 4 things already decided. I chose 6 places: 4 to see and 2 to eat at.",
   ],
-  ["What I assumed", "Pace: balanced, as you did not say."],
+  [
+    "What I assumed",
+    "Getting around: I will walk short hops and use public transport for the rest.",
+  ],
   [
     "What I could not fit",
     "Nezu Museum is on your shelf. You saved it for later.",
@@ -45,21 +49,22 @@ const report = [
 ];
 
 const notYet = [
-  "It does not book anything. You book, and it plans around it.",
+  "It does not book anything. You book, and it plans around your bookings.",
   "It has no map.",
   "It cannot export a trip.",
-  "The places are samples for now.",
+  "Its place cards have no photos, prices or ratings.",
+  "It knows only a few cities so far, such as Tokyo, Lisbon and Rome, and the places in them are samples.",
 ];
 
-// Every photo on this page, as listed in public/prototype/photos/CREDITS.md.
+// Every photo on this page.
 const credits = [
-  ["Tram line 28 in Alfama, Lisbon", "Sonse, CC BY 2.0"],
-  ["Senso-ji Temple, Tokyo", "Guilhem Vellut, CC BY 2.0"],
-  ["Tokyo National Museum", "Wiiii, CC BY-SA 3.0"],
-  ["Nezu Shrine, Tokyo", "BWard 1997, CC BY 4.0"],
-  ["Fushimi Inari Taisha, Kyoto", "Basile Morin, CC BY-SA 4.0"],
-  ["Meiji Jingu, Tokyo", "Asanagi, CC0"],
-];
+  ["Tram line 28 in Alfama, Lisbon", "alfama-tram"],
+  ["Senso-ji Temple, Tokyo", "senso-ji"],
+  ["Tokyo National Museum", "national-museum"],
+  ["Nezu Shrine, Tokyo", "nezu-shrine"],
+  ["Fushimi Inari Taisha, Kyoto", "fushimi-inari"],
+  ["Meiji Jingu, Tokyo", "meiji-jingu"],
+] as const;
 
 /**
  * One scene of the story, styled by its id. It stays put while it plays, unless
@@ -145,7 +150,12 @@ function Actions({ accent = false }: { accent?: boolean }) {
       >
         Sign in
       </Link>
-      <Link href="/prototype" className={`${buttonLarge} ${styles.ghost}`}>
+      {/* Prefetched, the sample trip would bring its photos along. */}
+      <Link
+        href="/prototype"
+        prefetch={false}
+        className={`${buttonLarge} ${styles.ghost}`}
+      >
         See a sample trip
       </Link>
     </div>
@@ -161,7 +171,11 @@ export default async function Landing() {
       <header data-part="header" className={styles.header}>
         <Wordmark href="/" />
         <nav aria-label="Main" className={styles.nav}>
-          <Link href="/prototype" className={`${navLink} ${styles.navLink}`}>
+          <Link
+            href="/prototype"
+            prefetch={false}
+            className={`${navLink} ${styles.navLink}`}
+          >
             A sample trip
           </Link>
           <Link href="/login" className={`${button} ${styles.pill}`}>
@@ -230,7 +244,7 @@ export default async function Landing() {
           <Headline id="asks" title="It asks first, *one* question at a time.">
             Tap an answer or type your own. You can skip any question.
           </Headline>
-          <div className={styles.zone}>
+          <div data-part="zone" className={styles.zone}>
             <QuestionDemo />
           </div>
           <i aria-hidden data-scrub className={styles.cloudBank} />
@@ -249,7 +263,7 @@ export default async function Landing() {
             Here are three for a morning in Tokyo. Turn a card over to read why
             it was suggested.
           </Headline>
-          <div className={styles.zone}>
+          <div data-part="zone" className={styles.zone}>
             <PlacesDemo
               places={["senso-ji", "national-museum", "nezu-shrine"].map(
                 (id) => sampleTrip.places[id],
@@ -263,7 +277,7 @@ export default async function Landing() {
             Add your flights, your stay and your tickets. If two of them clash,
             it tells you and keeps both for you to sort out.
           </Headline>
-          <div className={styles.zone}>
+          <div data-part="zone" className={styles.zone}>
             <div className={`${styles.rig} ${styles.bookedRig}`}>
               <ul aria-label="Sample bookings" className={styles.tickets}>
                 {bookings.map((booking, i) => (
@@ -282,8 +296,8 @@ export default async function Landing() {
               </ul>
               <p data-scrub className={`${styles.card} ${styles.clash}`}>
                 <i aria-hidden>!</i>
-                Overlaps with teamLab Planets ticket. I have kept them both;
-                change whichever is wrong.
+                The tea ceremony overlaps with your teamLab Planets ticket. I
+                have kept them both; change whichever is wrong.
               </p>
             </div>
           </div>
@@ -294,26 +308,26 @@ export default async function Landing() {
             Breakfast, the way from your stay and the places you picked sit in
             time order. What you have not chosen stays open.
           </Headline>
-          <div className={styles.zone}>
+          <div data-part="zone" className={styles.zone}>
             <div className={`${styles.rig} ${styles.dayRig}`} data-scrub>
               <div aria-hidden className={styles.arc}>
                 <i className={styles.path} />
                 <i className={styles.arm}>
-                  <i className={styles.sun} />
+                  <i data-qa="landing-sun" className={styles.sun} />
                 </i>
               </div>
               <ol aria-label="Sample day" className={styles.track}>
-                <li className={styles.dayStamp} data-on="0.3">
+                <li className={styles.dayStamp} data-on="0.16">
                   TOKYO
                   <br />
                   DAY 2
                 </li>
-                <li className={`${styles.card} ${styles.stop}`} data-on="0.33">
+                <li className={`${styles.card} ${styles.stop}`} data-on="0.2">
                   <span className={styles.time}>08:30</span>
                   <b className={styles.what}>Breakfast where you stay</b>
                 </li>
                 <li className={styles.walk} data-on="0.42">
-                  about 8 min on foot from Hotel Graphy Nezu
+                  about 8 min by public transport from Hotel Graphy Nezu
                 </li>
                 <li className={`${styles.card} ${styles.stop}`} data-on="0.5">
                   <span className={styles.time}>10:00</span>
@@ -354,7 +368,8 @@ export default async function Landing() {
             <img
               src={photo("fushimi-inari")}
               srcSet={`${photo("fushimi-inari")} 960w, ${photo("fushimi-inari-1920")} 1920w`}
-              sizes="100vw"
+              // An upright window crops it: it is drawn wider than the window.
+              sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"
               alt="A path under rows of orange torii gates at Fushimi Inari, Kyoto"
               width={960}
               height={640}
@@ -372,10 +387,10 @@ export default async function Landing() {
 
         <Scene id="memory" sky="3 3.2" rest={0.9}>
           <Headline id="memory" title="It remembers, and shows where *from.*">
-            It learns a habit only after it shows up in two finished trips. You
-            can remove anything it remembers.
+            It learns a habit only when two finished trips show it. You can
+            remove anything it remembers.
           </Headline>
-          <div className={styles.zone}>
+          <div data-part="zone" className={styles.zone}>
             <MemoryDemo />
           </div>
         </Scene>
@@ -387,8 +402,8 @@ export default async function Landing() {
                 <Words text="In a hurry? It can build the *whole* trip." />
               </h2>
               <p className={styles.lead}>
-                Give it the essentials with Quick plan. It then reports what it
-                built and what it assumed.
+                Choose “Build it for me” and fill in one short brief. It then
+                reports what it built and what it assumed.
               </p>
             </div>
             <div className={`${styles.card} ${styles.report}`}>
@@ -433,7 +448,7 @@ export default async function Landing() {
                 />
                 <p className={styles.what}>Tokyo</p>
                 <p className={styles.note}>
-                  Mon 10 to Thu 13 May 2027 · 3 nights · 2 adults
+                  Mon 10 to Thu 13 May 2027 · 3&nbsp;nights · 2&nbsp;adults
                 </p>
                 <p className={styles.postmark}>
                   TOKYO
@@ -464,11 +479,11 @@ export default async function Landing() {
       </main>
 
       <footer className={styles.footer}>
-        <p>Photographs, via Wikimedia Commons:</p>
+        <p>Photographs, via Wikimedia Commons, resized and cropped:</p>
         <ul>
-          {credits.map(([subject, credit]) => (
-            <li key={subject}>
-              {subject}: {credit}
+          {credits.map(([subject, photo]) => (
+            <li key={photo}>
+              {subject}: <PhotoCredit photo={photo} />
             </li>
           ))}
         </ul>

@@ -1,3 +1,5 @@
+import type { SamplePhoto } from "@/components/keepsake/photo-credit";
+
 export type HomeTrip = {
   id: string;
   title: string;
@@ -5,7 +7,7 @@ export type HomeTrip = {
   state: "planning" | "upcoming" | "past";
   progress: string | null;
   photo: string;
-  photoCredit: string;
+  photoCredit: SamplePhoto;
   /** Stamp shown on a finished trip. */
   stamp: string | null;
 };
@@ -18,7 +20,7 @@ export const homeTrips: HomeTrip[] = [
     state: "planning",
     progress: "5 of 7 slots still open",
     photo: "/prototype/photos/meiji-jingu.jpg",
-    photoCredit: "Asanagi, CC0",
+    photoCredit: "meiji-jingu",
     stamp: null,
   },
   {
@@ -28,7 +30,7 @@ export const homeTrips: HomeTrip[] = [
     state: "upcoming",
     progress: null,
     photo: "/prototype/photos/alfama-tram.jpg",
-    photoCredit: "Sonse, CC BY 2.0",
+    photoCredit: "alfama-tram",
     stamp: null,
   },
   {
@@ -38,7 +40,7 @@ export const homeTrips: HomeTrip[] = [
     state: "past",
     progress: null,
     photo: "/prototype/photos/fushimi-inari.jpg",
-    photoCredit: "Basile Morin, CC BY-SA 4.0",
+    photoCredit: "fushimi-inari",
     stamp: "KYOTO · 2026",
   },
 ];

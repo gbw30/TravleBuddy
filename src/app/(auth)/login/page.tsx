@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { DevSignInButton, SignInButton } from "@/components/auth/auth-buttons";
 import { returnPath } from "@/components/auth/return-path";
 import { coverFor } from "@/components/keepsake/city-cover";
+import { PhotoCredit } from "@/components/keepsake/photo-credit";
 import { pageTitle } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
 import { auth } from "@/lib/auth";
@@ -64,7 +65,7 @@ export default async function LoginPage({
             className="block h-[200px] w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10 md:h-[480px]"
           />
           <figcaption className="mt-2 text-[11px] text-muted">
-            Photo: {print.credit}, via Wikimedia Commons
+            Photo: <PhotoCredit photo={print.photo} />, via Wikimedia Commons
           </figcaption>
         </figure>
       </div>

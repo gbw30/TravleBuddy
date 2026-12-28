@@ -55,6 +55,11 @@ describe("prototype pages", () => {
     const photos = [...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
     expect(photos).toHaveLength(4);
     expect(new Set(photos).size).toBe(4);
+    // The licences ask for a link to each photo and to their own text.
+    expect(html.match(/href="https:\/\/commons\.wikimedia\.org/g)).toHaveLength(
+      4,
+    );
+    expect(html.match(/href="https:\/\/creativecommons\.org/g)).toHaveLength(4);
   });
 
   it("profile separates rules from habits and shows sureness and source", async () => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { PhotoCredit } from "./photo-credit";
 import { PlaceArt } from "./place-art";
 import { priceLabel, ratingLabel } from "./postcard";
 import { eyebrow, button, buttonSecond, quiet } from "./styles";
@@ -98,11 +99,6 @@ export function CloserLook({
             showPhoto={showPhoto}
             className="aspect-[4/3]"
           />
-          {showPhoto && shown.photoCredit && (
-            <p className="mt-1.5 font-sans text-[11px] text-muted">
-              {shown.photoCredit}
-            </p>
-          )}
           <h2
             id="closer-look-title"
             className="mt-4 text-[32px] leading-[1.06] tracking-[-0.025em] [overflow-wrap:anywhere]"
@@ -233,6 +229,13 @@ export function CloserLook({
               Close
             </button>
           </form>
+          {/* Last, so the dialog opens with its focus on Close. */}
+          {showPhoto && shown.photoCredit && (
+            <p className="mt-4 font-sans text-[11px] text-muted">
+              Photo: <PhotoCredit photo={shown.photoCredit} />, via Wikimedia
+              Commons
+            </p>
+          )}
         </>
       )}
     </dialog>

@@ -1,55 +1,45 @@
+import type { SamplePhoto } from "./photo-credit";
 import { PlaceArt, Postmark } from "./place-art";
 import { sectionTitle } from "./styles";
 
-type Cover = { src: string; alt: string; credit: string };
+type Cover = { src: string; alt: string; photo: SamplePhoto };
 
-// Authors and licences as listed in public/prototype/photos/CREDITS.md.
-const photo = (file: string, alt: string, credit: string): Cover => ({
-  src: `/prototype/photos/${file}.jpg`,
+const coverOf = (photo: SamplePhoto, alt: string): Cover => ({
+  src: `/prototype/photos/${photo}.jpg`,
   alt,
-  credit,
+  photo,
 });
 
 const covers: Record<string, Cover[]> = {
   lisbon: [
-    photo(
-      "alfama-tram",
-      "Tram tracks curving up a cobbled street in Alfama",
-      "Sonse, CC BY 2.0",
-    ),
+    coverOf("alfama-tram", "Tram tracks curving up a cobbled street in Alfama"),
   ],
   kyoto: [
-    photo(
+    coverOf(
       "fushimi-inari",
       "A path under rows of orange torii gates at Fushimi Inari",
-      "Basile Morin, CC BY-SA 4.0",
     ),
   ],
   tokyo: [
-    photo(
+    coverOf(
       "senso-ji",
       "Crowds walking up to the main hall of Senso-ji temple",
-      "Guilhem Vellut, CC BY 2.0",
     ),
-    photo(
+    coverOf(
       "meiji-jingu",
       "A tall wooden torii gate among trees at Meiji Jingu",
-      "Asanagi, CC0",
     ),
-    photo(
+    coverOf(
       "nezu-shrine",
       "Red torii gates and a pavilion above a pond at Nezu Shrine",
-      "BWard 1997, CC BY 4.0",
     ),
-    photo(
+    coverOf(
       "yanaka-ginza",
       "Shoppers in the narrow Yanaka Ginza shopping street",
-      "Yoshikazu Takada, CC BY 2.0",
     ),
-    photo(
+    coverOf(
       "national-museum",
       "The Tokyo National Museum reflected in its pond",
-      "Wiiii, CC BY-SA 3.0",
     ),
   ],
 };

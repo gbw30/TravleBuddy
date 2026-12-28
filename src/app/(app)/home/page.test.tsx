@@ -57,6 +57,8 @@ describe("Home grouping", () => {
     expect(all).toContain('href="/trips/z">Unnamed trip</a>');
     expect(all).toContain("2 drafts not started");
     expect(all).toContain('href="/trips/y">Draft 2</a>');
-    expect(html).toContain("Photos: Sonse, CC BY 2.0<");
+    expect(html).toMatch(
+      /Photos: <a [^>]*>Sonse<\/a>, <a [^>]*>CC BY 2\.0<\/a><\/p>/,
+    );
   });
 });

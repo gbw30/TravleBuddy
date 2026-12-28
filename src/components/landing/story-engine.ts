@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+
 import {
   arrival,
   bends,
@@ -15,10 +17,10 @@ import {
 } from "./story-math";
 
 // When the story may play: motion is welcome and the window has room for a
-// scene. Everything else gets the finished page. Both queries are also in
-// story.module.css; keep them the same.
+// scene. Everything else, paper too, gets the finished page. Both queries are
+// also in story.module.css; keep them the same.
 const ROOM =
-  "(prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-width: 22em) and (min-height: 37.5em)";
+  "screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-width: 22em) and (min-height: 37.5em)";
 /** Upright windows have no margins for the plane to fly in. */
 const UPRIGHT = "(max-width: 47.99em), (max-aspect-ratio: 1/1)";
 
@@ -34,15 +36,47 @@ const mix = (from: number, to: number, t: number) => from + (to - from) * t;
 /** Plays the landing page's story inside `root` whenever there is room for it. */
 export function playStory(root: HTMLElement) {
   const room = matchMedia(ROOM);
+  const page = root.querySelector<HTMLElement>('[data-part="page"]')!;
+  const scenes = [...root.querySelectorAll("[data-scene]")];
   let stop: (() => void) | undefined;
-  const update = () => {
-    stop?.();
-    stop = room.matches ? play(root) : undefined;
+
+  // Turning a phone, zooming, and starting or stopping the story all give the
+  // page another height. The reader stays with what was mid-window.
+  let height = 0;
+  let scene = scenes[0];
+  let through = 0;
+  const notePlace = () => {
+    height = page.offsetHeight;
+    const middle = innerHeight / 2;
+    scene =
+      scenes.findLast((el) => el.getBoundingClientRect().top <= middle) ??
+      scenes[0];
+    const box = scene.getBoundingClientRect();
+    through = (middle - box.top) / box.height;
   };
+  const keepPlace = () => {
+    if (page.offsetHeight === height) return;
+    const box = scene.getBoundingClientRect();
+    const top = box.top + through * box.height - innerHeight / 2;
+    if (scrollY > 0) scrollBy({ top, behavior: "instant" });
+    notePlace();
+  };
+
+  const update = () => {
+    // The samples finish at once: a printout is made as soon as this returns.
+    if (stop) flushSync(stop);
+    stop = room.matches ? play(root) : undefined;
+    keepPlace();
+  };
+  const listening = new AbortController();
+  const { signal } = listening;
+  addEventListener("scroll", notePlace, { passive: true, signal });
+  addEventListener("resize", keepPlace, { signal });
+  room.addEventListener("change", update, { signal });
+  notePlace();
   update();
-  room.addEventListener("change", update);
   return () => {
-    room.removeEventListener("change", update);
+    listening.abort();
     stop?.();
   };
 }
@@ -83,20 +117,20 @@ function play(root: HTMLElement) {
   const bank = part("bank");
   const shadow = part("shadow");
   const byNight = part("by-night");
-  const rail = part("rail");
   const railPlane = part("rail-plane");
   const flown = part("flown");
   const flownTakeOff = part<SVGPathElement>("take-off-mask");
   const layers = ["haze", "warm", "dusk", "night"].map((name) => part(name));
   const stars = part("stars");
   const clouds = all("[data-drift]");
+  const zones = all('[data-part="zone"]');
 
   const scenes = all("[data-scene]").map((el) => {
     const [from, to, start = 0, end = 1] = el.dataset
       .sky!.split(" ")
       .map(Number);
     const dot = document.createElement("i");
-    rail.append(dot);
+    railPlane.before(dot);
     return {
       el,
       dot,
@@ -142,8 +176,10 @@ function play(root: HTMLElement) {
   let rest = 0;
 
   function measure() {
+    for (const { el } of scenes) el.style.removeProperty("--over");
     // A pinned stage is exactly as tall as the window with its toolbars showing.
     screen = stageOf("pinned").offsetHeight;
+    fitDrawings();
     pageHeight = document.documentElement.scrollHeight;
     for (const scene of scenes) {
       scene.top = offset(scene.el, page).y;
@@ -156,6 +192,28 @@ function play(root: HTMLElement) {
     drawRoute();
     lastScroll = -1;
     next();
+  }
+
+  /**
+   * Wider text spacing or a longer language can make a drawing taller than its
+   * zone. The stage then grows by that much, and scrolls by before it stays put.
+   */
+  function fitDrawings() {
+    const grown = zones.map(() => 0);
+    // Twice, because a drawing may spread out in the larger zone.
+    for (let pass = 0; pass < 2; pass++) {
+      const over = zones.map((zone) => {
+        const drawing = zone.firstElementChild!.getBoundingClientRect();
+        return drawing.bottom - zone.getBoundingClientRect().bottom;
+      });
+      zones.forEach((zone, i) => {
+        if (over[i] <= 1) return;
+        grown[i] += over[i];
+        zone
+          .closest<HTMLElement>("[data-scene]")!
+          .style.setProperty("--over", `${grown[i]}px`);
+      });
+    }
   }
 
   /** How far each part that flies has to go. */
@@ -260,7 +318,7 @@ function play(root: HTMLElement) {
     const i = Math.min(last - 1, Math.floor(at));
     const x = mix(route.x[i], route.x[i + 1], at - i);
     const y = mix(route.y[i], route.y[i + 1], at - i);
-    const top = y - Math.max(scroll, i < cruise ? hold : 0);
+    const top = y - Math.max(scroll, hold);
     const angle = heading(i);
 
     // It leans into a bend, a little after it starts to turn.
@@ -378,11 +436,16 @@ function play(root: HTMLElement) {
   }
 
   // A control can take the focus while its scene has yet to show it. Play the
-  // scene to where it does, after the browser's own scroll to the control.
+  // scene to where it does, after the browser's own scroll to the control. What
+  // is tapped is on screen already, and a window the reader comes back to only
+  // gives the focus back to the control that had it.
+  let tapped = false;
+  let hadFocus: Element | null = null;
   function onFocus({ target }: FocusEvent) {
+    const back = target === hadFocus;
+    hadFocus = null;
     const scene = scenes.find(({ el }) => el.contains(target as Node));
-    if (!scene || scene.rest === null) return;
-    if (!(target as Element).matches(":focus-visible")) return;
+    if (tapped || back || !scene || scene.rest === null) return;
     const top = scrollFor(scene, scene.rest, screen);
     requestAnimationFrame(() => scrollTo({ top, behavior: "instant" }));
   }
@@ -408,26 +471,32 @@ function play(root: HTMLElement) {
   stir();
   const resized = new ResizeObserver(measure);
   resized.observe(page);
-  document.fonts.ready.then(measure);
-  addEventListener("scroll", stir, { passive: true });
-  root.addEventListener("focusin", onFocus);
-  root.addEventListener("pointermove", onPointer);
+  const listening = new AbortController();
+  const { signal } = listening;
+  // The fonts may take longer than the reader stays.
+  document.fonts.ready.then(() => signal.aborted || measure());
+  addEventListener("scroll", stir, { passive: true, signal });
+  addEventListener("blur", () => (hadFocus = document.activeElement), {
+    signal,
+  });
+  addEventListener("pointerdown", () => (tapped = true), { signal });
+  addEventListener("keydown", () => (tapped = false), { signal });
+  root.addEventListener("focusin", onFocus, { signal });
+  root.addEventListener("pointermove", onPointer, { signal });
 
   return () => {
+    listening.abort();
     cancelAnimationFrame(request);
     clearTimeout(rest);
     resized.disconnect();
-    removeEventListener("scroll", stir);
-    root.removeEventListener("focusin", onFocus);
-    root.removeEventListener("pointermove", onPointer);
     for (const name of ["running", "resting", "dark", "flying"])
       root.removeAttribute(`data-${name}`);
     document.documentElement.style.backgroundColor = "";
     header.style.removeProperty("--hazy");
     for (const { el, dot } of scenes) {
       dot.remove();
-      el.style.removeProperty("--p");
-      el.style.removeProperty("--arrived");
+      for (const name of ["--p", "--arrived", "--over"])
+        el.style.removeProperty(name);
     }
     if (tilted) tilted.style.transform = "";
     // Leave every sample as the server sent it: finished.

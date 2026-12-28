@@ -63,13 +63,42 @@ async function openStory(page: Page) {
   await page.locator("[data-running]").waitFor();
 }
 
-/** Scrolls until a scene of the landing page has finished playing. */
-const playOut = (target: Locator) =>
-  target.evaluate((el) =>
-    scrollBy(0, el.getBoundingClientRect().bottom - innerHeight),
+/** Scrolls until a scene of the landing page has played, or as far as `part` of it. */
+const playOut = (target: Locator, part = 1) =>
+  target.evaluate((el, part) => {
+    const { top, height } = el.getBoundingClientRect();
+    const half = innerHeight / 2;
+    scrollBy(0, top - half + part * (height - half));
+  }, part);
+
+/** The landing page on a phone where a tap gives a button no focus, as in Safari. */
+async function openStoryByTouch(page: Page) {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openStory(page);
+  await page.evaluate(() =>
+    addEventListener("mousedown", (event) => event.preventDefault()),
+  );
+}
+
+const nextFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
   );
 
 /** The middle of `inner` comes to rest inside `outer`. */
+/** The sides of the landing page's cards that cut their own text off. */
+const cutCards = (page: Page) =>
+  postcards(page)
+    .locator("button > span > span")
+    .evaluateAll((sides) =>
+      sides
+        .filter((side) => side.scrollHeight > side.clientHeight + 1)
+        .map((side) => side.textContent),
+    );
+
 async function expectInside(inner: Locator, outer: Locator) {
   await expect
     .poll(async () => {
@@ -235,7 +264,7 @@ test.describe("prototype walkthrough", () => {
 
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
-      await expect(dialog.locator(":focus")).toHaveCount(1);
+      await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
 
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
@@ -426,9 +455,19 @@ test.describe("public pages", () => {
     const remove = page.getByRole("button", { name: "Remove Vegetarian" });
     await remove.press("Enter");
     await expect(remove).toHaveCount(0);
-    await page
-      .getByRole("button", { name: "Put the sample entries back" })
-      .press("Enter");
+    // The pressed button is gone, so the focus moves on and the change is said.
+    const putBack = page.getByRole("button", {
+      name: "Put the sample entries back",
+    });
+    await expect(putBack).toBeFocused();
+    await expect(page.getByText("Vegetarian removed.")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+    await putBack.press("Enter");
+    await expect(
+      page.getByRole("list", { name: "Sample profile entries" }),
+    ).toBeFocused();
     await expect(remove).toBeVisible();
   });
 
@@ -441,11 +480,10 @@ test.describe("public pages", () => {
     await expect(balanced).toHaveAttribute("aria-pressed", "true");
 
     // The third card is picked and lands in the morning it was suggested for.
+    const slot = page.locator('[data-qa="landing-slot"]');
     await playOut(scene(page, /Up to three places/));
-    await expectInside(
-      postcards(page).nth(2),
-      page.locator('[data-qa="landing-slot"]'),
-    );
+    await expectInside(postcards(page).nth(2), slot);
+    await expect(slot).toMatchAriaSnapshot("- text: /10:00 Nezu Shrine$/");
 
     // The plane that left the ticket at the top comes down on the runway.
     await playOut(scene(page, /Start with the city/));
@@ -467,6 +505,18 @@ test.describe("public pages", () => {
     await playOut(asks);
     await expect(packed).toHaveAttribute("aria-pressed", "true");
     await expect(asks.getByRole("img", { name: /packed/i })).toBeVisible();
+    // Every letter is drawn four times, on the halves of its flap.
+    await expect
+      .poll(() =>
+        asks.locator('[data-part="pace-row"] b').evaluateAll((letters) =>
+          letters
+            .filter((_, i) => i % 4 === 0)
+            .map((letter) => letter.textContent)
+            .join("")
+            .trim(),
+        ),
+      )
+      .toBe("PACKED");
     await expect(
       asks.getByRole("button", { name: "Balanced" }),
     ).toHaveAttribute("aria-pressed", "false");
@@ -498,6 +548,118 @@ test.describe("public pages", () => {
     }
   });
 
+  // A browser gives the focus back to the control that had it when its window
+  // is used again. The reader has not moved.
+  test("coming back to the window leaves the landing page where it was", async ({
+    page,
+  }) => {
+    await openStory(page);
+    const [relaxed, balanced, remove] = [
+      "Relaxed",
+      "Balanced",
+      "Remove Relaxed",
+    ].map((name) => page.getByRole("button", { name, exact: true }));
+    await relaxed.focus();
+    await expect.poll(() => relaxed.evaluate(showsWhole)).toBe(true);
+    await playOut(scene(page, /It remembers/));
+    await expect.poll(() => remove.evaluate(showsWhole)).toBe(true);
+
+    const before = await page.evaluate(() => scrollY);
+    await relaxed.evaluate((el) => {
+      dispatchEvent(new Event("blur"));
+      el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    await nextFrames(page);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+
+    // Moving on by keyboard is a move.
+    await page.keyboard.press("Tab");
+    await expect(balanced).toBeFocused();
+    await expect.poll(() => balanced.evaluate(showsWhole)).toBe(true);
+  });
+
+  // The scenes are as tall as the window makes them, so turning a phone or
+  // zooming moves everything under the reader.
+  test("the landing page keeps the reader's place when the window changes", async ({
+    page,
+  }) => {
+    await openStory(page);
+    const memory = scene(page, /It remembers/);
+    const remove = page.getByRole("button", { name: "Remove Relaxed" });
+    await playOut(memory, 0.8);
+    await expect.poll(() => remove.evaluate(showsWhole)).toBe(true);
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1280, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await nextFrames(page);
+      const inTheMiddle = await memory.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return top < innerHeight / 2 && bottom > innerHeight / 2;
+      });
+      expect(inTheMiddle, `${width} by ${height}`).toBe(true);
+    }
+  });
+
+  test("the landing page's cards answer to taps on a phone", async ({
+    page,
+  }) => {
+    await openStoryByTouch(page);
+    const places = scene(page, /Up to three places/);
+    const card = (i: number) => postcards(page).nth(i).getByRole("button");
+
+    // The third card has left the pile, and no longer covers the other two.
+    await playOut(places);
+    await expectInside(
+      postcards(page).nth(2),
+      page.locator('[data-qa="landing-slot"]'),
+    );
+    await card(1).click();
+    await expect(card(1)).toHaveAttribute("aria-pressed", "true");
+
+    // A card in the pile comes to the front, or its reason stays covered.
+    await playOut(places, 0.6);
+    await expect.poll(() => card(1).evaluate(showsWhole)).toBe(true);
+    await card(0).click({ position: { x: 20, y: 60 } });
+    await expect.poll(() => card(0).evaluate(showsWhole)).toBe(true);
+  });
+
+  test("a tap on the landing page's memories does not move the page", async ({
+    page,
+  }) => {
+    await openStoryByTouch(page);
+    const remove = page.getByRole("button", { name: "Remove Relaxed" });
+    await playOut(scene(page, /It remembers/));
+    await expect.poll(() => remove.evaluate(showsWhole)).toBe(true);
+    await page.evaluate(() => scrollBy(0, 120));
+
+    const before = await page.evaluate(() => scrollY);
+    // Not `remove.click()`, which may scroll the page before it taps.
+    const { x, y, width, height } = (await remove.boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await expect(
+      page.getByRole("button", { name: "Put the sample entries back" }),
+    ).toBeFocused();
+    await nextFrames(page);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  });
+
+  test("the sun crosses the landing page's sample day", async ({ page }) => {
+    await openStory(page);
+    const days = scene(page, /Days you can/);
+    const sun = () =>
+      page.locator('[data-qa="landing-sun"]').evaluate((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return (left + right) / 2 / innerWidth;
+      });
+    await playOut(days, 0.4);
+    await expect.poll(sun).toBeLessThan(0.5);
+    await playOut(days, 0.85);
+    await expect.poll(sun).toBeGreaterThan(0.5);
+  });
+
   // Movement that goes on by itself for more than five seconds needs a way to
   // stop it (WCAG 2.2.2), so clouds and lights rest when the reader does.
   test("the landing page comes to rest while nobody scrolls", async ({
@@ -517,32 +679,99 @@ test.describe("public pages", () => {
     await expect.poll(moving).toBeGreaterThan(0);
   });
 
-  test("the landing page stands still, finished, with reduced motion", async ({
+  for (const [name, media] of [
+    ["with reduced motion", { reducedMotion: "reduce" }],
+    ["on paper", { media: "print" }],
+  ] as const)
+    test(`the landing page stands still, finished, ${name}`, async ({
+      page,
+    }) => {
+      await openStory(page);
+      // Firefox lets a fade that is under way run on when a page goes to paper.
+      await page.waitForFunction(
+        () =>
+          !document.getAnimations().some((one) => one instanceof CSSTransition),
+      );
+      // Asked for while the story plays, it takes effect at once.
+      await page.emulateMedia(media);
+      await expect(page.locator("[data-running]")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Balanced" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      // Nothing waits for the scroll or moves: a colour may still fade.
+      const waiting = await page
+        .locator("main")
+        .evaluate((main) =>
+          [...main.querySelectorAll("*")]
+            .filter(
+              (el) =>
+                el.checkVisibility() &&
+                (getComputedStyle(el).opacity !== "1" ||
+                  el
+                    .getAnimations()
+                    .some((one) => !(one instanceof CSSTransition))),
+            )
+            .map((el) => el.outerHTML.slice(0, 80)),
+        );
+      expect(waiting).toEqual([]);
+    });
+
+  test("fonts that arrive late leave a landing page that stands still alone", async ({
     page,
   }) => {
-    await openStory(page);
-    // Asked for while the story plays, it takes effect at once.
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    let arrive = () => {};
+    const arrived = new Promise<void>((done) => (arrive = done));
+    await page.route(/\.woff2/, async (route) => {
+      await arrived;
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    await page.locator("[data-running]").waitFor();
+    // The story has drawn itself and waits for the reader.
+    await page.locator("[data-resting]").waitFor();
+    // Too low for a scene to play in.
+    await page.setViewportSize({ width: 1280, height: 560 });
     await expect(page.locator("[data-running]")).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Balanced" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    // Nothing waits for the scroll or moves: a colour may still fade.
-    const waiting = await page
-      .locator("main")
-      .evaluate((main) =>
-        [...main.querySelectorAll("*")]
-          .filter(
-            (el) =>
-              el.checkVisibility() &&
-              (getComputedStyle(el).opacity !== "1" ||
-                el
-                  .getAnimations()
-                  .some((one) => !(one instanceof CSSTransition))),
-          )
-          .map((el) => el.outerHTML.slice(0, 80)),
-      );
-    expect(waiting).toEqual([]);
+    arrive();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    await nextFrames(page);
+    await expect(page.locator("[data-on]:not([data-lit])")).toHaveCount(0);
+  });
+
+  test("the landing page's sample day is all there when its script is not", async ({
+    page,
+  }) => {
+    await page.route(/\/_next\/.*\.js/, (route) => route.abort());
+    await page.goto("/");
+    const day = page.getByRole("list", { name: "Sample day" });
+    for (const stop of await day.getByRole("listitem").all()) {
+      await stop.scrollIntoViewIfNeeded();
+      expect(await stop.evaluate(showsWhole)).toBe(true);
+    }
+  });
+
+  test("the landing page's answers look like buttons in forced colours", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === "webkit", "Safari has no forced colours");
+    await page.emulateMedia({
+      forcedColors: "active",
+      reducedMotion: "reduce",
+    });
+    await page.goto("/");
+    const [chosen, other] = await Promise.all(
+      ["Balanced", "Relaxed"].map((name) =>
+        page.getByRole("button", { name, exact: true }).evaluate((chip) => {
+          const { backgroundColor, outlineStyle } = getComputedStyle(chip);
+          return { backgroundColor, outlineStyle };
+        }),
+      ),
+    );
+    expect(other.outlineStyle).toBe("solid");
+    expect(chosen.backgroundColor).not.toBe(other.backgroundColor);
   });
 
   // Scenes are drawn to fit the window, so the smallest ones they play in must
@@ -570,6 +799,7 @@ test.describe("public pages", () => {
         return found;
       });
       expect(small).toEqual([]);
+      expect(await cutCards(page)).toEqual([]);
 
       for (const played of await page.locator('[data-scene="pinned"]').all()) {
         await playOut(played);
@@ -598,6 +828,40 @@ test.describe("public pages", () => {
               .map((part) => part.textContent);
           });
         await expect.poll(cut).toEqual([]);
+      }
+    });
+
+  // A reader may widen the spacing of all text (WCAG 1.4.12), and a translated
+  // page has longer lines: what no longer fits a scene has to scroll by.
+  for (const [name, width, height] of [
+    ["a small laptop", 1366, 620],
+    ["a phone", 390, 664],
+  ] as const)
+    test(`the landing page cuts nothing off with wider text spacing on ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openStory(page);
+      await page.addStyleTag({
+        content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+          p { margin-bottom: 2em !important; }`,
+      });
+      expect(await cutCards(page)).toEqual([]);
+      for (const played of await page.locator('[data-scene="pinned"]').all()) {
+        await playOut(played);
+        await expect
+          .poll(() =>
+            played.evaluate((el) =>
+              [...el.querySelectorAll("p, li, button")]
+                .filter(
+                  (part) =>
+                    part.checkVisibility() &&
+                    part.getBoundingClientRect().bottom > innerHeight,
+                )
+                .map((part) => part.textContent),
+            ),
+          )
+          .toEqual([]);
       }
     });
 

@@ -42,6 +42,18 @@ describe("prototype workspace", () => {
     expect(html.match(/<details open=""/g)).toHaveLength(1);
   });
 
+  it("links each photo it shows and its licence, and none without photos", () => {
+    const licences = (photos: boolean) =>
+      renderToStaticMarkup(
+        <PrototypeWorkspace
+          trip={sampleTrip}
+          options={{ ...options, photos }}
+        />,
+      ).match(/href="https:\/\/creativecommons\.org/g);
+    expect(licences(true)).toHaveLength(3);
+    expect(licences(false)).toBeNull();
+  });
+
   it("shows the build report when opened from Quick plan", () => {
     const html = renderToStaticMarkup(
       <PrototypeWorkspace

@@ -18,6 +18,7 @@ import {
 import { callApi } from "@/lib/trip-api";
 
 import { Stamp } from "./day-stamp";
+import { PhotoCredit } from "./photo-credit";
 import {
   button,
   buttonLarge,
@@ -414,11 +415,11 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
 
       {/* Keepsakes beside the questions: a print, a postmark and a postcard waiting to be written. */}
       <aside
-        aria-hidden
         className="rise relative hidden h-[600px] lg:block"
         style={rise(2)}
       >
         <svg
+          aria-hidden
           viewBox="0 0 560 640"
           fill="none"
           className="absolute -inset-x-10 -top-5 bottom-0 stroke-terracotta/35"
@@ -441,13 +442,19 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
             className="aspect-[3/3.3] w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10"
           />
           <p className="mt-1.5 text-right text-[11px] text-muted">
-            Photo: Sonse, CC BY 2.0
+            Photo: <PhotoCredit photo="alfama-tram" />
           </p>
         </div>
-        <span className="absolute top-[430px] -right-3 rotate-[14deg]">
+        <span
+          aria-hidden
+          className="absolute top-[430px] -right-3 rotate-[14deg]"
+        >
           <Stamp label="PAR AVION" spoken="" />
         </span>
-        <div className="absolute bottom-6 left-0 w-[300px] -rotate-[4deg] rounded-photo bg-stamp-paper px-6 pt-6 pb-8 shadow-print">
+        <div
+          aria-hidden
+          className="absolute bottom-6 left-0 w-[300px] -rotate-[4deg] rounded-photo bg-stamp-paper px-6 pt-6 pb-8 shadow-print"
+        >
           <span className="absolute top-[18px] right-[18px] grid h-[62px] w-[52px] place-items-center rounded-photo border-[1.5px] border-dashed border-ink/30 text-center font-mono text-[11px] leading-snug text-muted">
             PLACE STAMP HERE
           </span>

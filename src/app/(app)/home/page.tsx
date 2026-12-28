@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CityCover, coverFor } from "@/components/keepsake/city-cover";
 import { Stamp } from "@/components/keepsake/day-stamp";
 import { dateRange, dayLabel } from "@/components/keepsake/format";
+import { PhotoCredits } from "@/components/keepsake/photo-credit";
 import {
   buttonLarge,
   cardTitle,
@@ -136,10 +137,8 @@ export default async function HomePage() {
   const started = others.filter((trip) => !isDraft(trip));
   const cards = started.slice(0, 4);
   const rows = started.slice(4);
-  const credits = new Set(
-    [current, ...started].flatMap(
-      (trip) => coverFor(trip.cities[0], trip.id)?.credit ?? [],
-    ),
+  const credits = [current, ...started].flatMap(
+    (trip) => coverFor(trip.cities[0], trip.id)?.photo ?? [],
   );
   // The trip in front also shows its first booked ticket.
   const detail = await getTrip(userId, current.id);
@@ -265,9 +264,9 @@ export default async function HomePage() {
         </section>
       )}
 
-      {credits.size > 0 && (
+      {credits.length > 0 && (
         <p className="mt-4 font-sans text-[12.5px] text-muted">
-          Photos: {[...credits].join(" · ")}
+          Photos: <PhotoCredits photos={credits} />
         </p>
       )}
 

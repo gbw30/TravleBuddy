@@ -75,7 +75,7 @@ add(
     hours: "06:00–17:00",
     rating: 4.5,
     photo: "/prototype/photos/senso-ji.jpg",
-    photoCredit: "Photo: Guilhem Vellut, CC BY 2.0, via Wikimedia Commons",
+    photoCredit: "senso-ji",
     visitMinutes: 120,
   },
 );
@@ -84,7 +84,7 @@ add(
   "Tokyo National Museum",
   "Museum · about 15 min ride",
   "Japan's largest collection of art and antiquities, in Ueno Park.",
-  "You chose museums over shopping, and it is a short walk from your hotel on a morning with no rush.",
+  "You chose museums over shopping, and it is a short ride from your hotel on a morning with no rush.",
   {
     address: "13-9 Uenokoen, Taito",
     hours: "09:30–17:00",
@@ -92,7 +92,7 @@ add(
     rating: 4.4,
     visitMinutes: 150,
     photo: "/prototype/photos/national-museum.jpg",
-    photoCredit: "Photo: Wiiii, CC BY-SA 3.0, via Wikimedia Commons",
+    photoCredit: "national-museum",
   },
 );
 add(
@@ -105,7 +105,7 @@ add(
     address: "1-28-9 Nezu, Bunkyo",
     hours: "06:00–17:00",
     photo: "/prototype/photos/nezu-shrine.jpg",
-    photoCredit: "Photo: BWard 1997, CC BY 4.0, via Wikimedia Commons",
+    photoCredit: "nezu-shrine",
     visitMinutes: 60,
   },
 );
@@ -306,7 +306,7 @@ add(
     hours: "06:00–17:00",
     rating: 4.6,
     photo: "/prototype/photos/meiji-jingu.jpg",
-    photoCredit: "Photo: Asanagi, CC0, via Wikimedia Commons",
+    photoCredit: "meiji-jingu",
     visitMinutes: 90,
   },
 );

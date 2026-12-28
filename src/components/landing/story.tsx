@@ -94,7 +94,7 @@ export function Story({ children }: { children: ReactNode }) {
           <Plane className={styles.byNight} part="by-night" />
         </div>
       </div>
-      <div aria-hidden data-part="rail" className={styles.rail}>
+      <div aria-hidden className={styles.rail}>
         <Plane className={styles.railPlane} part="rail-plane" />
       </div>
     </div>

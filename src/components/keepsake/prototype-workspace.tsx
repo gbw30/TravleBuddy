@@ -34,6 +34,7 @@ import { DayStamp } from "./day-stamp";
 import { DiscardReasons } from "./discard-reasons";
 import { ItineraryRow } from "./itinerary-row";
 import { MoveMenu } from "./move-menu";
+import { PhotoCredits } from "./photo-credit";
 import { Postcard } from "./postcard";
 import { RowTools } from "./row-tools";
 import { Shelf } from "./shelf";
@@ -148,13 +149,9 @@ export function PrototypeWorkspace({
   );
   const chosen = slots.filter((e) => e.type === "item").length;
   const credits = options.photos
-    ? [
-        ...new Set(
-          [...proposal, ...state.shelf.map((id) => trip.places[id])].flatMap(
-            (place) => (place.photo ? [place.photoCredit] : []),
-          ),
-        ),
-      ]
+    ? [...proposal, ...state.shelf.map((id) => trip.places[id])].flatMap(
+        (place) => place.photoCredit ?? [],
+      )
     : [];
 
   function pick(placeId: string) {
@@ -536,7 +533,13 @@ export function PrototypeWorkspace({
             />
             <p className="font-sans text-[11px] text-muted">
               Sample places. Travel times and visit lengths are estimates.
-              {credits.length > 0 && ` ${credits.join("; ")}.`}
+              {credits.length > 0 && (
+                <>
+                  {" "}
+                  Photos from Wikimedia Commons:{" "}
+                  <PhotoCredits photos={credits} />
+                </>
+              )}
             </p>
           </div>
 

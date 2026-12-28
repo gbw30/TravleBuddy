@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Stamp } from "@/components/keepsake/day-stamp";
+import { PhotoCredits } from "@/components/keepsake/photo-credit";
 import {
   buttonLarge,
   cardTitle,
@@ -20,8 +21,8 @@ const photo =
 // The hero's second print: a frame no other print on this page uses.
 const second = {
   src: "/prototype/photos/national-museum.jpg",
-  credit: "Wiiii, CC BY-SA 3.0",
-};
+  credit: "national-museum",
+} as const;
 
 export default function PrototypeHome() {
   const [current, ...others] = homeTrips;
@@ -161,10 +162,9 @@ export default function PrototypeHome() {
 
       <p className="mt-16 font-sans text-[11px] text-muted">
         Photographs from Wikimedia Commons:{" "}
-        {[...homeTrips.map((trip) => trip.photoCredit), second.credit].join(
-          "; ",
-        )}
-        .
+        <PhotoCredits
+          photos={[...homeTrips.map((trip) => trip.photoCredit), second.credit]}
+        />
       </p>
     </>
   );

@@ -20,8 +20,16 @@ describe("landing page", () => {
       ),
     );
     const footer = html.slice(html.indexOf("<footer"));
+    const credits = footer.match(/<li.*?<\/li>/g)!;
     expect(shown.size).toBeGreaterThan(4);
-    expect(footer.match(/<li/g)).toHaveLength(shown.size);
+    expect(credits).toHaveLength(shown.size);
+    // The licences ask for a link to the photo and to their own text.
+    for (const credit of credits) {
+      expect(credit).toContain(
+        'href="https://commons.wikimedia.org/wiki/File:',
+      );
+      expect(credit).toContain('href="https://creativecommons.org/');
+    }
   });
 
   // The scroll story only moves what the server sent: with no script, or with
@@ -38,7 +46,7 @@ describe("landing page", () => {
       "You asked for quiet places",
       "It plans around what you have booked.",
       "Flight NH 212 lands at Haneda",
-      "Overlaps with teamLab Planets ticket.",
+      "The tea ceremony overlaps with your teamLab Planets ticket.",
       "Days you can follow.",
       "Breakfast where you stay",
       "Slow mornings or full days, the plan follows how you like to go.",
@@ -48,10 +56,16 @@ describe("landing page", () => {
       "What I could not fit",
       "What it does not do yet.",
       "It has no map.",
+      "It knows only a few cities so far",
+      "Its place cards have no photos, prices or ratings.",
       "Start with the city you have in mind.",
     ])
       expect(text).toContain(line);
-    // The split-flap board already shows the trip.
+    // The split-flap board already shows the trip. It is read out by its label
+    // alone: Firefox would add every letter that is drawn on it.
     expect(html).toMatch(/aria-label="The trip so far: Tokyo, [^"]*balanced/i);
+    expect(html).toMatch(
+      /<span aria-hidden="true"[^>]*><span[^>]*><i[^>]*><b>T<\/b>/,
+    );
   });
 });

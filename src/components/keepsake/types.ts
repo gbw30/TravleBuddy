@@ -1,5 +1,7 @@
 import type { PlaceLinks } from "@/features/places/contracts";
 
+import type { SamplePhoto } from "./photo-credit";
+
 /** What a postcard needs to know about a place. Null means unknown, never a guess. */
 export type CardPlace = {
   id: string;
@@ -12,7 +14,7 @@ export type CardPlace = {
   priceLevel: 1 | 2 | 3 | 4 | null;
   rating: number | null;
   photo: string | null;
-  photoCredit: string | null;
+  photoCredit: SamplePhoto | null;
   /** Null for a sample place. */
   links: PlaceLinks | null;
   hoursDoubt: string | null;

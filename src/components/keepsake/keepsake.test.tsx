@@ -75,6 +75,16 @@ describe("keepsake components", () => {
       osm: "https://www.openstreetmap.org/node/1",
     };
 
+    it("links a photo and its licence", () => {
+      const html = look({
+        photo: "/prototype/photos/senso-ji.jpg",
+        photoCredit: "senso-ji",
+      });
+      expect(html).toMatch(
+        /Photo: <a href="https:\/\/commons\.wikimedia\.org[^>]*>Guilhem Vellut<\/a>, <a href="https:\/\/creativecommons\.org[^>]*>CC BY 2\.0<\/a>/,
+      );
+    });
+
     it("offers removal only for a place the traveller added, and asks first", () => {
       const render = (over: Partial<CardPlace>, onRemove?: () => void) =>
         renderToStaticMarkup(

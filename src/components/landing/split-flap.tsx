@@ -78,7 +78,7 @@ export function SplitFlap({ text, length }: { text: string; length: number }) {
         };
       });
 
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = matchMedia("(prefers-reduced-motion: reduce), print").matches;
     if (still)
       for (const half of line.current!.getAnimations({ subtree: true }))
         half.cancel();
@@ -97,7 +97,7 @@ export function SplitFlap({ text, length }: { text: string; length: number }) {
   }, [text, length, first]);
 
   return (
-    <span ref={line} className={styles.flaps}>
+    <span ref={line} aria-hidden="true" className={styles.flaps}>
       {[...first].map((letter, i) => (
         <span key={i} className={styles.flap}>
           {[styles.top, styles.bottom, styles.fold, styles.drop].map((half) => (

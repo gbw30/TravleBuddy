@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- static sample photos */
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { priceLabel } from "@/components/keepsake/postcard";
 import { quiet } from "@/components/keepsake/styles";
@@ -115,11 +116,21 @@ export function QuestionDemo() {
 /** Three suggestions for one morning. In the story the last one is picked. */
 export function PlacesDemo({ places }: { places: CardPlace[] }) {
   const picked = places.length - 1;
+  // The card last used is in front where they overlap. Not by its focus, which
+  // Safari does not give to a button that is tapped.
+  const [front, setFront] = useState<number>();
   return (
     <div className={`${styles.rig} ${styles.placesRig}`}>
       <ul className={styles.cards}>
         {places.map((place, i) => (
-          <li key={place.id} className={styles.dealt} data-scrub>
+          <li
+            key={place.id}
+            className={styles.dealt}
+            data-scrub
+            data-front={i === front || undefined}
+            onClick={() => setFront(i)}
+            onFocus={() => setFront(i)}
+          >
             {i === picked ? (
               <div
                 className={styles.fly}
@@ -136,8 +147,6 @@ export function PlacesDemo({ places }: { places: CardPlace[] }) {
         ))}
       </ul>
       <div
-        role="img"
-        aria-label="Tuesday 11 May, morning, 10:00: open for the place you pick"
         data-qa="landing-slot"
         data-scrub
         data-on="0.85"
@@ -166,6 +175,7 @@ function PlaceCard({
   const [turned, setTurned] = useState(picked);
   const [byReader, setByReader] = useState(false);
   const front = useId();
+  const blurb = useId();
   const back = useId();
 
   return (
@@ -174,14 +184,17 @@ function PlaceCard({
       data-tilt
       className={styles.postcard}
       data-on={picked ? "0.5 0.7" : undefined}
-      ref={cue(setTurned)}
+      ref={cue((on) => {
+        setTurned(on);
+        setByReader(false);
+      })}
     >
       <button
         type="button"
         aria-pressed={turned}
         // The name carries the visible cue, so voice control can say it (WCAG 2.5.3).
         aria-label={`${place.name}. ${turned ? "Turn back" : "Turn over for why"}. Flip card`}
-        aria-describedby={turned ? back : front}
+        aria-describedby={turned ? back : `${front} ${blurb}`}
         className={styles.flip}
         onClick={() => {
           setTurned(!turned);
@@ -203,7 +216,9 @@ function PlaceCard({
               <span id={front} className={styles.meta}>
                 {place.essentials} · {priceLabel(place.priceLevel)}
               </span>
-              <span className={styles.blurb}>{place.summary}</span>
+              <span id={blurb} className={styles.blurb}>
+                {place.summary}
+              </span>
               <span className={styles.hint}>TURN OVER FOR WHY</span>
             </span>
           </span>
@@ -243,14 +258,29 @@ const remembered: (ProfileEntry & { label: string })[] = [
 
 export function MemoryDemo() {
   const [removed, setRemoved] = useState<string[]>([]);
+  const list = useRef<HTMLUListElement>(null);
+  const putBack = useRef<HTMLButtonElement>(null);
+
+  // The button that was pressed is gone once it has worked: keep the focus on
+  // the one that undoes it, or on the list once everything is back.
+  function change(gone: string[]) {
+    flushSync(() => setRemoved(gone));
+    (putBack.current ?? list.current)?.focus({ preventScroll: true });
+  }
+
   return (
     <div className={`${styles.rig} ${styles.memoryRig}`}>
-      <ul aria-label="Sample profile entries" className={styles.entries}>
+      <ul
+        ref={list}
+        tabIndex={-1}
+        aria-label="Sample profile entries"
+        className={styles.entries}
+      >
         {remembered.map((entry, i) => (
           <li
             key={entry.topic}
             // Hidden, not taken out: the story keeps hold of the element.
-            hidden={removed.includes(entry.topic)}
+            hidden={removed.includes(entry.label)}
             data-on={[0.5, 0.68][i]}
             className={`${styles.card} ${styles.entry}`}
           >
@@ -266,24 +296,28 @@ export function MemoryDemo() {
               type="button"
               className={`${quiet} ${styles.remove}`}
               aria-label={`Remove ${entry.label}`}
-              onClick={() => setRemoved([...removed, entry.topic])}
+              onClick={() => change([...removed, entry.label])}
             >
               Remove
             </button>
           </li>
         ))}
       </ul>
-      <p aria-live="polite" className={styles.putBack}>
+      <div className={styles.putBack}>
+        <p aria-live="polite" className="sr-only">
+          {removed.length > 0 && `${removed.at(-1)} removed.`}
+        </p>
         {removed.length > 0 && (
           <button
+            ref={putBack}
             type="button"
             className={`${quiet} ${styles.onSky}`}
-            onClick={() => setRemoved([])}
+            onClick={() => change([])}
           >
             Put the sample entries back
           </button>
         )}
-      </p>
+      </div>
     </div>
   );
 }

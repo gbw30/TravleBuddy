@@ -161,12 +161,11 @@ Make the public pages and the main screens look made by hand, not generated, wit
 
 Branch `milestone/10-keepsake-look`, cut from `milestone/9-trustworthy-wording` because Milestone 9 is not yet on `main`.
 
-**In progress since 2026-12-26.** Built so far: a landing page that tells its story as you scroll, a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons. On 2026-12-28 all 1,325 unit tests, lint and the build pass, the design checks pass 102 of 102 in Chromium, Firefox and WebKit, and the local `@critical` browser tests pass 7 of 7.
+**In progress since 2026-12-26.** Built so far: a landing page that tells its story as you scroll, a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons. On 2026-12-28 all 1,327 unit tests, lint and the build pass, the design checks pass 102 of 102 in Chromium, Firefox and WebKit, the sample travellers pass with 0 failed checks, and the local `@critical` browser tests pass 7 of 7.
 
 - Decided by the developer on 2026-12-26: the look stays keepsake, so TB-DSN-01 is unchanged; a started trip leads Home, and a traveller with none sees what a started trip looks like; cities, trip length and firmness are edited in the trip brief only.
 - Decided by the developer on 2026-12-27: the landing page is the second version of the scroll story, in one calm palette and with a plane that flies the whole page.
 - Open: the same calm palette, detail and background on the other screens, and Home's look at a started trip for a traveller with none. Each gets a mockup first.
-- Not yet run: the sample travellers (planning code changed in comments only).
 
 ## Later stages
 
