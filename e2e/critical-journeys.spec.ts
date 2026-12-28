@@ -14,7 +14,7 @@ test.describe("critical authenticated journeys", () => {
     await page.goto("/trips/new");
     await page.getByRole("button", { name: "Start planning together" }).click();
 
-    await expect(page).toHaveURL(/\/trips\/[^/]+$/);
+    await expect(page).toHaveURL(/\/trips\/(?!new$)[^/]+$/);
     await expect(page.getByRole("heading", { name: "New trip" })).toBeVisible();
     await page
       .getByRole("button", { name: "More actions for New trip" })
@@ -48,7 +48,7 @@ test.describe("critical authenticated journeys", () => {
     // The owner's trips go with the QA fixtures when the run is cleaned up.
     await page.goto("/trips/new");
     await page.getByRole("button", { name: "Start planning together" }).click();
-    await expect(page).toHaveURL(/\/trips\/[^/]+$/);
+    await expect(page).toHaveURL(/\/trips\/(?!new$)[^/]+$/);
     // The page's own facts editor sets no city, so the setup uses its route.
     const trip = `/api/v1/trips/${new URL(page.url()).pathname.split("/").pop()}`;
     const found = await page.request.get("/api/v1/places/cities?q=Lisbon");
