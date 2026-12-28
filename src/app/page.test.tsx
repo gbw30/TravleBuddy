@@ -13,8 +13,45 @@ describe("landing page", () => {
     expect(html).toContain('href="/login"');
     expect(html).toContain("See a sample trip");
 
-    const shown = new Set(html.match(/\/prototype\/photos\/[\w-]+\.jpg/g));
+    // One photo can be offered in two sizes; it is credited once.
+    const shown = new Set(
+      [...html.matchAll(/\/prototype\/photos\/([a-z-]+?)(?:-\d+)?\.jpg/g)].map(
+        ([, photo]) => photo,
+      ),
+    );
     const footer = html.slice(html.indexOf("<footer"));
+    expect(shown.size).toBeGreaterThan(4);
     expect(footer.match(/<li/g)).toHaveLength(shown.size);
+  });
+
+  // The scroll story only moves what the server sent: with no script, or with
+  // reduced motion, every scene has to be there already.
+  it("sends every scene finished", async () => {
+    const html = renderToStaticMarkup(await Landing());
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+    for (const line of [
+      "It asks first, one question at a time.",
+      "How packed should the days be?",
+      "Up to three places, each with its reason.",
+      "Senso-ji Temple",
+      "You asked for quiet places",
+      "It plans around what you have booked.",
+      "Flight NH 212 lands at Haneda",
+      "Overlaps with teamLab Planets ticket.",
+      "Days you can follow.",
+      "Breakfast where you stay",
+      "Slow mornings or full days, the plan follows how you like to go.",
+      "It remembers, and shows where from.",
+      "Vegetarian",
+      "In a hurry? It can build the whole trip.",
+      "What I could not fit",
+      "What it does not do yet.",
+      "It has no map.",
+      "Start with the city you have in mind.",
+    ])
+      expect(text).toContain(line);
+    // The split-flap board already shows the trip.
+    expect(html).toMatch(/aria-label="The trip so far: Tokyo, [^"]*balanced/i);
   });
 });

@@ -374,7 +374,7 @@ Clean and premium, with a travel-keepsake character. The reference is [design/pl
 
 | Element              | Treatment                                                                             |
 | -------------------- | ------------------------------------------------------------------------------------- |
-| Page background      | Warm paper tone with a faint texture                                                  |
+| Page background      | Warm paper tone with a faint texture; on the landing page, a sky from dawn to night   |
 | Type                 | Serif for headings and body; a plain sans-serif for small labels                      |
 | Recommendation cards | Postcards: white border, picture, a stamp in the corner; the back is ruled            |
 | Agent messages       | Set in italic, in a calm voice                                                        |
@@ -391,6 +391,7 @@ Clean and premium, with a travel-keepsake character. The reference is [design/pl
 - A picked card travels to its slot in the itinerary.
 - The closer look feels like picking the card up.
 - Motion is brief and can be turned off by the device's reduced-motion setting.
+- The landing page is the one exception to brief: it tells its story as the visitor scrolls, and a small plane flies it from morning to night. It never takes over the scrolling, what moves by itself rests a few seconds after the visitor does, and with reduced motion every scene stands finished. (Developer, 2026-12-26 and 2026-12-27.)
 
 ### 15.3 Screens and devices
 

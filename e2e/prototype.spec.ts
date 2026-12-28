@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { sampleTrip } from "../src/features/prototype/sample-trip";
 
@@ -52,6 +52,52 @@ async function noSidewaysScroll(page: Page) {
         document.documentElement.clientWidth,
     ),
   ).toBe(true);
+}
+
+/** A scene of the landing page, by its headline. */
+const scene = (page: Page, headline: RegExp) =>
+  page.getByRole("region", { name: headline });
+
+async function openStory(page: Page) {
+  await page.goto("/");
+  await page.locator("[data-running]").waitFor();
+}
+
+/** Scrolls until a scene of the landing page has finished playing. */
+const playOut = (target: Locator) =>
+  target.evaluate((el) =>
+    scrollBy(0, el.getBoundingClientRect().bottom - innerHeight),
+  );
+
+/** The middle of `inner` comes to rest inside `outer`. */
+async function expectInside(inner: Locator, outer: Locator) {
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all([
+        inner.boundingBox(),
+        outer.boundingBox(),
+      ]);
+      if (!a || !b) return "not drawn";
+      const x = a.x + a.width / 2;
+      const y = a.y + a.height / 2;
+      return x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height;
+    })
+    .toBe(true);
+}
+
+/** Whether a control is on screen, fully opaque, and not under anything else. */
+function showsWhole(el: Element) {
+  const { left, right, top, bottom } = el.getBoundingClientRect();
+  let opacity = 1;
+  for (let up: Element | null = el; up; up = up.parentElement)
+    opacity *= Number(getComputedStyle(up).opacity);
+  const onTop = document.elementFromPoint(
+    (left + right) / 2,
+    (top + bottom) / 2,
+  );
+  return (
+    top >= 0 && bottom <= innerHeight && opacity === 1 && el.contains(onTop)
+  );
 }
 
 test.describe("prototype walkthrough", () => {
@@ -365,11 +411,17 @@ test.describe("public pages", () => {
       });
     }).toPass();
 
-    const flip = postcards(page)
-      .first()
-      .getByRole("button", { name: /Flip card/ });
+    const card = postcards(page).first();
+    const flip = card.getByRole("button", { name: /Flip card/ });
+    const front = card.getByText("TURN OVER FOR WHY", { exact: true });
+    const back = card.getByText("WHY IT SUITS YOU", { exact: true });
+    // The far side is hidden outright: not every browser hides a turned back.
+    await expect(front).toBeVisible();
+    await expect(back).toBeHidden();
     await flip.press("Enter");
     await expect(flip).toHaveAttribute("aria-pressed", "true");
+    await expect(front).toBeHidden();
+    await expect(back).toBeVisible();
 
     const remove = page.getByRole("button", { name: "Remove Vegetarian" });
     await remove.press("Enter");
@@ -379,6 +431,175 @@ test.describe("public pages", () => {
       .press("Enter");
     await expect(remove).toBeVisible();
   });
+
+  test("the landing page plays its story as you scroll", async ({ page }) => {
+    await openStory(page);
+
+    const balanced = page.getByRole("button", { name: "Balanced" });
+    await expect(balanced).toHaveAttribute("aria-pressed", "false");
+    await playOut(scene(page, /It asks first/));
+    await expect(balanced).toHaveAttribute("aria-pressed", "true");
+
+    // The third card is picked and lands in the morning it was suggested for.
+    await playOut(scene(page, /Up to three places/));
+    await expectInside(
+      postcards(page).nth(2),
+      page.locator('[data-qa="landing-slot"]'),
+    );
+
+    // The plane that left the ticket at the top comes down on the runway.
+    await playOut(scene(page, /Start with the city/));
+    await expectInside(
+      page.locator('[data-part="plane"]'),
+      page.locator('[data-part="runway"]'),
+    );
+    await noSidewaysScroll(page);
+  });
+
+  test("the landing page's story leaves the reader's own answer alone", async ({
+    page,
+  }) => {
+    await openStory(page);
+    const asks = scene(page, /It asks first/);
+    const packed = asks.getByRole("button", { name: "Packed" });
+
+    await packed.press("Enter");
+    await playOut(asks);
+    await expect(packed).toHaveAttribute("aria-pressed", "true");
+    await expect(asks.getByRole("img", { name: /packed/i })).toBeVisible();
+    await expect(
+      asks.getByRole("button", { name: "Balanced" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  // A scene fades its parts in as it plays, so a control can hold the focus
+  // before it can be seen. Focus has to play the scene to where it shows.
+  test("a landing-page control reached by keyboard is in view", async ({
+    page,
+  }) => {
+    await openStory(page);
+    await page.getByRole("link", { name: "See a sample trip" }).first().focus();
+    for (const name of [
+      "Relaxed",
+      "Balanced",
+      "Packed",
+      /^Senso-ji Temple/,
+      /^Tokyo National Museum/,
+      /^Nezu Shrine/,
+      "Remove Vegetarian",
+      "Remove Relaxed",
+    ]) {
+      await page.keyboard.press("Tab");
+      const control = page.getByRole("button", { name, exact: true });
+      await expect(control).toBeFocused();
+      await expect
+        .poll(() => control.evaluate(showsWhole), { message: String(name) })
+        .toBe(true);
+    }
+  });
+
+  // Movement that goes on by itself for more than five seconds needs a way to
+  // stop it (WCAG 2.2.2), so clouds and lights rest when the reader does.
+  test("the landing page comes to rest while nobody scrolls", async ({
+    page,
+  }) => {
+    await openStory(page);
+    const moving = () =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(({ playState }) => playState === "running").length,
+      );
+    expect(await moving()).toBeGreaterThan(0);
+    await expect.poll(moving, { timeout: 8000 }).toBe(0);
+    await page.evaluate(() => scrollBy(0, 200));
+    await expect.poll(moving).toBeGreaterThan(0);
+  });
+
+  test("the landing page stands still, finished, with reduced motion", async ({
+    page,
+  }) => {
+    await openStory(page);
+    // Asked for while the story plays, it takes effect at once.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("[data-running]")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Balanced" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    // Nothing waits for the scroll or moves: a colour may still fade.
+    const waiting = await page
+      .locator("main")
+      .evaluate((main) =>
+        [...main.querySelectorAll("*")]
+          .filter(
+            (el) =>
+              el.checkVisibility() &&
+              (getComputedStyle(el).opacity !== "1" ||
+                el
+                  .getAnimations()
+                  .some((one) => !(one instanceof CSSTransition))),
+          )
+          .map((el) => el.outerHTML.slice(0, 80)),
+      );
+    expect(waiting).toEqual([]);
+  });
+
+  // Scenes are drawn to fit the window, so the smallest ones they play in must
+  // not shrink the type, cut a scene off, push it under the header, or leave it
+  // half faded in.
+  for (const [name, width, height] of [
+    ["the smallest phone", 352, 600],
+    ["the smallest wide window", 768, 600],
+    ["a small laptop", 1366, 620],
+  ] as const)
+    test(`the landing page stays readable and whole on ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openStory(page);
+      const small = await page.locator("main").evaluate((main) => {
+        const words = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+        const found: string[] = [];
+        while (words.nextNode()) {
+          const { parentElement: el, textContent } = words.currentNode;
+          if (!el || !textContent?.trim() || !el.checkVisibility()) continue;
+          if (parseFloat(getComputedStyle(el).fontSize) < 12)
+            found.push(textContent);
+        }
+        return found;
+      });
+      expect(small).toEqual([]);
+
+      for (const played of await page.locator('[data-scene="pinned"]').all()) {
+        await playOut(played);
+        const cut = () =>
+          played.evaluate((el) => {
+            const under = Math.max(
+              ...[...document.querySelectorAll("header a")].map(
+                (link) => link.getBoundingClientRect().bottom,
+              ),
+            );
+            return [
+              ...el.querySelectorAll(
+                "h2, h2 span, p, li, button, [role='img']",
+              ),
+            ]
+              .filter((part) => {
+                const { top, bottom } = part.getBoundingClientRect();
+                return (
+                  part.checkVisibility() &&
+                  !part.closest(".sr-only") &&
+                  (top < under ||
+                    bottom > innerHeight ||
+                    getComputedStyle(part).opacity !== "1")
+                );
+              })
+              .map((part) => part.textContent);
+          });
+        await expect.poll(cut).toEqual([]);
+      }
+    });
 
   test("sign-in is reached by keyboard", async ({ page }) => {
     await page.goto("/login");

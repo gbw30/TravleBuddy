@@ -1,0 +1,2287 @@
+/* The landing page's scroll story, from the mockup approved on 2026-12-27.
+
+   1. The finished page. The server sends every scene finished, and this is
+      all there is with reduced motion, in a window too small for a scene, and
+      without the script. Nothing here knows about scrolling.
+   2. Room to play. A scene is taller than the window and its stage stays put.
+      Every movement is worked out from two numbers the engine writes on the
+      scene: --p, how far it has played, and --arrived, how far it has come
+      into view. Until the engine runs they say "finished".
+   3. Playing. The sky, the plane, and what the engine has yet to switch on. */
+
+/* ---------- 1. The finished page ---------- */
+
+.story {
+  /* One left and right edge for everything, 96rem apart at most. */
+  --margin: max(7vw, 1.25rem, (100vw - 96rem) / 2);
+  --plane: clamp(4.4rem, 6.4vw, 6rem);
+  --fg: var(--color-ink);
+  --accent: var(--color-terracotta);
+  /* Scenes are drawn in em and grow with the window; type stops at a size
+     that can be read. */
+  --small: max(0.76em, 0.75rem);
+  --text: max(0.9em, 0.8125rem);
+  --line: rgb(29 26 22 / 0.14);
+  --shade:
+    0 0.7em 1.6em -0.7em rgb(29 26 22 / 0.3),
+    0 2.2em 4em -2.2em rgb(29 26 22 / 0.3);
+  flex: 1;
+  line-height: 1.5;
+}
+.story em {
+  color: var(--accent);
+}
+.story i {
+  font-style: normal;
+}
+
+.page {
+  position: relative;
+  overflow-x: clip;
+}
+
+.header {
+  position: absolute;
+  z-index: 40;
+  inset: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.85rem var(--margin);
+}
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+.nav .navLink,
+.nav .navLink:hover {
+  color: inherit;
+}
+
+.ghost,
+.ghost:hover {
+  background: none;
+  color: inherit;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.primary,
+.primary:hover {
+  background: var(--color-terracotta);
+  color: var(--color-card);
+}
+@media (hover: hover) {
+  .ghost:hover {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+  }
+  .primary:hover {
+    background: var(--color-terracotta-deep);
+  }
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+/* One day of travel from top to bottom, each scene taking up the sky where
+   the one before it stopped. */
+.scene {
+  --cloud: 0.8;
+  --glow: linear-gradient(transparent, transparent);
+  position: relative;
+  color: var(--fg);
+  background:
+    radial-gradient(
+        closest-side,
+        rgb(255 255 255 / var(--cloud)),
+        transparent
+      ) -6%
+      12% / 46vw 9rem no-repeat,
+    radial-gradient(closest-side, rgb(255 255 255 / var(--cloud)), transparent)
+      104% 72% / 54vw 11rem no-repeat,
+    var(--glow),
+    var(--grain),
+    linear-gradient(var(--from), var(--to));
+}
+.opening .stage {
+  padding-top: 7rem;
+}
+.opening {
+  --from: var(--color-paper);
+  --to: color-mix(in srgb, var(--color-paper), var(--color-haze));
+}
+.asks {
+  --from: color-mix(in srgb, var(--color-paper), var(--color-haze));
+  --to: var(--color-haze);
+}
+.places {
+  --from: var(--color-haze);
+  --to: color-mix(in srgb, var(--color-paper) 40%, var(--color-haze));
+}
+.booked {
+  --from: color-mix(in srgb, var(--color-paper) 40%, var(--color-haze));
+  --to: var(--color-paper);
+}
+.days {
+  --from: var(--color-paper);
+  --to: var(--color-paper);
+  --glow: radial-gradient(
+    60% 45% at 74% 20%,
+    rgb(226 160 124 / 0.36),
+    rgb(226 160 124 / 0) 70%
+  );
+}
+/* From the photograph on it is evening: light type on a dark sky. */
+.photo,
+.memory,
+.quick,
+.notYet,
+.start {
+  --fg: var(--color-paper);
+  --accent: var(--color-terracotta-light);
+  --focus: var(--color-terracotta-light);
+  --cloud: 0.05;
+}
+.memory {
+  --from: var(--color-dusk);
+  --to: color-mix(in srgb, var(--color-night) 20%, var(--color-dusk));
+}
+.quick {
+  --from: color-mix(in srgb, var(--color-night) 20%, var(--color-dusk));
+  --to: color-mix(in srgb, var(--color-night) 80%, var(--color-dusk));
+}
+.notYet {
+  --from: color-mix(in srgb, var(--color-night) 80%, var(--color-dusk));
+  --to: color-mix(in srgb, var(--color-night) 90%, var(--color-dusk));
+}
+.start {
+  --from: color-mix(in srgb, var(--color-night) 90%, var(--color-dusk));
+  --to: var(--color-night);
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(4rem, 11vh, 7rem) var(--margin);
+}
+.head {
+  position: relative;
+  z-index: 6;
+  max-width: 62rem;
+  margin-inline: auto;
+  text-align: center;
+}
+.head .lead {
+  text-wrap: balance;
+}
+.title,
+.headline,
+.caption {
+  font-variation-settings: "opsz" 144;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.title {
+  font-size: clamp(2.7rem, 6.2vw, 6.25rem);
+  line-height: 0.98;
+}
+.headline {
+  font-size: clamp(2.1rem, 5.4vw, 6rem);
+  line-height: 1.02;
+}
+.word {
+  display: inline-block;
+}
+.lead {
+  max-width: 35rem;
+  margin: 1rem auto 0;
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
+  color: color-mix(in srgb, var(--fg) 80%, transparent);
+  text-wrap: pretty;
+}
+.zone {
+  margin-top: 3rem;
+}
+.rig {
+  position: relative;
+  margin-inline: auto;
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+}
+.card {
+  --fg: var(--color-ink);
+  --accent: var(--color-terracotta);
+  --focus: var(--color-terracotta);
+  position: relative;
+  border-radius: 0.6em;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow:
+    0 1px 0 rgb(29 26 22 / 0.05),
+    var(--shade);
+}
+
+/* A ticket stub: card stock with one thin band of the accent. */
+.ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1.2em;
+  padding: 1.05em 1.3em 1.05em 1.7em;
+  border-radius: 0.5em;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shade);
+}
+.ticket::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0.34em;
+  border-radius: 0.5em 0 0 0.5em;
+  background: var(--color-terracotta);
+}
+.time {
+  font: 500 1.75em/1 var(--font-mono);
+  letter-spacing: -0.02em;
+}
+.what {
+  display: block;
+  font: 400 max(1.3em, 0.8125rem) / 1.15 var(--font-serif);
+}
+.note {
+  display: block;
+  margin-top: 0.3em;
+  font: 400 var(--small) / 1.4 var(--font-mono);
+  color: var(--color-muted);
+}
+.mark {
+  padding: 0.22em 0.55em;
+  border: 0.16em solid;
+  border-radius: 0.3em;
+  font: 500 var(--small) / 1.3 var(--font-mono);
+  letter-spacing: 0.14em;
+  color: var(--color-stamp);
+  rotate: -6deg;
+}
+.postmark {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  width: 6.4rem;
+  height: 6.4rem;
+  border: 2px solid;
+  border-radius: 50%;
+  outline: 1px solid;
+  outline-offset: -7px;
+  font: 500 0.8rem/1.25 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--color-stamp);
+  rotate: 12deg;
+}
+
+/* The opening. */
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.hero .lead,
+.pair .lead {
+  margin-left: 0;
+}
+.picture {
+  position: relative;
+}
+.frame {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  box-shadow:
+    0 1.2rem 2.6rem -1.2rem rgb(29 26 22 / 0.45),
+    0 3rem 5rem -3rem rgb(29 26 22 / 0.4);
+}
+.frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.credit {
+  margin-top: 0.6rem;
+  font-size: 0.75rem;
+  text-align: right;
+  color: color-mix(in srgb, var(--fg) 75%, transparent);
+}
+.picture .postmark {
+  top: -2.3rem;
+  right: -1.6rem;
+  background: rgb(244 238 227 / 0.86);
+}
+.heroTicket {
+  position: absolute;
+  bottom: 3.1rem;
+  left: -2rem;
+  grid-template-columns: auto 1fr auto auto;
+  font-size: clamp(0.78rem, 1.3vw, 0.95rem);
+}
+.pad {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 3.6em;
+  margin: -1.05em -1.3em -1.05em 0;
+  border-left: 1.5px dashed rgb(29 26 22 / 0.25);
+}
+/* The angle and size the plane takes off with (GROUNDED in story-engine.ts). */
+.parked {
+  --hull: var(--color-ink);
+  --detail: var(--color-paper);
+  width: calc(var(--plane) * 0.52);
+  height: calc(var(--plane) * 0.52);
+  rotate: -14deg;
+}
+
+/* It asks first. */
+.askRig {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(4.5em, 6.5vw);
+}
+.question {
+  width: 26em;
+  padding: 2.1em 1.8em 2.3em;
+  z-index: 2;
+}
+.ask {
+  font: 400 2.2em/1.08 var(--font-serif);
+  letter-spacing: -0.015em;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 1.5em;
+}
+.chipSpot {
+  position: relative;
+  display: inline-flex;
+}
+.chip {
+  min-height: 2.75rem;
+  padding: 0 1em;
+  border-radius: 99px;
+  font-size: var(--text);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1.5px rgb(29 26 22 / 0.3);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-settle),
+    color 150ms var(--ease-settle),
+    box-shadow 150ms var(--ease-settle),
+    scale 150ms var(--ease-settle);
+}
+.chip:active {
+  scale: 0.96;
+}
+.chip[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+@media (hover: hover) {
+  .chip:hover {
+    box-shadow: inset 0 0 0 1.5px rgb(29 26 22 / 0.7);
+  }
+}
+.board {
+  display: grid;
+  gap: 0.45em;
+  padding: 1.3em;
+  border-radius: 0.7em;
+  font-size: min(1em, 1.45vw);
+  background: var(--color-ink);
+  box-shadow:
+    0 1.2em 2.6em -1em rgb(29 26 22 / 0.5),
+    0 3em 5em -3em rgb(29 26 22 / 0.45);
+}
+.flaps {
+  display: flex;
+  gap: 0.22em;
+}
+/* A flap is four halves of a letter: two that lie flat, and two that turn
+   over them, the old one falling away and the new one dropping into place. */
+.flap {
+  position: relative;
+  width: 1.2em;
+  height: 1.68em;
+  font: 500 1.8em/1 var(--font-mono);
+  color: var(--color-paper);
+  perspective: 6em;
+}
+.flap::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 0.5px) 0 auto;
+  height: 1px;
+  background: #100e0c;
+}
+.top,
+.bottom,
+.fold,
+.drop {
+  position: absolute;
+  inset-inline: 0;
+  height: 50%;
+  overflow: hidden;
+  background: #2b2723;
+}
+.top,
+.fold {
+  top: 0;
+  border-radius: 0.12em 0.12em 0 0;
+  transform-origin: 50% 100%;
+}
+.bottom,
+.drop {
+  bottom: 0;
+  border-radius: 0 0 0.12em 0.12em;
+  background: #25211e;
+  transform-origin: 50% 0;
+}
+.fold,
+.drop {
+  visibility: hidden;
+}
+.flap b {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  height: 200%;
+  font-weight: 500;
+}
+.bottom b,
+.drop b {
+  top: -100%;
+}
+
+/* Up to three places. */
+.placesRig {
+  max-width: 58em;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2em;
+}
+.postcard,
+.flip,
+.fly {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.flip {
+  border-radius: 0.6em;
+  text-align: left;
+  cursor: pointer;
+  perspective: 60em;
+}
+.flipper {
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.flip[aria-pressed="true"] .flipper {
+  transform: rotateY(180deg);
+}
+.face,
+.faceBack {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.6em;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shade);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+/* The far side is hidden outright: not every browser hides a turned back. */
+.flip[aria-pressed="false"] .faceBack,
+.flip[aria-pressed="true"] .face {
+  visibility: hidden;
+}
+.faceBack {
+  gap: 0.9em;
+  padding: 1.5em 1.4em;
+  border-top: 0.34em solid var(--color-terracotta);
+  transform: rotateY(180deg);
+}
+.facePhoto {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.faceText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0.95em 1.1em 1em;
+}
+.name {
+  font: 400 1.45em/1.1 var(--font-serif);
+  letter-spacing: -0.01em;
+}
+.meta {
+  margin-top: 0.4em;
+  font-size: var(--small);
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+.blurb {
+  margin-top: 0.5em;
+  font-size: var(--text);
+  line-height: 1.4;
+}
+.hint,
+.label {
+  font: 500 var(--small) / 1.4 var(--font-mono);
+  letter-spacing: 0.12em;
+  color: var(--color-terracotta-deep);
+}
+.faceText .hint {
+  margin-top: auto;
+  padding-top: 0.6em;
+}
+.why {
+  font: 400 1.38em/1.28 var(--font-serif);
+}
+.faceBack .meta {
+  margin-top: auto;
+}
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+  width: fit-content;
+  min-width: min(100%, 32em);
+  min-height: 3.5em;
+  margin: 1.6em auto 0;
+  padding: 0.4em 1.3em;
+}
+.slotDay {
+  font: 500 var(--small) / 1.4 var(--font-mono);
+  letter-spacing: 0.12em;
+  color: var(--color-muted);
+}
+.slotTime {
+  font: 500 1.3em/1 var(--font-mono);
+}
+.slotPhoto {
+  flex: none;
+  width: 2.2em;
+  height: 2.7em;
+  border: 1px dashed rgb(29 26 22 / 0.4);
+  border-radius: 0.25em;
+}
+.slotName {
+  position: relative;
+  font: 400 1.3em/1.2 var(--font-serif);
+  white-space: nowrap;
+}
+.open {
+  color: var(--color-muted);
+}
+
+/* It plans around what you have booked. */
+.bookedRig {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.2em;
+}
+.tickets {
+  position: relative;
+  display: grid;
+  gap: 1.1em;
+  width: 33em;
+}
+.tickets > :nth-child(2) {
+  rotate: -1.2deg;
+}
+.tickets > :nth-child(3) {
+  rotate: 1.2deg;
+}
+.brace {
+  position: absolute;
+  top: calc(33.4% + 0.7em);
+  right: -1.5em;
+  bottom: 0.5em;
+  width: 0.9em;
+  border: 2px solid var(--color-terracotta);
+  border-left: 0;
+  border-radius: 0 0.5em 0.5em 0;
+}
+.clash {
+  display: flex;
+  gap: 1.1em;
+  width: 21em;
+  padding: 1.4em 1.5em 1.4em 1.2em;
+  border-left: 0.34em solid var(--color-terracotta);
+  font-size: max(1em, 0.875rem);
+  line-height: 1.45;
+}
+.clash i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--color-terracotta);
+  color: var(--color-card);
+  font: 600 0.95em var(--font-mono);
+}
+
+/* Days you can follow. */
+.dayRig {
+  max-width: 36rem;
+}
+.track {
+  position: relative;
+  display: grid;
+  gap: 0.8rem;
+}
+.dayStamp {
+  display: grid;
+  place-content: center;
+  width: 8.6em;
+  height: 8.6em;
+  margin: 0 auto 0.8rem;
+  border: 0.18em solid;
+  border-radius: 50%;
+  outline: 1px solid;
+  outline-offset: -0.55em;
+  font: 500 max(1em, 0.75rem) / 1.3 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--color-stamp);
+  rotate: -8deg;
+}
+.stop {
+  display: grid;
+  grid-template-columns: 5.6em 1fr auto;
+  align-items: center;
+  min-height: 4.6em;
+  padding: 0.8em 1.3em;
+  overflow: hidden;
+}
+.stop .time {
+  font-size: 1.4em;
+}
+.stop .what {
+  font-size: 1.3em;
+}
+.stopPhoto {
+  order: 1;
+  width: 7em;
+  height: 4.6em;
+  max-width: none;
+  margin: -0.8em -1.3em -0.8em 1em;
+  object-fit: cover;
+}
+.unchosen {
+  border: 1.5px dashed rgb(29 26 22 / 0.42);
+  background: none;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--color-ink) 80%, transparent);
+}
+.ticketed {
+  border-left: 0.34em solid var(--color-terracotta);
+  padding-left: 0.96em;
+}
+.walk {
+  padding-left: 6.9em;
+  font: 400 var(--small) / 1.45 var(--font-mono);
+  color: color-mix(in srgb, var(--color-ink) 80%, transparent);
+}
+
+/* The photograph. */
+.photo .stage {
+  padding: 0;
+}
+.bleed {
+  position: relative;
+  overflow: hidden;
+  height: 86svh;
+  min-height: 24rem;
+}
+.bleed img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(20 32 46 / 0.4),
+    rgb(20 32 46 / 0) 28%,
+    rgb(20 32 46 / 0) 42%,
+    rgb(20 32 46 / 0.82)
+  );
+}
+.coordinates {
+  position: absolute;
+  right: var(--margin);
+  bottom: 11%;
+  font: 500 0.8rem/1.5 var(--font-mono);
+  letter-spacing: 0.14em;
+  color: var(--color-paper);
+}
+.caption {
+  position: absolute;
+  right: var(--margin);
+  bottom: 11%;
+  left: var(--margin);
+  max-width: 17em;
+  font-size: clamp(1.9rem, 4.6vw, 4.8rem);
+  line-height: 1.04;
+  text-wrap: wrap;
+}
+
+/* It remembers. */
+.entries {
+  display: flex;
+  justify-content: center;
+  gap: 2.6em;
+}
+.entry {
+  width: 25em;
+  padding: 1.8em 2em 1.7em;
+  rotate: -1.5deg;
+}
+.entry:nth-child(2) {
+  margin-top: 1.6em;
+  rotate: 1.2deg;
+}
+.value {
+  margin: 0.2em 0 0.3em;
+  font-size: 3em;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+.entry .label {
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+  font-size: var(--text);
+  color: color-mix(in srgb, var(--color-ink) 80%, transparent);
+}
+.sure {
+  padding: 0.2em 0.7em;
+  border-radius: 99px;
+  background: rgb(164 80 44 / 0.13);
+  font: 500 max(0.86em, 0.75rem) / 1.5 var(--font-mono);
+  color: var(--color-terracotta-deep);
+}
+.remove {
+  position: absolute;
+  top: 1.1em;
+  right: 1.6em;
+}
+.putBack {
+  min-height: 2rem;
+  margin-top: 1.4em;
+  text-align: center;
+}
+.onSky,
+.onSky:hover {
+  color: inherit;
+  text-decoration-color: currentColor;
+}
+
+/* In a hurry, and what it does not do yet. */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+}
+.pair .headline {
+  font-size: clamp(2.1rem, 4.6vw, 4.8rem);
+}
+.notYet .pair {
+  align-items: start;
+}
+.report {
+  padding: 2rem 2.2rem 1.2rem;
+}
+.report h3 {
+  margin-bottom: 1rem;
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+.report dl > div {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+.report dt {
+  text-transform: uppercase;
+}
+.limits li {
+  padding: 1.1rem 0;
+  border-top: 1px solid rgb(244 238 227 / 0.24);
+  font-size: clamp(1.05rem, 1.5vw, 1.35rem);
+}
+
+/* The end: night, and a runway. */
+.arrival {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-right: 15vw;
+}
+.memento {
+  width: clamp(14rem, 25vw, 22rem);
+  padding: 0.7rem 0.7rem 1.2rem;
+  rotate: -4deg;
+}
+.memento img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.35rem;
+  object-fit: cover;
+}
+.memento .what {
+  margin: 0.8rem 0.3rem 0;
+  font-size: 2rem;
+}
+.memento .note {
+  margin: 0.25rem 5rem 0 0.3rem;
+  font-size: 0.75rem;
+}
+.memento .postmark {
+  right: 0.7rem;
+  bottom: 0.7rem;
+  width: 4.6rem;
+  height: 4.6rem;
+  outline-offset: -5px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+}
+.runway {
+  position: absolute;
+  top: -2rem;
+  right: 0;
+  bottom: -2rem;
+  width: clamp(3.4rem, 6.5vw, 6rem);
+  border-radius: 0.3rem;
+  background:
+    repeating-linear-gradient(
+        rgb(244 238 227 / 0.5) 0 1.1rem,
+        transparent 1.1rem 2.3rem
+      )
+      50% 100% / 2px 84% no-repeat,
+    repeating-linear-gradient(
+        90deg,
+        rgb(244 238 227 / 0.6) 0 12%,
+        transparent 12% 22%
+      )
+      50% 3% / 72% 5% no-repeat,
+    linear-gradient(#1e2d40, #1a2838);
+}
+.light {
+  position: absolute;
+  top: calc(var(--i) * 8.2% + 3%);
+  left: -0.9rem;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--color-terracotta-light);
+  box-shadow: 0 0 0.7rem 0.18rem rgb(226 160 124 / 0.5);
+}
+.light:nth-child(even) {
+  left: auto;
+  right: -0.9rem;
+}
+.stopMark {
+  position: absolute;
+  top: 64%;
+  left: 50%;
+}
+
+.footer {
+  padding: 1.5rem var(--margin) 2rem;
+  background: var(--color-night);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--color-paper) 72%, transparent);
+}
+.footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 0.4rem;
+}
+
+/* Drawn only by the story as it plays. */
+.sky,
+.route,
+.plane,
+.shadow,
+.rail,
+.cue,
+.cloudBank,
+.tap,
+.slip,
+.arc,
+.filled {
+  display: none;
+}
+
+/* Upright windows: a phone, or a tablet held up. */
+@media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
+  .story {
+    --plane: 2.6rem;
+  }
+  .header {
+    gap: 0.25rem 0.6rem;
+  }
+  .header > a {
+    font-size: 1.3rem;
+  }
+  .nav {
+    gap: 0.65rem;
+  }
+  .nav .navLink {
+    font-size: 0.875rem;
+  }
+  .pill {
+    padding-inline: 0.8rem;
+  }
+  .hero,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .title {
+    font-size: clamp(2.6rem, 11.5vw, 5rem);
+  }
+  .headline,
+  .pair .headline {
+    font-size: clamp(1.9rem, 8.2vw, 3.6rem);
+  }
+  .picture {
+    margin: 0 0.4rem 0 1rem;
+  }
+  .picture .postmark {
+    top: -1.6rem;
+    right: -0.8rem;
+    width: 4.8rem;
+    height: 4.8rem;
+    outline-offset: -5px;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+  }
+  .heroTicket {
+    right: 0;
+    bottom: 2.6rem;
+    left: -1.2rem;
+    gap: 0.8em;
+    font-size: clamp(0.8rem, 2vw, 1.05rem);
+  }
+  .askRig,
+  .bookedRig {
+    flex-direction: column;
+    gap: 1.5em;
+  }
+  .question,
+  .tickets,
+  .clash {
+    width: 100%;
+    max-width: 30rem;
+  }
+  .question {
+    padding: 1.4em 1.5em 1.6em;
+  }
+  .ask {
+    font-size: 1.7em;
+  }
+  .board {
+    padding: 1em;
+    font-size: clamp(0.72rem, 3.3vw, 1rem);
+  }
+  .cards {
+    grid-template-columns: minmax(0, 23rem);
+    justify-content: center;
+  }
+  .slot {
+    gap: 0.9em;
+  }
+  .slotDay {
+    display: none;
+  }
+  .ticket {
+    gap: 0.9em;
+    padding: 1em 1em 1em 1.4em;
+  }
+  .kind {
+    display: none;
+  }
+  .time {
+    font-size: 1.4em;
+  }
+  .what {
+    font-size: max(1.2em, 0.8125rem);
+  }
+  .brace {
+    display: none;
+  }
+  .walk {
+    padding-left: 1.4em;
+  }
+  .stop {
+    grid-template-columns: 4.6em 1fr auto;
+  }
+  .stopPhoto {
+    width: 5.4em;
+  }
+  .caption {
+    font-size: clamp(1.9rem, 8vw, 3.4rem);
+    bottom: 9%;
+  }
+  .coordinates {
+    display: none;
+  }
+  .entries {
+    flex-direction: column;
+    align-items: center;
+    gap: 1.4em;
+  }
+  .entry,
+  .entry:nth-child(2) {
+    width: 100%;
+    max-width: 26rem;
+    margin: 0;
+  }
+  .value {
+    font-size: min(3em, 13vw);
+  }
+  .report {
+    padding: 1.5rem 1.4rem 1rem;
+  }
+  .arrival {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.8rem;
+    padding-right: 5rem;
+  }
+  .memento {
+    width: min(13.5rem, 100%);
+  }
+  .memento .note {
+    margin-right: 4.6rem;
+  }
+  .runway {
+    right: 0.4rem;
+    width: 2.6rem;
+  }
+}
+
+/* ---------- 2. Room to play ---------- */
+
+/* A scene is restyled on every scrolled frame, so --t and --e are kept as plain
+   numbers and from everything below the element that moves. */
+@property --t {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --e {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-width: 22em) and (min-height: 37.5em) {
+  /* How far each scene plays, in hundredths of a window. */
+  .scene {
+    --p: 1;
+    --arrived: 1;
+    --pace: 1;
+  }
+  .opening {
+    --p: 0;
+    --travel: 50;
+    --cloud: 0;
+    --from: var(--color-paper);
+    --to: var(--color-paper);
+  }
+  .asks {
+    --travel: 90;
+  }
+  .places {
+    /* Dealt, with one card turned over. */
+    --p: 0.63;
+    --travel: 100;
+  }
+  .booked {
+    --travel: 55;
+  }
+  .days {
+    --travel: 90;
+  }
+  .photo {
+    --travel: 60;
+  }
+  .memory {
+    --travel: 30;
+  }
+
+  /* An element moves while its scene plays from --a to --b: --t goes from 0 to
+     1 in that time, and --e does the same but slow at both ends. */
+  .story [data-scrub] {
+    --t: clamp(0, (var(--p) - var(--a, 0)) / (var(--b, 1) - var(--a, 0)), 1);
+    --e: calc(var(--t) * var(--t) * (3 - 2 * var(--t)));
+  }
+  /* These move with the element around them. */
+  .arm,
+  .track,
+  .scrim,
+  .coordinates {
+    --t: inherit;
+    --e: inherit;
+  }
+  /* And nothing in these follows the scroll. */
+  .flaps,
+  .postcard,
+  .ticket,
+  .stop,
+  .entry {
+    --p: initial;
+    --arrived: initial;
+  }
+
+  .pinned {
+    height: calc((100 + var(--travel) * var(--pace)) * 1svh);
+  }
+  .pinned .stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    /* clip, not hidden: nothing may scroll a stage from the inside. */
+    overflow: clip;
+    padding: 5.25rem var(--margin) 1.5rem;
+  }
+  .opening .stage {
+    height: auto;
+    min-height: 100svh;
+  }
+  .passing .stage {
+    padding-block: clamp(4rem, 12vh, 8rem);
+  }
+  .headline {
+    font-size: clamp(2.1rem, min(5.4vw, 9svh), 6rem);
+  }
+
+  /* A scene's drawing fills what its headline leaves: --w by --h em. */
+  .pinned .zone {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    margin: 0;
+    padding-top: 1rem;
+    container-type: size;
+  }
+  .pinned .rig {
+    --w: 60;
+    --h: 25;
+    width: calc(var(--w) * 1em);
+    max-width: none;
+    font-size: min(100cqw / var(--w), 100cqh / var(--h), 1.625rem);
+  }
+
+  /* Headlines rise word by word, then the line under them follows. */
+  .word {
+    --shown: clamp(
+      0,
+      (var(--arrived) - var(--first, 0.04) - var(--i) * var(--each, 0.024)) /
+        0.1,
+      1
+    );
+    opacity: var(--shown);
+    translate: 0 calc((1 - var(--shown)) * 0.5em);
+  }
+  .passing {
+    --first: 0.28;
+    --each: 0.042;
+    --lead: 0.55;
+  }
+  .scene .lead {
+    opacity: clamp(0, (var(--arrived) - var(--lead, 0.4)) / 0.24, 1);
+  }
+
+  /* The opening arrives by itself. Then the photograph drifts off, and the
+     plane leaves from the ticket. */
+  .hero {
+    flex: 1;
+  }
+  .title .word {
+    animation: rise 800ms var(--ease-settle) calc(var(--i) * 70ms + 100ms) both;
+  }
+  .greeting .lead {
+    animation: rise 800ms var(--ease-settle) 650ms both;
+  }
+  .greeting .actions {
+    animation: rise 800ms var(--ease-settle) 850ms both;
+  }
+  .greeting {
+    translate: 0 calc(var(--e) * -1rem);
+  }
+  .frame {
+    translate: 0 calc(var(--e) * -2.2rem);
+    scale: calc(1 + var(--e) * 0.04);
+    animation: rise 900ms var(--ease-settle) 100ms both;
+  }
+  .picture .postmark {
+    animation: thump 320ms var(--ease-settle) 1000ms both;
+  }
+  .heroTicket {
+    animation: slide-in 800ms var(--ease-settle) 500ms both;
+  }
+
+  /* It asks first: the answer flies off the question and onto the board. */
+  .question {
+    --a: 0.16;
+    --b: 0.32;
+    opacity: min(1, var(--t) * 3);
+    translate: 0 calc((1 - var(--e)) * 4em);
+  }
+  .board {
+    --a: 0.2;
+    --b: 0.36;
+    opacity: min(1, var(--t) * 3);
+    translate: 0 calc((1 - var(--e)) * 4em);
+  }
+  .tap {
+    --a: 0.57;
+    --b: 0.64;
+    --gone: clamp(0, (var(--p) - 0.64) / 0.04, 1);
+    position: absolute;
+    inset: calc(50% - 1.5em) auto auto calc(50% - 1.5em);
+    width: 3em;
+    height: 3em;
+    border-radius: 50%;
+    background: rgb(164 80 44 / 0.25);
+    box-shadow: 0 0 0 2px rgb(164 80 44 / 0.55);
+    opacity: calc(var(--e) * (1 - var(--gone)));
+    scale: calc(1.7 - var(--e) * 0.9);
+    pointer-events: none;
+  }
+  .slip {
+    --a: 0.68;
+    --b: 0.8;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    place-items: center;
+    border-radius: 99px;
+    background: var(--color-terracotta);
+    color: var(--color-card);
+    font-size: var(--text);
+    font-weight: 500;
+    opacity: min(1, var(--t) * 12, (1 - var(--t)) * 7);
+    translate: calc(var(--e) * var(--fly-x, 0px))
+      calc(var(--e) * var(--fly-y, 0px) + var(--e) * (1 - var(--e)) * -9em);
+    pointer-events: none;
+  }
+  /* Clouds that part as the plane climbs through them. */
+  .cloudBank {
+    --a: 0.1;
+    --b: 0.5;
+    position: absolute;
+    z-index: 5;
+    top: 34%;
+    left: -14vw;
+    width: 74vw;
+    height: 52vh;
+    background:
+      radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)) 20% 60% / 70%
+        80% no-repeat,
+      radial-gradient(
+          closest-side,
+          rgb(255 255 255 / 0.96),
+          rgb(255 255 255 / 0)
+        )
+        70% 30% / 64% 76% no-repeat,
+      radial-gradient(
+          closest-side,
+          rgb(255 255 255 / 0.92),
+          rgb(255 255 255 / 0)
+        )
+        86% 84% / 56% 60% no-repeat;
+    opacity: calc(1 - var(--e));
+    translate: calc(var(--e) * -60vw);
+    pointer-events: none;
+  }
+  .rightBank {
+    right: -14vw;
+    left: auto;
+    translate: calc(var(--e) * 60vw);
+  }
+
+  /* Up to three places: dealt out, one turned over, then picked. */
+  .cards {
+    grid-template: 20.5em / repeat(3, 17.5em);
+    gap: 3em;
+  }
+  .dealt {
+    --a: 0.1;
+    --b: 0.28;
+    --from-x: 19em;
+    --fan: -14deg;
+    opacity: min(1, var(--t) * 5);
+    rotate: calc(var(--lie, 0deg) + (1 - var(--e)) * var(--fan));
+    translate: calc((1 - var(--e)) * var(--from-x)) calc((1 - var(--e)) * 24em);
+    transform: perspective(48em) rotateX(calc((1 - var(--e)) * 52deg));
+    transform-origin: 50% 100%;
+  }
+  .dealt:nth-child(2) {
+    --a: 0.16;
+    --b: 0.34;
+    --from-x: 0em;
+    --fan: 6deg;
+  }
+  .dealt:nth-child(3) {
+    --a: 0.22;
+    --b: 0.4;
+    --from-x: -19em;
+    --fan: 14deg;
+    z-index: 1;
+  }
+  .fly {
+    --a: 0.76;
+    --b: 0.88;
+    translate: calc(var(--e) * var(--fly-x, 0px))
+      calc(var(--e) * var(--fly-y, 0px));
+    scale: calc(1 - var(--e) * (1 - var(--fly-size, 1)));
+  }
+  .fly[data-lit] {
+    pointer-events: none;
+  }
+  .flipper {
+    transition: transform 700ms var(--ease-settle);
+  }
+  /* The sides change over when the card is edge-on. */
+  .face,
+  .faceBack {
+    transition: visibility 0s 140ms;
+  }
+  .name {
+    font-size: 1.35em;
+  }
+  .facePhoto {
+    flex: none;
+    height: 43%;
+    aspect-ratio: auto;
+  }
+  @container (max-height: 26rem) {
+    .blurb {
+      display: none;
+    }
+  }
+  .slot {
+    --a: 0.3;
+    --b: 0.42;
+    width: 36em;
+    height: 3.5em;
+    margin-top: 1em;
+    opacity: min(1, var(--t) * 3);
+    translate: 0 calc((1 - var(--e)) * 2em);
+  }
+
+  /* It plans around what you have booked: tickets from both sides, and the two
+     that clash lean apart. */
+  .tickets > li {
+    --a: calc(0.2 + var(--i) * 0.1);
+    --b: calc(0.4 + var(--i) * 0.1);
+    --clash: clamp(0, (var(--p) - 0.66) / 0.1, 1);
+    --from-x: -46em;
+    opacity: min(1, var(--t) * 3);
+    translate: calc((1 - var(--e)) * var(--from-x));
+  }
+  .tickets > :nth-child(2) {
+    --from-x: 46em;
+    rotate: calc(var(--clash) * -1.2deg);
+  }
+  .tickets > :nth-child(3) {
+    rotate: calc(var(--clash) * 1.2deg);
+  }
+  .tickets > .brace {
+    --a: 0.66;
+    --b: 0.76;
+    translate: none;
+    scale: 1 var(--e);
+  }
+  .clash {
+    --a: 0.7;
+    --b: 0.84;
+    opacity: min(1, var(--t) * 3);
+    translate: calc((1 - var(--e)) * 8em);
+  }
+
+  /* Days you can follow: the day goes by under the sun. */
+  .days .stage::before {
+    --t: clamp(0, (var(--p) - 0.32) / 0.58, 1);
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      55% 70% at 50% 0%,
+      rgb(226 160 124 / 0.36),
+      rgb(226 160 124 / 0) 70%
+    );
+    opacity: min(1, var(--t) * 4);
+    translate: calc(var(--t) * 56% - 28%);
+    pointer-events: none;
+  }
+  .pinned .dayRig {
+    width: 100cqw;
+  }
+  .dayRig {
+    --a: 0.32;
+    --b: 0.9;
+    --radius: 46em;
+    --swing: 30deg;
+    --in: 30em;
+    height: calc(var(--h) * 1em);
+  }
+  .arc {
+    display: block;
+    position: absolute;
+    top: 1.6em;
+    left: 50%;
+  }
+  .path {
+    position: absolute;
+    left: calc(var(--radius) * -1);
+    width: calc(var(--radius) * 2);
+    height: calc(var(--radius) * 2);
+    border: 1px dashed rgb(29 26 22 / 0.24);
+    border-radius: 50%;
+    mask: linear-gradient(#000 5em, transparent 8.5em);
+  }
+  .arm {
+    position: absolute;
+    height: var(--radius);
+    transform-origin: 50% 100%;
+    rotate: calc((var(--t) * 2 - 1) * var(--swing));
+  }
+  .sun {
+    position: absolute;
+    inset: -1.3em auto auto -1.3em;
+    width: 2.6em;
+    height: 2.6em;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 40% 35%,
+      #f0c0a0,
+      var(--color-terracotta-light) 62%,
+      #d68e68
+    );
+  }
+  .sun::before {
+    content: "";
+    position: absolute;
+    inset: -5.5em;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgb(226 160 124 / 0.5),
+      rgb(226 160 124 / 0)
+    );
+  }
+  .track {
+    position: absolute;
+    top: 10.4em;
+    display: flex;
+    gap: 2.2em;
+    width: max-content;
+    height: 13.6em;
+    translate: calc(var(--in) + var(--t) * (100cqw - 100% - 2em - var(--in)));
+  }
+  .track::before {
+    content: "";
+    position: absolute;
+    inset: -1.2em -200em auto;
+    height: 1px;
+    background: rgb(29 26 22 / 0.24);
+  }
+  .dayStamp {
+    align-self: center;
+    margin: 0;
+  }
+  .stop {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    width: 18em;
+    padding: 1.3em;
+    overflow: visible;
+  }
+  .stop::before {
+    content: "";
+    position: absolute;
+    top: -1.5em;
+    left: 1.3em;
+    width: 0.6em;
+    height: 0.6em;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  .stop .time {
+    font-size: 1.9em;
+  }
+  .stop .what {
+    margin-top: 0.35em;
+    font-size: 1.45em;
+  }
+  .stop:has(.stopPhoto) {
+    width: 23em;
+    justify-content: flex-start;
+  }
+  .stopPhoto {
+    order: -1;
+    width: calc(100% + 2.6em);
+    height: 6.2em;
+    margin: -1.3em -1.3em 1em;
+    border-radius: 0.6em 0.6em 0 0;
+  }
+  .stop .mark {
+    position: absolute;
+    top: 1.2em;
+    right: 1.2em;
+  }
+  .walk {
+    align-self: center;
+    width: max(11.5em, 9.5rem);
+    padding: 0.9em 0 0;
+    border-top: 2px dotted currentColor;
+  }
+
+  /* The photograph grows from a print to the whole window. */
+  .bleed {
+    --a: 0.47;
+    --b: 0.72;
+    --side: 25%;
+    --above: 19%;
+    --below: 19%;
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    clip-path: inset(
+      calc((1 - var(--e)) * var(--above)) calc((1 - var(--e)) * var(--side))
+        calc((1 - var(--e)) * var(--below)) round calc((1 - var(--e)) * 0.6rem)
+    );
+  }
+  .bleed img {
+    scale: calc(1.24 - clamp(0, (var(--p) - 0.3) / 0.7, 1) * 0.16);
+  }
+  .scrim,
+  .coordinates {
+    opacity: var(--e);
+  }
+  .caption .word {
+    --shown: clamp(0, (var(--p) - 0.72 - var(--i) * 0.014) / 0.1, 1);
+  }
+
+  /* It remembers. */
+  .memoryRig {
+    --w: 53;
+    --h: 20;
+  }
+
+  /* In a hurry, and what it does not do yet. */
+  .quick .pair {
+    min-height: 56svh;
+  }
+  /* Open sky between the two, for the plane to cross. */
+  .quick .stage {
+    padding-bottom: 22svh;
+  }
+  .notYet .stage {
+    padding-top: 20svh;
+  }
+  .report dl > div {
+    --a: calc(0.4 + var(--i) * 0.08);
+    --b: calc(0.52 + var(--i) * 0.08);
+    opacity: var(--e);
+    translate: 0 calc((1 - var(--e)) * 1.4rem);
+  }
+  .limits li {
+    --a: calc(0.36 + var(--i) * 0.06);
+    --b: calc(0.5 + var(--i) * 0.06);
+    opacity: var(--e);
+    translate: calc((1 - var(--e)) * 2.5rem);
+  }
+
+  /* The end. */
+  .start .stage {
+    min-height: 100svh;
+    padding-block: 6rem 3rem;
+  }
+  .arrival {
+    flex: 1;
+  }
+  .keep {
+    --a: 0.25;
+    --b: 0.7;
+    opacity: min(1, var(--t) * 3);
+    rotate: calc((1 - var(--e)) * -9deg);
+    translate: 0 calc((1 - var(--e)) * 6rem);
+  }
+  .runway {
+    top: 0;
+    bottom: 0;
+  }
+
+  .story [data-tilt] {
+    transition: transform 350ms var(--ease-settle);
+  }
+
+  @media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
+    .scene {
+      --pace: 0.8;
+    }
+    .pinned .stage {
+      padding: 6.4rem var(--margin) 0.75rem;
+    }
+    .opening .stage {
+      padding-top: 4.5rem;
+    }
+    .passing .stage {
+      padding-block: 4.5rem;
+    }
+    .headline {
+      font-size: clamp(1.9rem, min(8.2vw, 6svh), 3.6rem);
+    }
+    .lead {
+      margin-top: 0.75rem;
+    }
+    .pinned .zone {
+      padding-top: 0.75rem;
+    }
+    .pinned .rig {
+      --w: 28.5;
+      --h: 34;
+    }
+    /* The header stays put here, so it may not grow a second line. */
+    .header {
+      flex-wrap: nowrap;
+    }
+
+    .hero {
+      align-content: center;
+      gap: 2rem;
+    }
+    .greeting .actions {
+      margin-top: 1.2rem;
+    }
+    .frame {
+      aspect-ratio: auto;
+      height: clamp(
+        9rem,
+        100svh - 28rem,
+        (100vw - 2 * var(--margin) - 1.4rem) * 2 / 3
+      );
+    }
+
+    .question,
+    .tickets,
+    .clash {
+      max-width: none;
+    }
+    .board {
+      padding: 1em;
+      font-size: 1em;
+    }
+    .board .flap {
+      width: 1.2em;
+      height: 1.6em;
+      font-size: 2em;
+    }
+
+    /* One on top of the other, in turn, so each can be read. */
+    .cards {
+      grid-template: 28.4em / 28.5em;
+    }
+    .dealt {
+      --a: 0.04;
+      --b: 0.14;
+      --lie: -4deg;
+      --from-x: 6em;
+      grid-area: 1 / 1;
+      width: 21em;
+      height: 24em;
+    }
+    .dealt:nth-child(2) {
+      --a: 0.2;
+      --b: 0.3;
+      --lie: 3deg;
+      justify-self: end;
+      margin-top: 1em;
+    }
+    .dealt:nth-child(3) {
+      --a: 0.38;
+      --b: 0.48;
+      --lie: 0deg;
+      --from-x: -3em;
+      justify-self: center;
+      margin-top: 4.4em;
+    }
+    .dealt:focus-within {
+      z-index: 2;
+    }
+    .name {
+      font-size: 1.6em;
+    }
+    .slot {
+      width: 28.5em;
+      height: 4.4em;
+      margin-top: 1.2em;
+    }
+    .slotPhoto {
+      width: 2.9em;
+      height: 3.4em;
+    }
+
+    .brace {
+      display: block;
+    }
+    .tickets {
+      width: 27em;
+      margin-right: 1.5em;
+    }
+    .clash {
+      width: 100%;
+      translate: 0 calc((1 - var(--e)) * 5em);
+    }
+    @container (max-height: 22rem) {
+      .clash {
+        gap: 0.8em;
+        padding-block: 1em;
+        font-size: 0.8125rem;
+      }
+    }
+
+    .dayRig {
+      --radius: 22em;
+      --swing: 34deg;
+      --in: 5em;
+    }
+    .track {
+      top: 11em;
+      gap: 1.8em;
+      height: 17em;
+    }
+    .stop {
+      width: 19em;
+    }
+    .stopPhoto {
+      width: calc(100% + 2.6em);
+      height: 7.4em;
+    }
+
+    .bleed {
+      --side: 9%;
+      --above: 26%;
+      --below: 34%;
+    }
+
+    .quick .pair {
+      min-height: 0;
+    }
+    .quick .stage,
+    .notYet .stage {
+      padding-block: 4.5rem;
+    }
+    .start .stage {
+      padding-block: 6rem 2rem;
+    }
+    .arrival {
+      align-content: center;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.2rem);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-3rem);
+  }
+}
+@keyframes thump {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@keyframes breathe {
+  to {
+    transform: scale(1.08) translate(-1%, -1%);
+  }
+}
+
+/* ---------- 3. Playing ---------- */
+
+/* What moves by itself rests a few seconds after the reader does. Important,
+   because every animation shorthand below says "running" again. */
+.story[data-resting] :is(.cloud, .bank, .light, .frame img),
+.story[data-resting] :is(.stars, .cue)::before {
+  animation-play-state: paused !important;
+}
+
+.story[data-running] .frame img {
+  animation: breathe 16s ease-in-out infinite alternate;
+}
+.story[data-running] .scene,
+.story[data-running] .footer {
+  background: none;
+}
+.story[data-running] .sky {
+  display: block;
+  position: fixed;
+  /* The tallest the window gets, so a phone's toolbar never uncovers an edge. */
+  inset: 0 0 auto;
+  height: 100lvh;
+  overflow: hidden;
+  background: var(--color-paper);
+  pointer-events: none;
+}
+.sky > i,
+.stars::before {
+  position: absolute;
+  inset: 0;
+}
+.haze {
+  background: linear-gradient(var(--color-haze), #e5e9e6 55%, #edece4);
+}
+.warm {
+  background:
+    radial-gradient(
+      70% 55% at 74% 14%,
+      rgb(226 160 124 / 0.36),
+      rgb(226 160 124 / 0) 70%
+    ),
+    radial-gradient(
+      90% 60% at 8% 100%,
+      rgb(164 80 44 / 0.1),
+      rgb(164 80 44 / 0) 70%
+    ),
+    var(--color-paper);
+}
+.dusk {
+  background:
+    radial-gradient(
+      120% 46% at 50% 108%,
+      rgb(226 160 124 / 0.3),
+      rgb(226 160 124 / 0) 70%
+    ),
+    linear-gradient(#1a2839, var(--color-dusk));
+}
+.night {
+  background:
+    radial-gradient(
+      90% 55% at 50% 112%,
+      var(--color-dusk),
+      rgb(39 56 77 / 0) 70%
+    ),
+    var(--color-night);
+}
+.stars::before {
+  content: "";
+  background:
+    radial-gradient(1.3px 1.3px at 8% 14%, #f4eee3 98%, transparent),
+    radial-gradient(1px 1px at 19% 38%, #f4eee3 98%, transparent),
+    radial-gradient(1.4px 1.4px at 31% 9%, #f4eee3 98%, transparent),
+    radial-gradient(1px 1px at 42% 27%, #f4eee3 98%, transparent),
+    radial-gradient(1.2px 1.2px at 55% 12%, #f4eee3 98%, transparent),
+    radial-gradient(1px 1px at 63% 41%, #f4eee3 98%, transparent),
+    radial-gradient(1.5px 1.5px at 72% 7%, #f4eee3 98%, transparent),
+    radial-gradient(1px 1px at 83% 30%, #f4eee3 98%, transparent),
+    radial-gradient(1.2px 1.2px at 93% 17%, #f4eee3 98%, transparent),
+    radial-gradient(1px 1px at 12% 62%, #f4eee3 98%, transparent),
+    radial-gradient(1.2px 1.2px at 37% 55%, #f4eee3 98%, transparent),
+    radial-gradient(1px 1px at 88% 58%, #f4eee3 98%, transparent);
+  animation: twinkle 4.5s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.45;
+  }
+}
+/* Three layers of clouds that drift, and pass at different speeds. */
+.clouds {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 460vh;
+  opacity: 0.95;
+  transition: opacity 600ms;
+}
+.story[data-dark] .clouds {
+  opacity: 0.13;
+}
+.cloud {
+  position: absolute;
+  top: calc(var(--y) * 1vh);
+  left: calc(var(--x) * 1vw);
+  width: max(var(--w) * 1vw, var(--w) * 6px);
+  aspect-ratio: 3.2;
+  background:
+    radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0))
+      4% 80% / 52% 62% no-repeat,
+    radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)) 42% 30% / 54% 100%
+      no-repeat,
+    radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0))
+      96% 82% / 56% 58% no-repeat;
+  animation: drift var(--d) ease-in-out infinite alternate;
+}
+.cloud:nth-child(even) {
+  animation-direction: alternate-reverse;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-6vw);
+  }
+  to {
+    transform: translateX(6vw);
+  }
+}
+
+/* The header stays, on a soft band that things pass under. */
+.story[data-running] .header {
+  position: fixed;
+}
+.story[data-running] .header::before {
+  --band: color-mix(
+    in srgb,
+    var(--color-haze) calc(var(--hazy, 0) * 100%),
+    var(--color-paper)
+  );
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -1rem;
+  /* Enough to read the header by, also where the blur is not drawn. */
+  background: color-mix(in srgb, var(--band) 90%, transparent);
+  backdrop-filter: blur(10px);
+  mask: linear-gradient(#000 58%, transparent);
+}
+.story[data-dark] .header {
+  --focus: var(--color-terracotta-light);
+  color: var(--color-paper);
+}
+.story[data-dark] .header::before {
+  --band: var(--color-night);
+}
+.story[data-dark] .pill,
+.story[data-dark] .pill:hover {
+  background: var(--color-paper);
+  color: var(--color-night);
+}
+
+/* The route is under the scenes, so it never crosses out what they say. */
+.story[data-running] .route {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.route path {
+  fill: none;
+  stroke-linecap: round;
+}
+.route .ahead {
+  stroke: rgb(29 26 22 / 0.13);
+  stroke-width: 1.5;
+  stroke-dasharray: 1 9;
+}
+.route .flown {
+  stroke: var(--color-terracotta);
+  stroke-width: 2;
+  stroke-dasharray: 7 9;
+}
+.story[data-dark] .route .ahead {
+  stroke: rgb(244 238 227 / 0.2);
+}
+.story[data-dark] .route .flown {
+  stroke: var(--color-terracotta-light);
+}
+.route.takeOff {
+  z-index: 4;
+}
+.takeOff mask path {
+  stroke: #fff;
+  stroke-width: 8;
+  stroke-linecap: butt;
+  stroke-dasharray: 1;
+}
+
+.story[data-running] :is(.plane, .shadow) {
+  display: block;
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  width: var(--plane);
+  height: var(--plane);
+  margin: calc(var(--plane) / -2);
+  visibility: hidden;
+  pointer-events: none;
+}
+.story[data-flying] :is(.plane, .shadow) {
+  visibility: visible;
+}
+.story[data-flying] .parked {
+  visibility: hidden;
+}
+.story[data-running] .shadow {
+  --hull: var(--color-night);
+  --detail: var(--color-night);
+  z-index: 29;
+  filter: blur(calc(var(--plane) * 0.06));
+}
+.bank {
+  height: 100%;
+  animation: bob 3.4s ease-in-out infinite alternate;
+}
+@keyframes bob {
+  from {
+    translate: 0 -2.5px;
+    rotate: -1.3deg;
+  }
+  to {
+    translate: 0 2.5px;
+    rotate: 1.3deg;
+  }
+}
+.byDay,
+.byNight {
+  --hull: var(--color-ink);
+  --detail: var(--color-paper);
+  --halo: rgb(255 253 248 / 0.85);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.byNight {
+  --hull: var(--color-paper);
+  --detail: var(--color-night);
+  --halo: rgb(20 32 46 / 0.6);
+}
+
+/* The whole flight in small, at the edge of the window. */
+@media (min-width: 56em) {
+  .story[data-running] .rail {
+    display: block;
+    position: fixed;
+    z-index: 35;
+    top: 33%;
+    right: 0.55rem;
+    width: 12px;
+    height: 34%;
+    background: linear-gradient(currentColor, currentColor) 50% / 1px 100%
+      no-repeat;
+    color: rgb(29 26 22 / 0.35);
+    pointer-events: none;
+  }
+}
+.story[data-dark] .rail {
+  color: rgb(244 238 227 / 0.4);
+}
+.rail i {
+  position: absolute;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rail i[data-passed] {
+  background: var(--color-terracotta);
+}
+.story[data-dark] .rail i[data-passed] {
+  background: var(--color-terracotta-light);
+}
+.railPlane {
+  --hull: var(--color-ink);
+  --detail: transparent;
+  position: absolute;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  rotate: 90deg;
+}
+.story[data-dark] .railPlane {
+  --hull: var(--color-paper);
+}
+
+.story[data-running] .cue {
+  position: absolute;
+  bottom: 1.1rem;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  translate: -50%;
+  font: 500 0.75rem/1.5 var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: calc(0.75 - var(--p) * 4);
+}
+.cue::before {
+  content: "";
+  width: 1px;
+  height: 1.6rem;
+  background: currentColor;
+  transform-origin: top;
+  animation: cue 1.8s ease-in-out infinite;
+}
+@keyframes cue {
+  from {
+    transform: scaleY(0);
+  }
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+@media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
+  .story[data-running] .cue {
+    display: none;
+  }
+}
+
+/* What the story still has to switch on: stamps come down, stops and memories
+   appear, the runway lights up. */
+.story[data-running] .cloudBank {
+  display: block;
+}
+.story[data-running] :is(.tap, .slip) {
+  display: grid;
+}
+.story[data-running] [data-answered] :is(.tap, .slip) {
+  display: none;
+}
+.story[data-running] :is(.mark, .dayStamp, .walk, .entry)[data-on] {
+  transition:
+    opacity 140ms,
+    scale 280ms var(--ease-settle);
+}
+.story[data-running]
+  :is(.mark, .dayStamp, .walk, .entry)[data-on]:not([data-lit]) {
+  opacity: 0;
+}
+.story[data-running] .mark[data-on]:not([data-lit]) {
+  scale: 1.9;
+}
+.story[data-running] .dayStamp:not([data-lit]) {
+  scale: 1.7;
+}
+.story[data-running] .entry:not([data-lit]) {
+  scale: 1.3;
+  pointer-events: none;
+}
+.story[data-running] .entry::after {
+  content: "";
+  position: absolute;
+  inset: -0.5em;
+  border: 2px solid var(--color-terracotta-light);
+  border-radius: 1em;
+  opacity: 0;
+  pointer-events: none;
+}
+.story[data-running] .entry[data-lit]::after {
+  animation: ring 750ms ease-out;
+}
+@keyframes ring {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+.story[data-running] .stop > * {
+  transition:
+    opacity 350ms,
+    translate 550ms var(--ease-settle);
+}
+.story[data-running] .stop:not([data-lit]) > * {
+  opacity: 0;
+  translate: 0 1.6em;
+}
+.story[data-running] .slotName i {
+  transition: opacity 200ms;
+}
+.story[data-running] .filled {
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.story[data-running] .slot:not([data-lit]) .filled,
+.story[data-running] .slot[data-lit] .open {
+  opacity: 0;
+}
+.story[data-running] .light {
+  opacity: 0.12;
+  transition: opacity 250ms calc(var(--i) * 70ms);
+}
+.story[data-running] .runway[data-lit] .light {
+  opacity: 1;
+  animation: pulse 2.6s ease-in-out calc(var(--i) * 130ms + 1.4s) infinite;
+}
+@keyframes pulse {
+  35% {
+    scale: 0.55;
+  }
+  70% {
+    scale: 1;
+  }
+}

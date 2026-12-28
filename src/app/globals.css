@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-@theme inline {
+/* static: every token is also a CSS variable, for the landing page's own stylesheet. */
+@theme inline static {
   --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
 
@@ -34,6 +35,11 @@
   --color-desk-dark: #0f0d0b;
   --color-desk-ink-dark: #efe7d8;
   --color-desk-muted-dark: #a69c8d;
+  /* The landing page's sky over one day of travel: paper, haze, dusk, night.
+     Terracotta stays the only accent, and these are its opposite. */
+  --color-haze: #dfe6ea;
+  --color-dusk: #27384d;
+  --color-night: #14202e;
   /* Paper has square corners; the desk is the roundest thing on screen. */
   --radius-control: 10px;
   --radius-photo: 2px;
@@ -57,6 +63,7 @@ body {
 }
 
 .keepsake-paper {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   position: relative;
   isolation: isolate;
   background: var(--color-paper);
@@ -76,7 +83,7 @@ body {
 /* Keyboard users always see where they are. Text fields draw their own ring.
    A select takes the outline instead: WebKit draws no shadow on a native one. */
 .keepsake-paper :focus-visible:not(input:not([type="range"]), textarea) {
-  outline: 2px solid var(--color-terracotta);
+  outline: 2px solid var(--focus, var(--color-terracotta));
   outline-offset: 3px;
 }
 .keepsake-paper select:focus-visible {
@@ -402,7 +409,7 @@ body {
   pointer-events: none;
   opacity: 0.5;
   mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: var(--grain);
 }
 
 /* The desk. Utilities hold literal colours, so muted text on the desk is

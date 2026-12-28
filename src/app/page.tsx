@@ -3,42 +3,45 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 
-import { DayStamp } from "@/components/keepsake/day-stamp";
-import { ItineraryRow } from "@/components/keepsake/itinerary-row";
-import { Postmark } from "@/components/keepsake/place-art";
-import { Postcard } from "@/components/keepsake/postcard";
-import {
-  button,
-  buttonLarge,
-  pageTitle,
-  quietLarge,
-  sectionTitle,
-} from "@/components/keepsake/styles";
-import { TicketStub } from "@/components/keepsake/ticket-stub";
+import { button, buttonLarge, navLink } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
 import {
   MemoryDemo,
+  PlacesDemo,
   QuestionDemo,
-  ReportDemo,
 } from "@/components/landing/demos";
+import { Plane, TakeOff } from "@/components/landing/plane";
+import { Story } from "@/components/landing/story";
+import styles from "@/components/landing/story.module.css";
+import { Words } from "@/components/landing/words";
 import { sampleTrip } from "@/features/prototype/sample-trip";
 import { auth } from "@/lib/auth";
 
-const rise = (i: number) => ({ "--i": i }) as CSSProperties;
+const photo = (name: string) => `/prototype/photos/${name}.jpg`;
 
-const wrap = "mx-auto w-full max-w-[1240px] px-5 md:px-10";
-const lead = "mt-4 max-w-[32rem] text-[17px] text-ink/80 md:text-[19px]";
-const print = "rounded-photo bg-card p-3 shadow-print";
-const photo =
-  "block w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10";
+/** The order of an element among its like, for movements that go one by one. */
+const nth = (i: number) => ({ "--i": i }) as CSSProperties;
 
-// Every photo on this page, as listed in public/prototype/photos/CREDITS.md.
-const credits = [
-  ["Tram line 28 in Alfama, Lisbon", "Sonse, CC BY 2.0"],
-  ["Senso-ji Temple, Tokyo", "Guilhem Vellut, CC BY 2.0"],
-  ["Tokyo National Museum", "Wiiii, CC BY-SA 3.0"],
-  ["Nezu Shrine, Tokyo", "BWard 1997, CC BY 4.0"],
-  ["Fushimi Inari Taisha, Kyoto", "Basile Morin, CC BY-SA 4.0"],
+const bookings = [
+  ["14:05", "Flight NH 212 lands at Haneda", "Mon 10 May", "Transport"],
+  ["15:00", "teamLab Planets ticket", "Tue 11 May", "Reservation"],
+  ["15:30", "Tea ceremony", "Tue 11 May", "Reservation"],
+];
+
+const report = [
+  [
+    "What I built",
+    "3 days in Tokyo, planned around 3 things already decided. I chose 6 places: 4 to see and 2 to eat at.",
+  ],
+  ["What I assumed", "Pace: balanced, as you did not say."],
+  [
+    "What I could not fit",
+    "Nezu Museum is on your shelf. You saved it for later.",
+  ],
+  [
+    "Where I was unsure",
+    "I do not know the opening hours of Yanaka Cemetery avenue. Check before you go.",
+  ],
 ];
 
 const notYet = [
@@ -48,35 +51,104 @@ const notYet = [
   "The places are samples for now.",
 ];
 
-function Actions({ className = "" }: { className?: string }) {
+// Every photo on this page, as listed in public/prototype/photos/CREDITS.md.
+const credits = [
+  ["Tram line 28 in Alfama, Lisbon", "Sonse, CC BY 2.0"],
+  ["Senso-ji Temple, Tokyo", "Guilhem Vellut, CC BY 2.0"],
+  ["Tokyo National Museum", "Wiiii, CC BY-SA 3.0"],
+  ["Nezu Shrine, Tokyo", "BWard 1997, CC BY 4.0"],
+  ["Fushimi Inari Taisha, Kyoto", "Basile Morin, CC BY-SA 4.0"],
+  ["Meiji Jingu, Tokyo", "Asanagi, CC0"],
+];
+
+/**
+ * One scene of the story, styled by its id. It stays put while it plays, unless
+ * it is `passing`. `sky` is where the day's sky starts and ends meanwhile (0
+ * paper, 1 haze, 2 warm light, 3 dusk, 4 night), and `rest` how far it has to
+ * play for its controls to be usable.
+ */
+function Scene({
+  id,
+  kind = "pinned",
+  sky,
+  rest,
+  children,
+}: {
+  id: string;
+  kind?: "opening" | "pinned" | "passing";
+  sky: string;
+  rest?: number;
+  children: ReactNode;
+}) {
   return (
-    <div className={`flex flex-wrap items-center gap-x-7 gap-y-3 ${className}`}>
-      <Link href="/login" className={buttonLarge}>
-        Sign in
-      </Link>
-      <Link href="/prototype" className={quietLarge}>
-        See a sample trip
-      </Link>
-    </div>
+    <section
+      aria-labelledby={`${id}-heading`}
+      data-scene={kind}
+      data-sky={sky}
+      data-rest={rest}
+      className={`${styles.scene} ${kind === "passing" ? styles.passing : styles.pinned} ${styles[id]}`}
+    >
+      <div className={styles.stage}>{children}</div>
+    </section>
   );
 }
 
-function Heading({
+function Headline({
   id,
   title,
   children,
 }: {
   id: string;
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <>
-      <h2 id={id} className={sectionTitle}>
-        {title}
+    <div className={styles.head}>
+      <h2 id={`${id}-heading`} className={styles.headline}>
+        <Words text={title} />
       </h2>
-      <p className={lead}>{children}</p>
-    </>
+      {children && <p className={styles.lead}>{children}</p>}
+    </div>
+  );
+}
+
+function Ticket({
+  booking: [time, title, day, kind],
+  className = "",
+  children,
+}: {
+  booking: string[];
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={`${styles.ticket} ${className}`}>
+      <span className={styles.time}>{time}</span>
+      <span>
+        <b className={styles.what}>{title}</b>
+        <small className={styles.note}>
+          {day}
+          <span className={styles.kind}> · {kind}</span>
+        </small>
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function Actions({ accent = false }: { accent?: boolean }) {
+  return (
+    <div className={styles.actions}>
+      <Link
+        href="/login"
+        className={`${buttonLarge} ${accent ? styles.primary : ""}`}
+      >
+        Sign in
+      </Link>
+      <Link href="/prototype" className={`${buttonLarge} ${styles.ghost}`}>
+        See a sample trip
+      </Link>
+    </div>
   );
 }
 
@@ -85,291 +157,315 @@ export default async function Landing() {
   if (session?.user?.id) redirect("/home");
 
   return (
-    <div className="keepsake-paper flex min-h-dvh flex-1 flex-col text-[17px] leading-[1.55]">
-      <header
-        className={`${wrap} flex flex-wrap items-center justify-between gap-x-3 gap-y-3 pt-6 md:pt-7`}
-      >
+    <Story>
+      <header data-part="header" className={styles.header}>
         <Wordmark href="/" />
-        <nav aria-label="Main" className="flex items-center gap-4 sm:gap-7">
-          <Link href="/prototype" className={quietLarge}>
+        <nav aria-label="Main" className={styles.nav}>
+          <Link href="/prototype" className={`${navLink} ${styles.navLink}`}>
             A sample trip
           </Link>
-          <Link href="/login" className={button}>
+          <Link href="/login" className={`${button} ${styles.pill}`}>
             Sign in
           </Link>
         </nav>
       </header>
 
       <main>
-        <section
-          aria-labelledby="opening-heading"
-          className={`${wrap} grid items-center gap-12 pt-12 pb-16 md:grid-cols-2 md:gap-14 md:pb-24`}
-        >
-          <div>
-            <h1
-              id="opening-heading"
-              className={`rise ${pageTitle} lg:text-[76px]`}
-              style={rise(0)}
-            >
-              Trips planned the <br className="max-[360px]:hidden" />
-              way <em>you</em> travel.
-            </h1>
-            <p className={`rise ${lead}`} style={rise(1)}>
-              TravleBuddy asks a few questions, suggests up to three places for
-              each part of the day, and builds your days around what you have
-              already booked.
-            </p>
-            <div className="rise mt-8" style={rise(2)}>
+        <Scene id="opening" kind="opening" sky="0 0.5" rest={0}>
+          <TakeOff />
+          <div className={styles.hero}>
+            <div className={styles.greeting} data-scrub>
+              <h1 id="opening-heading" className={styles.title}>
+                <Words text="Trips planned the way *you* travel." />
+              </h1>
+              <p className={styles.lead}>
+                TravleBuddy asks a few questions, suggests up to three places
+                for each part of the day, and builds your days around what you
+                have already booked.
+              </p>
               <Actions />
             </div>
-          </div>
-          <figure className="rise mx-auto w-full max-w-[520px]" style={rise(3)}>
-            <div className={`${print} ml-3 rotate-2 md:ml-10`}>
-              <img
-                src="/prototype/photos/alfama-tram.jpg"
-                alt="A tram line curving uphill between tiled houses in Alfama, Lisbon"
-                width={960}
-                height={640}
-                className={`${photo} aspect-[3/2] h-auto`}
-              />
-            </div>
-            <div className="relative -mt-6 flex items-end justify-between">
-              <div className="w-[min(360px,90%)] -rotate-2">
-                <TicketStub
-                  time="08:25"
-                  title="Flight to Lisbon"
-                  note="Sat 10 July · already booked"
-                />
-              </div>
-              <span aria-hidden className="absolute -top-24 right-0 sm:-top-9">
-                <Postmark
-                  label="Lisboa 2027"
-                  className="block w-[92px] bg-stamp-paper/90"
-                />
-              </span>
-            </div>
-            <figcaption className="mt-6 text-right text-[11px] text-muted">
-              Alfama, Lisbon. Photo: Sonse, CC BY 2.0, via Wikimedia Commons
-            </figcaption>
-          </figure>
-        </section>
-
-        <section aria-labelledby="asks-heading" className={wrap}>
-          <div
-            className="rise grid items-center gap-8 border-t border-row-edge py-16 md:grid-cols-2 md:gap-14"
-            style={rise(4)}
-          >
-            <div>
-              <Heading
-                id="asks-heading"
-                title="It asks first, one question at a time."
+            <div className={styles.picture}>
+              <figure data-tilt>
+                <div className={styles.frame} data-scrub>
+                  <img
+                    src={photo("alfama-tram")}
+                    alt="A tram line curving uphill between tiled houses in Alfama, Lisbon"
+                    width={960}
+                    height={640}
+                    fetchPriority="high"
+                  />
+                </div>
+                <figcaption className={styles.credit}>
+                  Alfama, Lisbon. Photo: Sonse, CC BY 2.0, via Wikimedia Commons
+                </figcaption>
+              </figure>
+              <p className={styles.postmark}>
+                LISBOA
+                <br />
+                2027
+              </p>
+              <Ticket
+                booking={[
+                  "08:25",
+                  "Flight to Lisbon",
+                  "Sat 10 July",
+                  "already booked",
+                ]}
+                className={styles.heroTicket}
               >
-                Tap an answer or type your own. You can skip any question.
-              </Heading>
+                <span className={styles.mark}>BOOKED</span>
+                <span className={styles.pad} data-part="pad">
+                  <Plane className={styles.parked} />
+                </span>
+              </Ticket>
             </div>
+          </div>
+          <p aria-hidden className={styles.cue}>
+            Scroll
+          </p>
+        </Scene>
+
+        <Scene id="asks" sky="0.5 1" rest={0.56}>
+          <Headline id="asks" title="It asks first, *one* question at a time.">
+            Tap an answer or type your own. You can skip any question.
+          </Headline>
+          <div className={styles.zone}>
             <QuestionDemo />
           </div>
-        </section>
+          <i aria-hidden data-scrub className={styles.cloudBank} />
+          <i
+            aria-hidden
+            data-scrub
+            className={`${styles.cloudBank} ${styles.rightBank}`}
+          />
+        </Scene>
 
-        <section
-          aria-labelledby="places-heading"
-          className={`${wrap} rise pt-8 pb-24`}
-          style={rise(5)}
-        >
-          <Heading
-            id="places-heading"
-            title="Up to three places, each with its reason."
+        <Scene id="places" sky="1 1.4" rest={0.48}>
+          <Headline
+            id="places"
+            title="Up to three places, each with its *reason.*"
           >
             Here are three for a morning in Tokyo. Turn a card over to read why
             it was suggested.
-          </Heading>
-          <ul className="mt-10 grid gap-6 md:grid-cols-3 md:gap-8">
-            {["senso-ji", "national-museum", "nezu-shrine"].map((id, index) => (
-              <li
-                key={id}
-                className={
-                  [
-                    "md:-rotate-1",
-                    "md:translate-y-8 md:rotate-1",
-                    "md:-rotate-[0.5deg]",
-                  ][index]
-                }
-              >
-                <Postcard place={sampleTrip.places[id]} showPhoto />
-              </li>
-            ))}
-          </ul>
-        </section>
+          </Headline>
+          <div className={styles.zone}>
+            <PlacesDemo
+              places={["senso-ji", "national-museum", "nezu-shrine"].map(
+                (id) => sampleTrip.places[id],
+              )}
+            />
+          </div>
+        </Scene>
 
-        <section
-          aria-labelledby="booked-heading"
-          className="rise keepsake-desk py-20 [--notch:var(--color-desk)]"
-          style={rise(6)}
-        >
-          <div
-            className={`${wrap} grid items-center gap-10 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-16`}
-          >
-            <div className="md:order-last">
-              <Heading
-                id="booked-heading"
-                title="It plans around what you have booked."
-              >
-                Add your flights, your stay and your tickets. If two of them
-                clash, it tells you and keeps both for you to sort out.
-              </Heading>
+        <Scene id="booked" sky="1.4 2">
+          <Headline id="booked" title="It plans around what you have *booked.*">
+            Add your flights, your stay and your tickets. If two of them clash,
+            it tells you and keeps both for you to sort out.
+          </Headline>
+          <div className={styles.zone}>
+            <div className={`${styles.rig} ${styles.bookedRig}`}>
+              <ul aria-label="Sample bookings" className={styles.tickets}>
+                {bookings.map((booking, i) => (
+                  <li key={booking[1]} data-scrub style={nth(i)}>
+                    <Ticket booking={booking}>
+                      <span
+                        className={styles.mark}
+                        data-on={[0.44, 0.55, 0.65][i]}
+                      >
+                        BOOKED
+                      </span>
+                    </Ticket>
+                  </li>
+                ))}
+                <li aria-hidden data-scrub className={styles.brace} />
+              </ul>
+              <p data-scrub className={`${styles.card} ${styles.clash}`}>
+                <i aria-hidden>!</i>
+                Overlaps with teamLab Planets ticket. I have kept them both;
+                change whichever is wrong.
+              </p>
             </div>
-            <ul aria-label="Sample bookings" className="grid gap-4">
-              <li className="-rotate-1">
-                <TicketStub
-                  time="14:05"
-                  title="Flight NH 212 lands at Haneda"
-                  note="Mon 10 May · Transport"
-                />
-              </li>
-              <li className="rotate-[0.6deg]">
-                <TicketStub
-                  time="15:00"
-                  title="teamLab Planets ticket"
-                  note="Tue 11 May · Reservation"
-                />
-              </li>
-              <li>
-                <TicketStub
-                  time="15:30"
-                  title="Tea ceremony"
-                  note="Tue 11 May · Reservation"
-                />
-                <p className="mt-2 text-[13px] font-medium text-stamp">
-                  Overlaps with teamLab Planets ticket. I have kept them both;
-                  change whichever is wrong.
-                </p>
-              </li>
-            </ul>
           </div>
-        </section>
+        </Scene>
 
-        <section
-          aria-labelledby="days-heading"
-          className={`${wrap} rise py-24 text-center [&>p]:mx-auto`}
-          style={rise(7)}
-        >
-          <Heading id="days-heading" title="Days you can follow.">
-            <span className="block">
-              Breakfast, the way from your stay and the places you picked sit in
-              time order. What you have not chosen stays open.
-            </span>
-          </Heading>
-          <div className="mx-auto mt-10 max-w-[600px] rounded-sheet bg-card p-4 text-left shadow-sheet md:p-6">
-            <p className="mb-4">
-              <DayStamp city="Tokyo" day={2} />
-            </p>
-            <ol aria-label="Sample day" className="grid gap-2.5">
-              <li>
-                <ItineraryRow
-                  time="08:30"
-                  title="Breakfast where you stay"
-                  variant="wander"
-                />
-              </li>
-              <li>
-                <p className="relative py-1 pl-[5.6rem] text-[13px] text-muted before:absolute before:inset-y-0 before:left-[2.45rem] before:border-l-[1.5px] before:border-dotted before:border-ink/25">
+        <Scene id="days" sky="2 2">
+          <Headline id="days" title="Days you can *follow.*">
+            Breakfast, the way from your stay and the places you picked sit in
+            time order. What you have not chosen stays open.
+          </Headline>
+          <div className={styles.zone}>
+            <div className={`${styles.rig} ${styles.dayRig}`} data-scrub>
+              <div aria-hidden className={styles.arc}>
+                <i className={styles.path} />
+                <i className={styles.arm}>
+                  <i className={styles.sun} />
+                </i>
+              </div>
+              <ol aria-label="Sample day" className={styles.track}>
+                <li className={styles.dayStamp} data-on="0.3">
+                  TOKYO
+                  <br />
+                  DAY 2
+                </li>
+                <li className={`${styles.card} ${styles.stop}`} data-on="0.33">
+                  <span className={styles.time}>08:30</span>
+                  <b className={styles.what}>Breakfast where you stay</b>
+                </li>
+                <li className={styles.walk} data-on="0.42">
                   about 8 min on foot from Hotel Graphy Nezu
-                </p>
-                <ItineraryRow time="10:00" title="Nezu Shrine" variant="item" />
-              </li>
-              <li>
-                <ItineraryRow time="12:30" title="Lunch" variant="open" />
-              </li>
-            </ol>
+                </li>
+                <li className={`${styles.card} ${styles.stop}`} data-on="0.5">
+                  <span className={styles.time}>10:00</span>
+                  <b className={styles.what}>Nezu Shrine</b>
+                  <img
+                    src={photo("nezu-shrine")}
+                    alt=""
+                    width={960}
+                    height={569}
+                    loading="lazy"
+                    className={styles.stopPhoto}
+                  />
+                </li>
+                <li
+                  className={`${styles.card} ${styles.stop} ${styles.unchosen}`}
+                  data-on="0.64"
+                >
+                  <span className={styles.time}>12:30</span>
+                  <b className={styles.what}>Lunch: open</b>
+                </li>
+                <li
+                  className={`${styles.card} ${styles.stop} ${styles.ticketed}`}
+                  data-on="0.78"
+                >
+                  <span className={styles.time}>15:00</span>
+                  <b className={styles.what}>teamLab Planets ticket</b>
+                  <span className={styles.mark} data-on="0.84">
+                    BOOKED
+                  </span>
+                </li>
+              </ol>
+            </div>
           </div>
-        </section>
+        </Scene>
 
-        <figure className="rise" style={rise(8)}>
-          <img
-            src="/prototype/photos/fushimi-inari.jpg"
-            alt="A path under rows of orange torii gates at Fushimi Inari, Kyoto"
-            width={960}
-            height={640}
-            className="block h-[320px] w-full object-cover md:h-[520px]"
-          />
-          <figcaption className={`${wrap} pt-8`}>
-            <p className={`max-w-[22ch] ${sectionTitle}`}>
-              Slow mornings or full days, the plan follows how you like to go.
+        <Scene id="photo" sky="2 3 0.5 0.66">
+          <div className={styles.bleed} data-scrub>
+            <img
+              src={photo("fushimi-inari")}
+              srcSet={`${photo("fushimi-inari")} 960w, ${photo("fushimi-inari-1920")} 1920w`}
+              sizes="100vw"
+              alt="A path under rows of orange torii gates at Fushimi Inari, Kyoto"
+              width={960}
+              height={640}
+              loading="lazy"
+            />
+            <i aria-hidden className={styles.scrim} />
+            <p aria-hidden className={styles.coordinates}>
+              34.97° N · 135.77° E
             </p>
-          </figcaption>
-        </figure>
-
-        <section
-          aria-labelledby="memory-heading"
-          className={`${wrap} rise grid items-center gap-10 py-24 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-20`}
-          style={rise(9)}
-        >
-          <div className="lg:order-last">
-            <Heading
-              id="memory-heading"
-              title="It remembers, and shows where from."
-            >
-              It learns a habit only after it shows up in two finished trips.
-              You can remove anything it remembers.
-            </Heading>
           </div>
-          <div>
+          <h2 id="photo-heading" className={styles.caption}>
+            <Words text="Slow mornings or full days, the plan follows how *you* like to go." />
+          </h2>
+        </Scene>
+
+        <Scene id="memory" sky="3 3.2" rest={0.9}>
+          <Headline id="memory" title="It remembers, and shows where *from.*">
+            It learns a habit only after it shows up in two finished trips. You
+            can remove anything it remembers.
+          </Headline>
+          <div className={styles.zone}>
             <MemoryDemo />
           </div>
-        </section>
+        </Scene>
 
-        <section
-          aria-labelledby="quick-heading"
-          className={`${wrap} rise pb-24`}
-          style={rise(10)}
-        >
-          <Heading
-            id="quick-heading"
-            title="In a hurry? It can build the whole trip."
-          >
-            Give it the essentials with Quick plan. It then reports what it
-            built and what it assumed.
-          </Heading>
-          <div className="mt-10 md:ml-auto md:max-w-[860px]">
-            <ReportDemo />
+        <Scene id="quick" kind="passing" sky="3.2 3.8">
+          <div className={styles.pair}>
+            <div>
+              <h2 id="quick-heading" className={styles.headline}>
+                <Words text="In a hurry? It can build the *whole* trip." />
+              </h2>
+              <p className={styles.lead}>
+                Give it the essentials with Quick plan. It then reports what it
+                built and what it assumed.
+              </p>
+            </div>
+            <div className={`${styles.card} ${styles.report}`}>
+              <h3>Your trip is built</h3>
+              <dl>
+                {report.map(([heading, line], i) => (
+                  <div key={heading} data-scrub style={nth(i)}>
+                    <dt className={styles.label}>{heading}</dt>
+                    <dd>{line}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </div>
-        </section>
+        </Scene>
 
-        <section
-          aria-labelledby="not-yet-heading"
-          className={`${wrap} rise border-t border-row-edge py-16`}
-          style={rise(11)}
-        >
-          <h2 id="not-yet-heading" className={sectionTitle}>
-            What it does not do yet.
-          </h2>
-          <ul className="mt-6 grid gap-x-14 md:grid-cols-2">
-            {notYet.map((line) => (
-              <li
-                key={line}
-                className="border-b border-row-edge py-4 text-[19px]"
-              >
-                {line}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Scene id="notYet" kind="passing" sky="3.8 3.9">
+          <div className={styles.pair}>
+            <h2 id="notYet-heading" className={styles.headline}>
+              <Words text="What it does not do *yet.*" />
+            </h2>
+            <ul className={styles.limits}>
+              {notYet.map((line, i) => (
+                <li key={line} data-scrub style={nth(i)}>
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Scene>
 
-        <section
-          aria-labelledby="start-heading"
-          className="rise bg-tint px-5 py-24 text-center"
-          style={rise(12)}
-        >
-          <h2 id="start-heading" className={sectionTitle}>
-            Start with the city you have in mind.
-          </h2>
-          <Actions className="mt-8 justify-center" />
-        </section>
+        <Scene id="start" kind="passing" sky="3.9 4">
+          <div className={styles.arrival}>
+            <div className={styles.keep} data-scrub>
+              <div data-tilt className={`${styles.card} ${styles.memento}`}>
+                <img
+                  src={photo("meiji-jingu")}
+                  alt="A tall wooden torii gate among trees at Meiji Jingu, Tokyo"
+                  width={960}
+                  height={720}
+                  loading="lazy"
+                />
+                <p className={styles.what}>Tokyo</p>
+                <p className={styles.note}>
+                  Mon 10 to Thu 13 May 2027 · 3 nights · 2 adults
+                </p>
+                <p className={styles.postmark}>
+                  TOKYO
+                  <br />
+                  2027
+                </p>
+              </div>
+            </div>
+            <div>
+              <h2 id="start-heading" className={styles.headline}>
+                <Words text="Start with the city you have in *mind.*" />
+              </h2>
+              <Actions accent />
+            </div>
+            <div
+              aria-hidden
+              data-part="runway"
+              data-on="0.5"
+              className={styles.runway}
+            >
+              <i data-part="stop" className={styles.stopMark} />
+              {Array.from({ length: 24 }, (_, i) => (
+                <i key={i} className={styles.light} style={nth(i >> 1)} />
+              ))}
+            </div>
+          </div>
+        </Scene>
       </main>
 
-      <footer className={`${wrap} py-8 text-[13px] text-muted`}>
+      <footer className={styles.footer}>
         <p>Photographs, via Wikimedia Commons:</p>
-        <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+        <ul>
           {credits.map(([subject, credit]) => (
             <li key={subject}>
               {subject}: {credit}
@@ -377,6 +473,6 @@ export default async function Landing() {
           ))}
         </ul>
       </footer>
-    </div>
+    </Story>
   );
 }

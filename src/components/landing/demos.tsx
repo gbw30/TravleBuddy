@@ -1,49 +1,226 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- static sample photos */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
-import { BuildReportPanel } from "@/components/keepsake/build-report";
-import { row, sheet, Sure } from "@/components/keepsake/profile-parts";
+import { priceLabel } from "@/components/keepsake/postcard";
+import { quiet } from "@/components/keepsake/styles";
+import type { CardPlace } from "@/components/keepsake/types";
 import {
-  cardTitle,
-  chipLarge,
-  eyebrow,
-  quiet,
-} from "@/components/keepsake/styles";
-import {
+  SURENESS_WORDS,
   TOPIC_NAMES,
   sourceWords,
   type ProfileEntry,
 } from "@/features/memory/contracts";
 
-// The landing page's working samples: fixed data, no requests.
+import { SplitFlap } from "./split-flap";
+import styles from "./story.module.css";
 
-/** A question the planner asks, with its answer chips. */
+// The landing page's working samples: fixed data, no requests. They start
+// finished. While the scroll story plays it switches elements marked data-on,
+// and a sample that has to answer listens for it with `cue`.
+const cue = (onCue: (on: boolean) => void) => (el: HTMLElement | null) => {
+  const listen = (event: Event) =>
+    onCue((event as CustomEvent<boolean>).detail);
+  el?.addEventListener("cue", listen);
+  return () => el?.removeEventListener("cue", listen);
+};
+
+const facts = ["Tokyo", "Mon 10 May", "3 nights", "2 adults"];
+const answers = ["Relaxed", "Balanced", "Packed"];
+
+/** A question the planner asks, and the board that keeps the trip so far. */
 export function QuestionDemo() {
-  const [picked, setPicked] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<string | null>("Balanced");
+  // Once the reader has answered, the story stops answering for them.
+  const [answered, setAnswered] = useState(false);
+  const [shown, setShown] = useState([true, true, true, true, true]);
+  const rows = [...facts, answer ?? ""];
+
   return (
-    <div className="rounded-card bg-card p-5 shadow-sheet md:p-6">
-      <p id="sample-question" className="font-serif text-[19px] italic">
-        How packed should the days be?
-      </p>
+    <div
+      className={`${styles.rig} ${styles.askRig}`}
+      data-answered={answered || undefined}
+    >
+      <div className={`${styles.card} ${styles.question}`} data-scrub>
+        <p id="sample-question" className={styles.ask}>
+          How packed should the days be?
+        </p>
+        <div
+          role="group"
+          aria-labelledby="sample-question"
+          className={styles.chips}
+          data-on="0.64"
+          ref={cue((on) => {
+            if (!answered) setAnswer(on ? "Balanced" : null);
+          })}
+        >
+          {answers.map((name) => (
+            <span key={name} className={styles.chipSpot}>
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={answer === name}
+                onClick={() => {
+                  setAnswered(true);
+                  setAnswer(name);
+                }}
+              >
+                {name}
+              </button>
+              {name === "Balanced" && (
+                <>
+                  <i aria-hidden className={styles.tap} data-scrub />
+                  <i
+                    aria-hidden
+                    className={styles.slip}
+                    data-scrub
+                    data-fly-to="pace-row"
+                  >
+                    {name}
+                  </i>
+                </>
+              )}
+            </span>
+          ))}
+        </div>
+      </div>
       <div
-        role="group"
-        aria-labelledby="sample-question"
-        className="mt-4 flex flex-wrap gap-2.5"
+        role="img"
+        aria-label={`The trip so far: ${facts.join(", ")}${answer ? `, ${answer.toLowerCase()} pace` : ""}`}
+        className={styles.board}
+        data-scrub
       >
-        {["Relaxed", "Balanced", "Packed"].map((answer) => (
-          <button
-            key={answer}
-            type="button"
-            className={chipLarge}
-            aria-pressed={picked === answer}
-            onClick={() => setPicked(answer)}
+        {rows.map((row, i) => (
+          <div
+            key={i}
+            data-part={i === 4 ? "pace-row" : undefined}
+            // The last row waits for the answer to land on it.
+            data-on={[0.37, 0.42, 0.47, 0.52, 0.79][i]}
+            ref={cue((on) =>
+              setShown((all) => all.map((was, at) => (at === i ? on : was))),
+            )}
           >
-            {answer}
-          </button>
+            <SplitFlap
+              text={shown[i] || (i === 4 && answered) ? row : ""}
+              length={10}
+            />
+          </div>
         ))}
       </div>
     </div>
+  );
+}
+
+/** Three suggestions for one morning. In the story the last one is picked. */
+export function PlacesDemo({ places }: { places: CardPlace[] }) {
+  const picked = places.length - 1;
+  return (
+    <div className={`${styles.rig} ${styles.placesRig}`}>
+      <ul className={styles.cards}>
+        {places.map((place, i) => (
+          <li key={place.id} className={styles.dealt} data-scrub>
+            {i === picked ? (
+              <div
+                className={styles.fly}
+                data-scrub
+                data-fly-to="slot-photo"
+                data-on="0.78"
+              >
+                <PlaceCard place={place} picked />
+              </div>
+            ) : (
+              <PlaceCard place={place} />
+            )}
+          </li>
+        ))}
+      </ul>
+      <div
+        role="img"
+        aria-label="Tuesday 11 May, morning, 10:00: open for the place you pick"
+        data-qa="landing-slot"
+        data-scrub
+        data-on="0.85"
+        className={`${styles.card} ${styles.slot}`}
+      >
+        <span className={styles.slotDay}>TUE 11 MAY · MORNING</span>
+        <span className={styles.slotTime}>10:00</span>
+        <span data-part="slot-photo" className={styles.slotPhoto} />
+        <span className={styles.slotName}>
+          <i className={styles.open}>Open</i>
+          <i className={styles.filled}>{places[picked].name}</i>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function PlaceCard({
+  place,
+  picked = false,
+}: {
+  place: CardPlace;
+  picked?: boolean;
+}) {
+  // One card starts turned over, so a page that stands still shows a reason too.
+  const [turned, setTurned] = useState(picked);
+  const [byReader, setByReader] = useState(false);
+  const front = useId();
+  const back = useId();
+
+  return (
+    <article
+      data-qa="postcard"
+      data-tilt
+      className={styles.postcard}
+      data-on={picked ? "0.5 0.7" : undefined}
+      ref={cue(setTurned)}
+    >
+      <button
+        type="button"
+        aria-pressed={turned}
+        // The name carries the visible cue, so voice control can say it (WCAG 2.5.3).
+        aria-label={`${place.name}. ${turned ? "Turn back" : "Turn over for why"}. Flip card`}
+        aria-describedby={turned ? back : front}
+        className={styles.flip}
+        onClick={() => {
+          setTurned(!turned);
+          setByReader(true);
+        }}
+      >
+        <span className={styles.flipper}>
+          <span aria-hidden={turned} className={styles.face}>
+            <img
+              src={place.photo ?? undefined}
+              alt=""
+              width={960}
+              height={640}
+              loading="lazy"
+              className={styles.facePhoto}
+            />
+            <span className={styles.faceText}>
+              <span className={styles.name}>{place.name}</span>
+              <span id={front} className={styles.meta}>
+                {place.essentials} · {priceLabel(place.priceLevel)}
+              </span>
+              <span className={styles.blurb}>{place.summary}</span>
+              <span className={styles.hint}>TURN OVER FOR WHY</span>
+            </span>
+          </span>
+          <span aria-hidden={!turned} className={styles.faceBack}>
+            <span className={styles.hint}>WHY IT SUITS YOU</span>
+            <span id={back} className={styles.why}>
+              {place.reason}
+            </span>
+            <span className={styles.meta}>{place.name}</span>
+          </span>
+        </span>
+      </button>
+      {/* The button's label hides what is on the card, so a card the reader turns is read out here. */}
+      <span aria-live="polite" className="sr-only">
+        {byReader && turned ? `Why it suits you: ${place.reason}` : ""}
+      </span>
+    </article>
   );
 }
 
@@ -65,81 +242,48 @@ const remembered: (ProfileEntry & { label: string })[] = [
 ];
 
 export function MemoryDemo() {
-  const [entries, setEntries] = useState(remembered);
+  const [removed, setRemoved] = useState<string[]>([]);
   return (
-    <>
-      <ul aria-label="Sample profile entries" className={sheet}>
-        {entries.map((entry) => (
-          <li key={entry.topic} className={row}>
-            <p className={eyebrow}>{TOPIC_NAMES[entry.topic]}</p>
-            <h3 className={`mt-1 ${cardTitle}`}>{entry.label}</h3>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
-              <Sure sureness={entry.sureness} />
-              <span>{sourceWords(entry.source)}</span>
-              <button
-                type="button"
-                className={`${quiet} ml-auto`}
-                aria-label={`Remove ${entry.label}`}
-                onClick={() =>
-                  setEntries((list) => list.filter((item) => item !== entry))
-                }
-              >
-                Remove
-              </button>
-            </div>
+    <div className={`${styles.rig} ${styles.memoryRig}`}>
+      <ul aria-label="Sample profile entries" className={styles.entries}>
+        {remembered.map((entry, i) => (
+          <li
+            key={entry.topic}
+            // Hidden, not taken out: the story keeps hold of the element.
+            hidden={removed.includes(entry.topic)}
+            data-on={[0.5, 0.68][i]}
+            className={`${styles.card} ${styles.entry}`}
+          >
+            <p className={styles.label}>{TOPIC_NAMES[entry.topic]}</p>
+            <h3 className={styles.value}>{entry.label}</h3>
+            <p className={styles.source}>
+              <span className={styles.sure}>
+                {SURENESS_WORDS[entry.sureness]}
+              </span>
+              {sourceWords(entry.source)}
+            </p>
+            <button
+              type="button"
+              className={`${quiet} ${styles.remove}`}
+              aria-label={`Remove ${entry.label}`}
+              onClick={() => setRemoved([...removed, entry.topic])}
+            >
+              Remove
+            </button>
           </li>
         ))}
       </ul>
-      <p aria-live="polite" className="mt-3 empty:mt-0">
-        {entries.length < remembered.length && (
+      <p aria-live="polite" className={styles.putBack}>
+        {removed.length > 0 && (
           <button
             type="button"
-            className={quiet}
-            onClick={() => setEntries(remembered)}
+            className={`${quiet} ${styles.onSky}`}
+            onClick={() => setRemoved([])}
           >
             Put the sample entries back
           </button>
         )}
       </p>
-    </>
-  );
-}
-
-const nothing = () => {};
-
-/** The real report panel as a figure: its controls need a trip, so they are hidden. */
-export function ReportDemo() {
-  return (
-    <div className="[&_a]:hidden [&_button]:hidden [&_p:has(>button)]:hidden [&>section]:mb-0">
-      <BuildReportPanel
-        tripId="sample"
-        headline={false}
-        problem={null}
-        onChoose={nothing}
-        onContinue={nothing}
-        onHide={nothing}
-        report={{
-          building: false,
-          days: [],
-          built: [
-            "3 days in Tokyo, planned around 3 things already decided.",
-            "I chose 6 places: 4 to see and 2 to eat at.",
-          ],
-          assumed: [{ line: "Pace: balanced, as you did not say.", step: 4 }],
-          unfitted: [
-            {
-              line: "Nezu Museum is on your shelf. You saved it for later.",
-              slotId: null,
-            },
-          ],
-          unsure: [
-            {
-              line: "I do not know the opening hours of Yanaka Cemetery avenue. Check before you go.",
-              slotId: null,
-            },
-          ],
-        }}
-      />
     </div>
   );
 }

@@ -45,6 +45,16 @@ const deskPairs = [
   ["desk-muted-dark", "desk-dark"],
 ] as const;
 
+// The landing page's sky runs from haze through dusk to night.
+const skyPairs = [
+  ["ink", "haze", 4.5],
+  ["terracotta", "haze", 3], // headline words only
+  ["paper", "dusk", 4.5],
+  ["terracotta-light", "dusk", 4.5],
+  ["paper", "night", 4.5],
+  ["terracotta-light", "night", 4.5],
+] as const;
+
 // Ink at an alpha, as it looks over a surface.
 const inkOver = (alpha: number, surface: string) =>
   `#${[1, 3, 5]
@@ -74,6 +84,10 @@ describe("keepsake tokens", () => {
 
   it.each(deskPairs)("%s on %s meets WCAG AA", (fg, bg) => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(skyPairs)("%s on %s reaches %s:1", (fg, bg, ratio) => {
+    expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(ratio);
   });
 
   it("deepens muted text on the desk, where the paper's muted falls short", () => {
