@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   arrival,
   bends,
+  follow,
   indexAt,
   pathOf,
   progress,
@@ -44,6 +45,25 @@ describe("how far a scene has played", () => {
     expect(arrival(pinned, 1000, screen)).toBe(0);
     expect(arrival(pinned, 1325, screen)).toBeCloseTo(0.5, 6);
     expect(arrival(pinned, 1650, screen)).toBe(1);
+  });
+});
+
+describe("how the story follows the scroll", () => {
+  it("arrives, without passing it, and stays", () => {
+    let at = 0;
+    for (let i = 0; i < 90; i++) at = follow(at, 300, 1, screen);
+    expect(at).toBe(300);
+    expect(follow(at, 300, 1, screen)).toBe(300);
+  });
+
+  it("plays a flick at a limited pace, either way", () => {
+    expect(follow(0, 400, 1, screen)).toBe(30);
+    expect(follow(400, 0, 1, screen)).toBe(370);
+  });
+
+  it("stays within half a window, however far the page jumps", () => {
+    expect(follow(0, 9000, 1, screen)).toBe(8500);
+    expect(follow(9000, 0, 1, screen)).toBe(500);
   });
 });
 

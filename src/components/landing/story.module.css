@@ -142,7 +142,7 @@
 .photo,
 .memory,
 .quick,
-.notYet,
+.soon,
 .start {
   --fg: var(--color-paper);
   --accent: var(--color-terracotta-light);
@@ -157,7 +157,7 @@
   --from: color-mix(in srgb, var(--color-night) 20%, var(--color-dusk));
   --to: color-mix(in srgb, var(--color-night) 80%, var(--color-dusk));
 }
-.notYet {
+.soon {
   --from: color-mix(in srgb, var(--color-night) 80%, var(--color-dusk));
   --to: color-mix(in srgb, var(--color-night) 90%, var(--color-dusk));
 }
@@ -817,7 +817,7 @@
   text-decoration-color: currentColor;
 }
 
-/* In a hurry, and what it does not do yet. */
+/* In a hurry, and what is coming. */
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -827,7 +827,7 @@
 .pair .headline {
   font-size: clamp(2.1rem, 4.6vw, 4.8rem);
 }
-.notYet .pair {
+.soon .pair {
   align-items: start;
 }
 .report {
@@ -1120,7 +1120,8 @@
 }
 
 @media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-width: 22em) and (min-height: 37.5em) {
-  /* How far each scene plays, in hundredths of a window. */
+  /* How long each scene stays put, in hundredths of a window. Together with the
+     window it takes to scroll in, that is more than a flick of a trackpad. */
   .scene {
     --p: 1;
     --arrived: 1;
@@ -1128,30 +1129,30 @@
   }
   .opening {
     --p: 0;
-    --travel: 50;
+    --travel: 70;
     --cloud: 0;
     --from: var(--color-paper);
     --to: var(--color-paper);
   }
   .asks {
-    --travel: 90;
+    --travel: 150;
   }
   .places {
     /* Dealt, with one card turned over. */
     --p: 0.63;
-    --travel: 100;
+    --travel: 170;
   }
   .booked {
-    --travel: 55;
+    --travel: 130;
   }
   .days {
-    --travel: 90;
+    --travel: 160;
   }
   .photo {
-    --travel: 60;
+    --travel: 120;
   }
   .memory {
-    --travel: 30;
+    --travel: 90;
   }
 
   /* An element moves while its scene plays from --a to --b: --t goes from 0 to
@@ -1612,8 +1613,8 @@
 
   /* The photograph grows from a print to the whole window. */
   .bleed {
-    --a: 0.47;
-    --b: 0.72;
+    --a: 0.36;
+    --b: 0.62;
     --side: 25%;
     --above: 19%;
     --below: 19%;
@@ -1636,7 +1637,7 @@
     opacity: calc(var(--e) * 5 - 4);
   }
   .caption .word {
-    --shown: clamp(0, (var(--p) - 0.72 - var(--i) * 0.014) / 0.1, 1);
+    --shown: clamp(0, (var(--p) - 0.62 - var(--i) * 0.014) / 0.1, 1);
   }
 
   /* It remembers. */
@@ -1645,16 +1646,27 @@
     --h: 20;
   }
 
-  /* In a hurry, and what it does not do yet. */
+  /* In a hurry, and what is coming. */
   .quick .pair {
     min-height: 56svh;
   }
+  /* Each waits mid-window for a while, or a flick would carry past it. */
+  .pair {
+    position: sticky;
+    top: 22svh;
+  }
   /* Open sky between the two, for the plane to cross. */
   .quick .stage {
+    min-height: 160svh;
     padding-bottom: 22svh;
   }
-  .notYet .stage {
+  .soon .stage {
+    min-height: 160svh;
     padding-top: 20svh;
+  }
+  /* Below the plane, which waits beside it. */
+  .soon .pair {
+    top: 34svh;
   }
   .report dl > div {
     --a: calc(0.4 + var(--i) * 0.08);
@@ -1842,7 +1854,13 @@
       --below: 34%;
     }
 
-    .quick .pair {
+    /* Stacked, they are too tall to wait in the window. */
+    .pair {
+      position: static;
+    }
+    .quick .pair,
+    .quick .stage,
+    .soon .stage {
       min-height: 0;
     }
     .start .stage {

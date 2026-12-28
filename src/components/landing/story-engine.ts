@@ -4,6 +4,7 @@ import {
   arrival,
   bends,
   clamp,
+  follow,
   indexAt,
   pathOf,
   progress,
@@ -170,7 +171,9 @@ function play(root: HTMLElement) {
   let cruise = 0;
   let at = 0;
   let roll = 0;
-  let lastScroll = -1;
+  /** How far the story has followed the scroll, and where it was last drawn. */
+  let played = 0;
+  let drawn = -1;
   let lastFrame = 0;
   let request = 0;
   let rest = 0;
@@ -190,7 +193,8 @@ function play(root: HTMLElement) {
     wing = plane.offsetWidth;
     measureFlights();
     drawRoute();
-    lastScroll = -1;
+    played = Math.max(0, scrollY);
+    drawn = -1;
     next();
   }
 
@@ -401,12 +405,14 @@ function play(root: HTMLElement) {
   function frame(now: number) {
     request = 0;
     const scroll = Math.max(0, scrollY);
-    if (scroll !== lastScroll) playScenes(scroll);
-    lastScroll = scroll;
-
-    // The plane glides after the page, at the same pace on any display.
+    // The story and the plane glide after the page, at the same pace on any
+    // display.
     const frames = clamp((now - lastFrame) / (1000 / 60), 0, 2);
     lastFrame = now;
+    played = follow(played, scroll, frames, screen);
+    if (played !== drawn) playScenes(played);
+    drawn = played;
+
     const goal = destination(scroll);
     at = Math.abs(goal - at) < 0.25 ? goal : mix(at, goal, 1 - 0.84 ** frames);
     // However fast the page moves, the plane stays in the window.
@@ -417,7 +423,7 @@ function play(root: HTMLElement) {
         indexAt(route.y, scroll + screen + 40, cruise),
       );
     const leaning = drawPlane(scroll);
-    if (at !== goal || leaning) next();
+    if (at !== goal || leaning || played !== scroll) next();
   }
 
   function next() {

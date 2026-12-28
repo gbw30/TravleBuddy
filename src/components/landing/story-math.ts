@@ -38,6 +38,31 @@ export function scrollFor(scene: Scene, p: number, screen: number) {
   return start + p * length;
 }
 
+/**
+ * Where the story is after `frames` more sixtieths of a second, on its way from
+ * `at` to the reader's `scroll`. It eases, and plays under two windows a second,
+ * so a flick of a trackpad does not jump through a scene. It never falls more
+ * than half a window behind, so no scene is still empty once it stays put.
+ */
+export function follow(
+  at: number,
+  scroll: number,
+  frames: number,
+  screen: number,
+) {
+  const left = scroll - at;
+  if (Math.abs(left) < 0.5) return scroll;
+  const step = Math.min(
+    Math.abs(left) * (1 - 0.86 ** frames),
+    screen * 0.03 * frames,
+  );
+  return clamp(
+    at + Math.sign(left) * step,
+    scroll - screen / 2,
+    scroll + screen / 2,
+  );
+}
+
 /** How far a scene has come into view, 0 to 1. Its headline rises with this. */
 export const arrival = ({ top }: Scene, scroll: number, screen: number) =>
   clamp((scroll - top + screen) / (screen * 0.65));

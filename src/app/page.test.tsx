@@ -54,10 +54,10 @@ describe("landing page", () => {
       "Vegetarian",
       "In a hurry? It can build the whole trip.",
       "What I could not fit",
-      "What it does not do yet.",
-      "It has no map.",
-      "It knows only a few cities so far",
-      "Its place cards have no photos, prices or ratings.",
+      "Features coming soon.",
+      "Plan a trip together",
+      "Photos, prices and ratings on the place cards.",
+      "with sample places.",
       "Start with the city you have in mind.",
     ])
       expect(text).toContain(line);

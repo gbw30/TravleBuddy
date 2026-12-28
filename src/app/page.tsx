@@ -48,12 +48,14 @@ const report = [
   ],
 ];
 
-const notYet = [
-  "It does not book anything. You book, and it plans around your bookings.",
-  "It has no map.",
-  "It cannot export a trip.",
-  "Its place cards have no photos, prices or ratings.",
-  "It knows only a few cities so far, such as Tokyo, Lisbon and Rome, and the places in them are samples.",
+// Only what docs/requirements.md plans: TB-LTR-07, -03 and -08, TB-CRD-04, and
+// real places. The last one also says what a traveller gets today.
+const comingSoon = [
+  "Plan a trip together with the people you travel with.",
+  "Start from a ready-made trip, or from one another traveller has shared.",
+  "Photos, prices and ratings on the place cards.",
+  "A phone app.",
+  "Real places in more cities. Today there are a few cities, such as Tokyo, Lisbon and Rome, with sample places.",
 ];
 
 // Every photo on this page.
@@ -363,7 +365,7 @@ export default async function Landing() {
           </div>
         </Scene>
 
-        <Scene id="photo" sky="2 3 0.5 0.66">
+        <Scene id="photo" sky="2 3 0.49 0.66">
           <div className={styles.bleed} data-scrub>
             <img
               src={photo("fushimi-inari")}
@@ -420,13 +422,13 @@ export default async function Landing() {
           </div>
         </Scene>
 
-        <Scene id="notYet" kind="passing" sky="3.8 3.9">
+        <Scene id="soon" kind="passing" sky="3.8 3.9">
           <div className={styles.pair}>
-            <h2 id="notYet-heading" className={styles.headline}>
-              <Words text="What it does not do *yet.*" />
+            <h2 id="soon-heading" className={styles.headline}>
+              <Words text="Features coming *soon.*" />
             </h2>
             <ul className={styles.limits}>
-              {notYet.map((line, i) => (
+              {comingSoon.map((line, i) => (
                 <li key={line} data-scrub style={nth(i)}>
                   {line}
                 </li>
