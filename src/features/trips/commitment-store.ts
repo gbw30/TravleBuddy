@@ -47,7 +47,7 @@ export const commitmentOrder = [
   { createdAt: "asc" },
 ] satisfies Prisma.FixedCommitmentOrderByWithRelationInput[];
 
-type CommitmentRow = Prisma.FixedCommitmentGetPayload<{
+export type CommitmentRow = Prisma.FixedCommitmentGetPayload<{
   select: typeof commitmentSelect;
 }>;
 

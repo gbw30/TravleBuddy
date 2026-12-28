@@ -19,22 +19,30 @@ export async function recordPresented(
   placeIds: string[],
 ): Promise<string[]> {
   if (placeIds.length === 0) return [];
+  const rows = await client.$queryRaw<
+    { placeId: string }[]
+  >`INSERT INTO "card_events" ("trip_id", "slot_id", "place_id", "action", "created_at")
+SELECT ${tripId}, ${slotId}, shown."id", 'PRESENTED', now() AT TIME ZONE 'UTC' FROM unnest(${placeIds}::text[]) AS shown("id")
+WHERE NOT EXISTS (
+  SELECT 1 FROM "card_events" e
+  WHERE e."trip_id" = ${tripId} AND e."slot_id" = ${slotId} AND e."place_id" = shown."id" AND e."action" = 'PRESENTED'
+)
+RETURNING "place_id" AS "placeId"`;
+  const fresh = new Set(rows.map((row) => row.placeId));
+  return placeIds.filter((id) => fresh.has(id));
+}
+
+/** The places already shown for a slot. */
+export async function readPresented(
+  client: Client,
+  tripId: string,
+  slotId: string,
+): Promise<string[]> {
   const seen = await client.cardEvent.findMany({
-    where: { tripId, slotId, action: "PRESENTED", placeId: { in: placeIds } },
+    where: { tripId, slotId, action: "PRESENTED" },
     select: { placeId: true },
   });
-  const known = new Set(seen.map((event) => event.placeId));
-  const fresh = placeIds.filter((id) => !known.has(id));
-  if (fresh.length === 0) return fresh;
-  await client.cardEvent.createMany({
-    data: fresh.map((placeId) => ({
-      tripId,
-      slotId,
-      placeId,
-      action: "PRESENTED" as const,
-    })),
-  });
-  return fresh;
+  return seen.map((event) => event.placeId);
 }
 
 /** Records one thing the traveller did with a card. */

@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  db: {
-    $transaction: vi.fn(),
-  },
-  tx: {
+const mocks = vi.hoisted(() => {
+  const tx = {
     trip: {
       updateMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
@@ -14,8 +11,10 @@ const mocks = vi.hoisted(() => ({
       create: vi.fn(),
       findUnique: vi.fn(),
     },
-  },
-}));
+  };
+  // The same tables, inside a transaction and outside one.
+  return { tx, db: { ...tx, $transaction: vi.fn() } };
+});
 
 vi.mock("@/lib/db", () => ({ db: mocks.db }));
 
@@ -146,6 +145,40 @@ describe("planning mutation finalizer", () => {
     expect(mocks.tx.planningMutation.create).not.toHaveBeenCalled();
   });
 
+  it("opens fewer changes at once than there are connections, and all get their turn", async () => {
+    let open = 0;
+    let most = 0;
+    mocks.db.$transaction.mockImplementation(async (callback) => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      try {
+        return await callback(mocks.tx);
+      } finally {
+        open -= 1;
+      }
+    });
+    const change = (i: number) =>
+      executePlanningMutation({
+        userId: "user_1",
+        tripId: "trip_1",
+        transaction: async () => {
+          // One that fails gives its place back too.
+          if (i % 3 === 0) throw new Error("refused");
+          return i;
+        },
+      }).catch(() => "failed");
+    for (const round of [0, 1]) {
+      const answers = await Promise.all(
+        Array.from({ length: 24 }, (_, i) => change(i)),
+      );
+      expect(answers, `round ${round}`).toEqual(
+        Array.from({ length: 24 }, (_, i) => (i % 3 === 0 ? "failed" : i)),
+      );
+    }
+    expect(most).toBe(5);
+  });
+
   it("rejects operation-id reuse with a different request binding", async () => {
     mocks.tx.trip.findFirst.mockResolvedValue({
       id: "trip_1",
@@ -178,6 +211,32 @@ describe("planning mutation finalizer", () => {
 
     expect(domainWrite).not.toHaveBeenCalled();
     expect(mocks.tx.trip.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps a reused operation id from anyone but the trip's owner", async () => {
+    mocks.tx.trip.findFirst.mockResolvedValue(null);
+    // Bound to another request: a conflict, but only for the owner to know.
+    mocks.tx.planningMutation.findUnique.mockResolvedValue({
+      kind: "plan_pick",
+      requestFingerprint: "a".repeat(64),
+      result: { status: "selected", revision: 4 },
+    });
+    const transaction = vi.fn(async () => ({ status: "not_found" }));
+
+    const result = await executePlanningMutation({
+      userId: "other_user",
+      tripId: "trip_1",
+      control: {
+        expectedRevision: 3,
+        operationId: "00000000-0000-4000-8000-000000000005",
+        mutationKind: "plan_remove",
+        requestFingerprint: "b".repeat(64),
+      },
+      transaction,
+    });
+
+    expect(result).toEqual({ status: "not_found" });
+    expect(transaction).toHaveBeenCalledWith(mocks.tx, null);
   });
 
   it("recovers a committed replay after a concurrent operation-id collision", async () => {

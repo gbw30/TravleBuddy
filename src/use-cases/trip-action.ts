@@ -7,7 +7,7 @@ import {
   type PlanningMutationKind,
   type PlanningTransaction,
 } from "@/features/planning";
-import type { Refused } from "@/features/trips";
+import { tripForAction, type Refused } from "@/features/trips";
 
 // One change to an existing trip. It spans two services: the Trips service
 // makes the change and the Conversation service's ledger records it, in one
@@ -42,6 +42,12 @@ export async function runTripAction<T extends object>(input: {
   /** The validated request, without the control fields. It identifies a repeat. */
   request: unknown;
   apply: (tx: PlanningTransaction) => Promise<Applied<T>>;
+  /**
+   * Refuses a trip that is archived or not the traveller's before `apply`, as
+   * findEditable does, from the ledger's own read of it. Archiving moves the
+   * revision, so a trip archived since then is refused as the ledger saves.
+   */
+  editable?: boolean;
   /** For a change that needs more than the default five seconds. */
   transactionOptions?: { maxWait?: number; timeout?: number };
 }): Promise<TripActionOutcome<T>> {
@@ -59,11 +65,22 @@ export async function runTripAction<T extends object>(input: {
       tripId: input.tripId,
       control,
       transactionOptions: input.transactionOptions,
-      transaction: async (tx) => {
+      transaction: async (tx, trip) => {
+        if (input.editable && !trip) return { status: "not_found" };
+        if (input.editable && trip?.status === "ARCHIVED") {
+          return { status: "archived" };
+        }
         const applied = await input.apply(tx);
-        if (typeof applied === "string") return { status: applied };
-        if (applied instanceof Refusal) {
-          return { status: "refused", message: applied.message };
+        if (typeof applied === "string" || applied instanceof Refusal) {
+          // The finalizer proves the revision of a change it records. This
+          // answer, and what was saved with it, hold for that revision only.
+          const now = await tripForAction(tx, input.userId, input.tripId);
+          if (now && now.planningRevision !== input.control.expectedRevision) {
+            throw new StalePlanningRevisionError();
+          }
+          return typeof applied === "string"
+            ? { status: applied }
+            : { status: "refused", message: applied.message };
         }
         return finalizePlanningMutationTx(tx, {
           userId: input.userId,

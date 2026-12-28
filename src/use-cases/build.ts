@@ -12,6 +12,7 @@ import {
   isMeal,
   PACES,
   type BuildProgress,
+  type PlanState,
 } from "@/features/itinerary/contracts";
 import {
   limitsInUse,
@@ -20,7 +21,9 @@ import {
   tasteInUse,
   type TasteInUse,
 } from "@/features/memory";
-import { findEditable, getTrip } from "@/features/trips";
+import { placesInHand } from "@/features/places";
+import { cityKeyOf } from "@/features/places/contracts";
+import { getTrip } from "@/features/trips";
 import type { TripDetail } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
 
@@ -56,9 +59,21 @@ type Prepared = {
   /** The pace to set first, then the picks, in the order they were made. */
   changes: Change[];
   progress: BuildProgress;
+  /** The choices with the day's picks in them. */
+  state: PlanState;
   /** The taste the day was worked out with, so it is saved from the same layout. */
   taste: TasteInUse;
 };
+
+/** What a day is worked out from, apart from the trip and the saved places. */
+const readForDay = (userId: string, tripId: string) =>
+  Promise.all([
+    readPlanState(db, tripId),
+    readBuild(db, tripId),
+    readProfile(db, userId),
+    readTripTaste(db, tripId),
+    historyFor(tripId, userId),
+  ]);
 
 /**
  * Works out one day outside the transaction, because it may ask the place
@@ -69,13 +84,10 @@ async function prepareDay(
   trip: TripDetail,
   userId: string,
   start: boolean,
+  [saved, before, profile, said, history]: Awaited<
+    ReturnType<typeof readForDay>
+  >,
 ): Promise<Prepared | Refusal> {
-  const [saved, before, profile, said] = await Promise.all([
-    readPlanState(db, trip.id),
-    readBuild(db, trip.id),
-    readProfile(db, userId),
-    readTripTaste(db, trip.id),
-  ]);
   const taste = tasteInUse(profile.entries, said);
   const limits = limitsInUse(
     profile.entries,
@@ -83,7 +95,26 @@ async function prepareDay(
   );
 
   let state = startingState(saved, trip, taste);
-  let context = await contextFor(trip, state, userId, [], taste);
+  const places = placesInHand(userId);
+  // The city of a slot does not depend on the places chosen, so a layout
+  // without them says which cities to read together with the plan's places.
+  const bare = await contextFor(trip, state, userId, [], taste, {
+    getPlaces: async () => [],
+  });
+  const ahead = buildPlanView(state, bare).days[
+    start ? 0 : (before?.nextDay ?? 0) - 1
+  ];
+  const toFill = new Set(
+    ahead?.entries
+      .filter(isSlot)
+      .flatMap((entry) => (state.picks[entry.slotId] ? [] : [entry.cityKey])),
+  );
+  let [context] = await Promise.all([
+    contextFor(trip, state, userId, [], taste, places),
+    ...trip.facts.cities.flatMap(({ city }) =>
+      toFill.has(cityKeyOf(city)) ? [places.read(city)] : [],
+    ),
+  ]);
   let view = buildPlanView(state, context);
   const changes: Change[] = [];
 
@@ -120,7 +151,6 @@ async function prepareDay(
     unreachable: start ? false : before!.unreachable,
   };
   const dayNumber = progress.nextDay;
-  const history = await historyFor(trip.id, userId);
   const tried = new Set<string>();
 
   for (;;) {
@@ -144,6 +174,8 @@ async function prepareDay(
       true,
       history,
       { state, context },
+      undefined,
+      places,
     );
     if (found?.gathered && found.gathered.status !== "ready") {
       progress.unreachable = true;
@@ -165,6 +197,7 @@ async function prepareDay(
         userId,
         [],
         taste,
+        places,
       );
       const next = buildPlanView(applied.state, withPlace);
       if (breaksMore(next, view)) continue;
@@ -186,6 +219,7 @@ async function prepareDay(
     days: view.days.length,
     changes,
     progress,
+    state,
     taste,
   };
 }
@@ -203,9 +237,15 @@ export async function buildNextDay(input: {
   start: boolean;
 }): Promise<TripActionOutcome<BuildStep>> {
   const { userId, tripId, start } = input;
+  // Read together with the trip, and used only once the trip is known to be
+  // the traveller's: any other trip is answered without waiting for it.
+  const reading = readForDay(userId, tripId);
+  reading.catch(() => {});
   const trip = await getTrip(userId, tripId);
   if (!trip) return { status: "not_found" };
-  const prepared = trip.archived ? null : await prepareDay(trip, userId, start);
+  const prepared = trip.archived
+    ? null
+    : await prepareDay(trip, userId, start, await reading);
 
   return runTripAction<BuildStep>({
     userId,
@@ -214,15 +254,20 @@ export async function buildNextDay(input: {
     control: input.control,
     request: { start },
     transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+    editable: true,
     apply: async (tx) => {
-      const refused = await findEditable(tx, userId, tripId);
-      if (refused) return refused;
       if (!prepared) return "archived";
       if (prepared instanceof Refusal) return prepared;
 
       // The plan as it is now. A slot the traveller filled in the meantime
-      // is left alone.
-      const saved = await readPlanState(tx, tripId);
+      // is left alone. The places are read again as well, since one may be
+      // gone: those of the plan with the day in it, at the same time as the
+      // plan. A plan that changed since may hold others, read after it.
+      const places = placesInHand(userId);
+      const [saved] = await Promise.all([
+        readPlanState(tx, tripId),
+        contextFor(trip, prepared.state, userId, [], prepared.taste, places),
+      ]);
       let state = startingState(saved, trip, prepared.taste);
       const context = await contextFor(
         trip,
@@ -232,6 +277,7 @@ export async function buildNextDay(input: {
           change.type === "pick" ? [change.placeId] : [],
         ),
         prepared.taste,
+        places,
       );
       const built = { ...prepared.progress.built };
       let filled = 0;

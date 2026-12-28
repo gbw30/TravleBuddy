@@ -35,7 +35,25 @@ function fakeClient() {
   }[] = [];
   const now = new Date("2026-11-19T08:00:00Z");
   const client = {
+    // The wording records: the trip, then the rows as JSON.
+    $executeRaw: async (_sql: unknown, tripId: string, rows: string) => {
+      wordings.push(
+        ...(JSON.parse(rows) as (typeof wordings)[number][]).map((row) => ({
+          ...row,
+          tripId,
+        })),
+      );
+    },
     conversationMessage: {
+      create: async ({
+        data,
+      }: {
+        data: Omit<MessageRow, "id" | "createdAt">;
+      }) => {
+        const saved = { ...data, id: messages.length + 1, createdAt: now };
+        messages.push(saved);
+        return { id: saved.id };
+      },
       // The newest row of a trip, as the store asks for it.
       findFirst: async ({ where }: { where: { tripId: string } }) =>
         messages
@@ -62,13 +80,6 @@ function fakeClient() {
           .filter((row) => row.tripId === where.tripId)
           .sort((a, b) => b.id - a.id)
           .slice(0, take),
-    },
-    wordingRecord: {
-      createMany: async ({ data }: { data: (typeof wordings)[number][] }) => {
-        wordings.push(...data);
-      },
-      // A message's subject is its own: there is never an earlier row to settle.
-      updateMany: async () => ({ count: 0 }),
     },
     conversation: {
       findUnique: async ({ where }: { where: { tripId: string } }) =>

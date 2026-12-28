@@ -24,7 +24,11 @@ export {
   getPlaces,
   listFoodNear,
   listSights,
+  placesFor,
+  placesInHand,
+  readCityPlaces,
   removeOwnPlace,
+  type CityPlaces,
   type GatherOutcome,
   type PlaceSearchOutcome,
 } from "./place-store";

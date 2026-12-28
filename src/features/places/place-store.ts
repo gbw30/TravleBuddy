@@ -192,6 +192,10 @@ async function markGone(
   });
 }
 
+/** The name a finished request is recorded under. */
+const fetchScope = (scope: keyof typeof QUERY_VERSION, detail: string) =>
+  `${activeSource().origin}:${detail}#${QUERY_VERSION[scope]}`;
+
 /**
  * Makes sure one set of places is saved, asking the provider at most once
  * per REFRESH_DAYS. The record of a finished request is kept per provider and
@@ -206,10 +210,7 @@ async function gather(
 ): Promise<GatherOutcome> {
   const source = activeSource();
   const key = cityKey(city);
-  const fetchKey = {
-    cityKey: key,
-    scope: `${source.origin}:${detail}#${QUERY_VERSION[scope]}`,
-  };
+  const fetchKey = { cityKey: key, scope: fetchScope(scope, detail) };
 
   const done = await db.placeFetch.findUnique({
     where: { cityKey_scope: fetchKey },
@@ -291,12 +292,8 @@ export async function listSights(
   return rows.map((row) => toDto(row, today));
 }
 
-/** The saved places to eat within walking distance of a point, in a fixed order. */
-export async function listFoodNear(
-  city: City,
-  point: Point,
-  userId: string,
-): Promise<PlaceDto[]> {
+/** The city's saved places to eat, in a fixed order. */
+async function listFood(city: City, userId: string): Promise<PlaceDto[]> {
   const rows = await db.place.findMany({
     where: {
       ...visible(cityKey(city), userId),
@@ -305,17 +302,87 @@ export async function listFoodNear(
     orderBy: { id: "asc" },
   });
   const today = todayUtc();
-  return rows
-    .map((row) => toDto(row, today))
-    .filter(
-      (place) =>
-        place.latitude === null ||
-        place.longitude === null ||
-        distanceKm(point, {
-          latitude: place.latitude,
-          longitude: place.longitude,
-        }) <= FOOD_REACH_KM,
-    );
+  return rows.map((row) => toDto(row, today));
+}
+
+const withinWalk = (point: Point) => (place: PlaceDto) =>
+  place.latitude === null ||
+  place.longitude === null ||
+  distanceKm(point, {
+    latitude: place.latitude,
+    longitude: place.longitude,
+  }) <= FOOD_REACH_KM;
+
+/** The saved places to eat within walking distance of a point, in a fixed order. */
+export async function listFoodNear(
+  city: City,
+  point: Point,
+  userId: string,
+): Promise<PlaceDto[]> {
+  return (await listFood(city, userId)).filter(withinWalk(point));
+}
+
+/** A city's sights, or its places to eat, read with the record of its requests. */
+export type CityPlaces = {
+  cityKey: string;
+  food: boolean;
+  places: PlaceDto[];
+  /** When each request was finished, by scope. Null when nothing will be gathered. */
+  fetched: Map<string, Date> | null;
+};
+
+/**
+ * Reads what the cards of a slot in this city would be made from, before the
+ * slot and the point it is near are certain. `placesFor` says if it will do.
+ */
+export async function readCityPlaces(
+  city: City,
+  food: boolean,
+  userId: string,
+  gather: boolean,
+): Promise<CityPlaces> {
+  const key = cityKey(city);
+  const [places, fetches] = await Promise.all([
+    food ? listFood(city, userId) : listSights(city, userId),
+    gather
+      ? db.placeFetch.findMany({
+          where: { cityKey: key },
+          select: { scope: true, fetchedAt: true },
+        })
+      : null,
+  ]);
+  return {
+    cityKey: key,
+    food,
+    places,
+    fetched: fetches && new Map(fetches.map((f) => [f.scope, f.fetchedAt])),
+  };
+}
+
+/** A request finished this recently may have saved places just after they were read. */
+const JUST_FETCHED_MS = 60_000;
+
+/**
+ * The places to eat near `point`, or the sights without one, out of those
+ * read before. Null when they are of another city or kind, or have to be
+ * gathered: then gather, and read what is saved after it.
+ */
+export function placesFor(
+  read: CityPlaces,
+  city: City,
+  point: Point | null,
+): PlaceDto[] | null {
+  if (read.cityKey !== cityKey(city) || read.food !== (point !== null)) {
+    return null;
+  }
+  if (read.fetched) {
+    const scope = point
+      ? fetchScope("food", foodScope(point).scope)
+      : fetchScope("sights", "sights");
+    const age = Date.now() - (read.fetched.get(scope)?.getTime() ?? 0);
+    if (age < JUST_FETCHED_MS || age >= REFRESH_DAYS * 86_400_000) return null;
+  }
+  return point ? read.places.filter(withinWalk(point)) : read.places;
 }
 
 /** Saved places by id. A traveller's own place is returned only to them. */
@@ -332,6 +399,89 @@ export async function getPlaces(
   });
   const today = todayUtc();
   return rows.map((row) => toDto(row, today));
+}
+
+/**
+ * What is saved of one city, with the requests that need no repeat yet. One
+ * just finished is left out: its record can be seen here before its places.
+ */
+async function readCity(city: City, userId: string) {
+  const now = Date.now();
+  const [records, sights, food] = await Promise.all([
+    db.placeFetch.findMany({
+      where: {
+        cityKey: cityKey(city),
+        fetchedAt: {
+          gt: new Date(now - REFRESH_DAYS * 86_400_000),
+          lt: new Date(now - JUST_FETCHED_MS),
+        },
+      },
+      select: { scope: true },
+    }),
+    listSights(city, userId),
+    listFood(city, userId),
+  ]);
+  return { fresh: new Set(records.map(({ scope }) => scope)), sights, food };
+}
+
+/**
+ * The reads above for work that asks slot after slot, such as a day of a
+ * build: each city and each place is read once and kept in hand. A gather may
+ * save places or mark them gone, here or in another request, so everything is
+ * read again after it. For one traveller within one request; never longer.
+ */
+export function placesInHand(userId: string) {
+  const cities = new Map<string, ReturnType<typeof readCity>>();
+  const byId = new Map<string, PlaceDto | null>();
+
+  const read = (city: City) => {
+    const key = cityKey(city);
+    const held = cities.get(key);
+    if (held) return held;
+    const reading = readCity(city, userId).then((found) => {
+      for (const place of [...found.sights, ...found.food]) {
+        byId.set(place.id, place);
+      }
+      return found;
+    });
+    cities.set(key, reading);
+    return reading;
+  };
+  const gatherOnce = async (
+    city: City,
+    scope: string,
+    ask: () => Promise<GatherOutcome>,
+  ): Promise<GatherOutcome> => {
+    if ((await read(city)).fresh.has(scope)) return { status: "ready" };
+    const outcome = await ask();
+    cities.clear();
+    byId.clear();
+    return outcome;
+  };
+
+  return {
+    /** Reads a city ahead of the slots that will ask for it. */
+    read,
+    gatherSights: (city: City) =>
+      gatherOnce(city, fetchScope("sights", "sights"), () =>
+        gatherSights(city),
+      ),
+    gatherFoodNear: (city: City, point: Point) =>
+      gatherOnce(city, fetchScope("food", foodScope(point).scope), () =>
+        gatherFoodNear(city, point),
+      ),
+    listSights: async (city: City) => (await read(city)).sights,
+    listFoodNear: async (city: City, point: Point) =>
+      (await read(city)).food.filter(withinWalk(point)),
+    getPlaces: async (ids: string[]) => {
+      const unread = ids.filter((id) => !byId.has(id));
+      const found = await getPlaces(unread, userId);
+      for (const id of unread) {
+        byId.set(id, found.find((place) => place.id === id) ?? null);
+      }
+      return ids.flatMap((id) => byId.get(id) ?? []);
+    },
+  };
 }
 
 export type PlaceSearchOutcome =

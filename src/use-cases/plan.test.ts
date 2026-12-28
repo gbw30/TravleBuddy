@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlanState } from "@/features/itinerary/contracts";
-import type { PlaceDto } from "@/features/places/contracts";
+import {
+  cityKeyOf,
+  type City,
+  type PlaceDto,
+} from "@/features/places/contracts";
 import type { TripDetail } from "@/features/trips/contracts";
 import { fillAll } from "@/lib/wording";
 
@@ -15,7 +19,10 @@ const mocks = vi.hoisted(() => ({
   getPlaces: vi.fn(),
   listSights: vi.fn(),
   listFoodNear: vi.fn(),
+  gatherSights: vi.fn(),
+  placesReady: vi.fn(),
   recordPresented: vi.fn(),
+  readPresented: vi.fn(),
   readDiscards: vi.fn(),
   readTripTaste: vi.fn(),
   readProfile: vi.fn(),
@@ -52,16 +59,38 @@ vi.mock("@/features/trips", () => ({
 }));
 vi.mock("@/features/itinerary", async (actual) => ({
   ...(await actual<typeof import("@/features/itinerary")>()),
-  readPlanState: mocks.readPlanState,
+  // The build's progress is a column of the plan's row.
+  readPlanState: async (...args: unknown[]) => ({
+    ...(await mocks.readPlanState(...args)),
+    build: await mocks.readBuild(...args),
+  }),
   writePlanVersion: mocks.writePlanVersion,
-  readBuild: mocks.readBuild,
   undoPlan: mocks.undoPlan,
 }));
 vi.mock("@/features/places", () => ({
   getPlaces: mocks.getPlaces,
   listSights: mocks.listSights,
   listFoodNear: mocks.listFoodNear,
-  gatherSights: vi.fn(),
+  // What is read ahead is what the lists answer. A test can say that the
+  // places still have to be gathered.
+  readCityPlaces: async (city: City, food: boolean, userId: string) => ({
+    cityKey: cityKeyOf(city),
+    food,
+    places: await (food
+      ? mocks.listFoodNear(city, null, userId)
+      : mocks.listSights(city, userId)),
+  }),
+  placesFor: (
+    read: { cityKey: string; food: boolean; places: PlaceDto[] },
+    city: City,
+    point: object | null,
+  ) =>
+    mocks.placesReady() &&
+    read.cityKey === cityKeyOf(city) &&
+    read.food === (point !== null)
+      ? read.places
+      : null,
+  gatherSights: mocks.gatherSights,
   gatherFoodNear: vi.fn(),
   addOwnPlace: vi.fn(),
   findPlacesByName: mocks.findPlacesByName,
@@ -71,6 +100,7 @@ vi.mock("@/features/places", () => ({
 vi.mock("@/features/recommendations", async (actual) => ({
   ...(await actual<typeof import("@/features/recommendations")>()),
   recordPresented: mocks.recordPresented,
+  readPresented: mocks.readPresented,
   readDiscards: mocks.readDiscards,
   recordCard: vi.fn(),
   recordDiscards: vi.fn(),
@@ -184,7 +214,10 @@ beforeEach(() => {
   mocks.getPlaces.mockResolvedValue([]);
   mocks.listSights.mockResolvedValue(sights);
   mocks.listFoodNear.mockResolvedValue(food);
+  mocks.gatherSights.mockResolvedValue({ status: "ready" });
+  mocks.placesReady.mockReturnValue(true);
   mocks.readDiscards.mockResolvedValue([]);
+  mocks.readPresented.mockResolvedValue([]);
   mocks.listTrips.mockResolvedValue([]);
   mocks.wordingMode.mockReturnValue("off");
   mocks.readWordings.mockResolvedValue([]);
@@ -713,6 +746,72 @@ describe("the record of a card's reason", () => {
   });
 });
 
+describe("a repeat of a read", () => {
+  it("writes nothing: its words and its cards are on record", async () => {
+    await load();
+    const rows = mocks.recordWordings.mock.calls.flatMap(([, , r]) => r);
+    mocks.readWordings.mockResolvedValue(rows);
+    mocks.readPresented.mockResolvedValue(sights.map(({ id }) => id));
+    mocks.recordWordings.mockClear();
+    mocks.recordPresented.mockClear();
+    await load();
+    expect(mocks.recordWordings.mock.calls.flatMap(([, , r]) => r)).toEqual([]);
+    expect(mocks.recordPresented.mock.calls.flatMap((call) => call[3])).toEqual(
+      [],
+    );
+  });
+
+  it("still records the cards of a slot that opens because its place is gone", async () => {
+    // Day 1's morning looks filled, so the slot after it is the likely focus
+    // and the one whose records are read. Its place no longer exists.
+    mocks.readPlanState.mockResolvedValue({
+      state: state({
+        picks: { "d1-morning": { placeId: "gone", minutes: null } },
+      }),
+      canUndo: true,
+    });
+    mocks.readPresented.mockImplementation(async (_db, _trip, slot) =>
+      slot === "d1-morning" ? [] : sights.map(({ id }) => id),
+    );
+    const plan = await load();
+    expect(plan?.proposal?.slotId).toBe("d1-morning");
+    expect(mocks.recordPresented.mock.calls[0][3]).toHaveLength(3);
+  });
+});
+
+describe("what a proposal puts on record", () => {
+  it("is never the cards as shown when their words fail, or the next read would bring no message", async () => {
+    mocks.recordWordings.mockImplementation(async (_db, _trip, rows) => {
+      if (rows.length > 0) throw new Error("database down");
+    });
+    await expect(load()).rejects.toThrow("database down");
+    expect(mocks.recordPresented).not.toHaveBeenCalled();
+
+    mocks.recordWordings.mockResolvedValue(undefined);
+    await load();
+    expect(mocks.appendMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not paid for twice when another read words the cards while this one gathers", async () => {
+    mocks.wordingMode.mockReturnValue("on");
+    mocks.modelCall.mockReturnValue(rewords((text) => text));
+    await loadPlan("user-1", "trip-1", undefined, true);
+    expect(mocks.modelCall).toHaveBeenCalled();
+    const rows = mocks.recordWordings.mock.calls.flatMap(([, , r]) => r);
+
+    mocks.modelCall.mockClear();
+    mocks.placesReady.mockReturnValue(false);
+    mocks.gatherSights.mockImplementation(async () => {
+      mocks.readWordings.mockResolvedValue(rows);
+      return { status: "ready" };
+    });
+    mocks.recordPresented.mockResolvedValue([]);
+    await loadPlan("user-1", "trip-1", undefined, true);
+    expect(mocks.gatherSights).toHaveBeenCalledTimes(1);
+    expect(mocks.modelCall).not.toHaveBeenCalled();
+  });
+});
+
 describe("the facts of a reason that rest on the profile", () => {
   it("cite the entry's id, read through to the record", async () => {
     mocks.readProfile.mockResolvedValue({
@@ -1228,6 +1327,10 @@ describe("undoing the last change", () => {
     expect(await undo()).toEqual({
       summary: "Undid the last change and put back the dates",
     });
+    // The ledger refuses an archived trip, or one that is not theirs.
+    expect(mocks.runTripAction).toHaveBeenCalledWith(
+      expect.objectContaining({ editable: true }),
+    );
     expect(mocks.saveTripFacts).toHaveBeenCalledWith(
       tx,
       "user-1",
@@ -1499,6 +1602,12 @@ describe("a read that shows no reasons", () => {
     await findTripPlaces("user-1", "trip-1", "d1-morning", "senso");
     expect(mocks.findPlacesByName).toHaveBeenCalledTimes(1);
     expect(mocks.modelCall).not.toHaveBeenCalled();
-    expect(mocks.readWordings).not.toHaveBeenCalled();
+    // What is on record is read only so a repeat writes nothing: every text
+    // is still the template, recorded as one that was not to be worded.
+    const rows = mocks.recordWordings.mock.calls.flatMap(([, , r]) => r);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row).toMatchObject({ wordedBy: "template", fallback: "off" });
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { StalePlanningRevisionError } from "@/features/planning";
 import type { Prisma } from "@/generated/prisma/client";
 
 import {
@@ -11,19 +12,13 @@ import {
 type Client = Prisma.TransactionClient;
 
 // Plan versions are append-only: a change adds a version and moves the
-// plan's pointer; undo moves the pointer back to the parent (ADR-001).
+// plan's pointer; undo moves the pointer back to the parent (ADR-001). Each
+// is one statement, because every statement is a round trip.
 
-async function activeVersion(client: Client, tripId: string) {
-  const plan = await client.plan.findUnique({
-    where: { tripId },
-    select: { activeVersionId: true },
-  });
-  if (!plan?.activeVersionId) return null;
-  return client.planVersion.findUnique({
-    where: { id: plan.activeVersionId },
-    select: { id: true, parentVersionId: true, state: true, restores: true },
-  });
-}
+const toBuild = (saved: unknown): BuildProgress | null => {
+  const parsed = buildProgressSchema.safeParse(saved);
+  return parsed.success ? parsed.data : null;
+};
 
 /** The traveller's choices now in force. A trip with no plan yet has none. */
 export async function readPlanState(
@@ -35,22 +30,43 @@ export async function readPlanState(
   fresh: boolean;
   /** The trip facts undoing this version puts back, unchecked: Trips' schema reads them. */
   restores: unknown;
+  /** As `readBuild` answers it. */
+  build: BuildProgress | null;
 }> {
-  const version = await activeVersion(client, tripId);
+  // The plan and the version it points at: `id` is null before the first one.
+  const [version] = await client.$queryRaw<
+    {
+      build: unknown;
+      id: string | null;
+      parentVersionId: string | null;
+      state: unknown;
+      restores: unknown;
+    }[]
+  >`SELECT p."build", v."id", v."parent_version_id" AS "parentVersionId", v."state", v."restores"
+FROM "plans" p LEFT JOIN "plan_versions" v ON v."id" = p."active_version_id"
+WHERE p."trip_id" = ${tripId}`;
   // A saved state that no longer fits the schema is not trusted.
   const parsed = planStateSchema.safeParse(version?.state);
   return {
     state: parsed.success ? parsed.data : emptyPlanState,
     canUndo: Boolean(version?.parentVersionId),
     // No version yet: nobody has chosen anything, the pace included.
-    fresh: !version,
+    fresh: !version?.id,
     restores: version?.restores ?? null,
+    build: toBuild(version?.build),
   };
 }
 
 /**
  * Saves the choices as a new version and makes it the one in force. A facts
  * save passes the facts it replaced, for Undo to put back with the picks.
+ *
+ * The parts of the statement do not see each other's rows, so the plan row
+ * takes its pointer from what the insert returns. That row may not exist yet:
+ * the version's foreign key to it is checked when the whole statement is done.
+ * Of two changes at once the key on (trip, version) lets one add the next
+ * version. The other waits for it, then adds nothing and is refused as stale,
+ * as every change that adds a version also moves its trip's revision.
  */
 export async function writePlanVersion(
   tx: Client,
@@ -59,35 +75,21 @@ export async function writePlanVersion(
   summary: string,
   restores?: object,
 ): Promise<void> {
-  const [current, newest] = await Promise.all([
-    activeVersion(tx, tripId),
-    tx.planVersion.findFirst({
-      where: { tripId },
-      orderBy: { version: "desc" },
-      select: { version: true },
-    }),
-  ]);
-  await tx.plan.upsert({
-    where: { tripId },
-    create: { tripId },
-    update: {},
-  });
-  const created = await tx.planVersion.create({
-    data: {
-      tripId,
-      version: (newest?.version ?? 0) + 1,
-      parentVersionId: current?.id ?? null,
-      state: planStateSchema.parse(state),
-      summary: summary.slice(0, 200),
-      // Plain facts as Trips' schema reads them: valid JSON.
-      ...(restores ? { restores: restores as Prisma.InputJsonObject } : {}),
-    },
-    select: { id: true },
-  });
-  await tx.plan.update({
-    where: { tripId },
-    data: { activeVersionId: created.id },
-  });
+  const saved = JSON.stringify(planStateSchema.parse(state));
+  const replaced = restores ? JSON.stringify(restores) : null;
+  const written = await tx.$executeRaw`WITH "added" AS (
+  INSERT INTO "plan_versions" ("trip_id", "version", "parent_version_id", "state", "summary", "restores", "created_at")
+  SELECT ${tripId}::text,
+    COALESCE((SELECT MAX("version") FROM "plan_versions" WHERE "trip_id" = ${tripId}), 0) + 1,
+    (SELECT "active_version_id" FROM "plans" WHERE "trip_id" = ${tripId}),
+    ${saved}::jsonb, ${summary.slice(0, 200)}::text, ${replaced}::jsonb, ${new Date()}::timestamp
+  ON CONFLICT ("trip_id", "version") DO NOTHING
+  RETURNING "trip_id", "id"
+)
+INSERT INTO "plans" ("trip_id", "active_version_id")
+SELECT "trip_id", "id" FROM "added"
+ON CONFLICT ("trip_id") DO UPDATE SET "active_version_id" = EXCLUDED."active_version_id"`;
+  if (written !== 1) throw new StalePlanningRevisionError();
 }
 
 /** How far the trip's build has come, or null when none was started. */
@@ -99,8 +101,7 @@ export async function readBuild(
     where: { tripId },
     select: { build: true },
   });
-  const parsed = buildProgressSchema.safeParse(plan?.build);
-  return parsed.success ? parsed.data : null;
+  return toBuild(plan?.build);
 }
 
 export async function writeBuild(
@@ -132,13 +133,11 @@ export function builtSlots(
 
 /** Returns the plan to the version before the last change. False when there is none. */
 export async function undoPlan(tx: Client, tripId: string): Promise<boolean> {
-  const version = await activeVersion(tx, tripId);
-  if (!version?.parentVersionId) return false;
-  await tx.plan.update({
-    where: { tripId },
-    data: { activeVersionId: version.parentVersionId },
-  });
-  return true;
+  const moved =
+    await tx.$executeRaw`UPDATE "plans" p SET "active_version_id" = v."parent_version_id"
+FROM "plan_versions" v
+WHERE p."trip_id" = ${tripId} AND v."id" = p."active_version_id" AND v."parent_version_id" IS NOT NULL`;
+  return moved === 1;
 }
 
 /**

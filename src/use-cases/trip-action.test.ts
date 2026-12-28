@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => {
     execute: vi.fn(),
     finalize: vi.fn(),
     bind: vi.fn(),
+    tripForAction: vi.fn(),
   };
 });
+vi.mock("@/features/trips", () => ({ tripForAction: mocks.tripForAction }));
 vi.mock("@/features/planning", () => ({
   StalePlanningRevisionError: mocks.StalePlanningRevisionError,
   PlanningMutationConflictError: mocks.PlanningMutationConflictError,
@@ -44,6 +46,7 @@ describe("runTripAction", () => {
       ...result,
       revision: 4,
     }));
+    mocks.tripForAction.mockResolvedValue({ planningRevision: 3 });
   });
 
   it("applies the change and records it in the ledger in the same transaction", async () => {
@@ -88,6 +91,27 @@ describe("runTripAction", () => {
     },
   );
 
+  it.each([
+    [null, "not_found"],
+    [{ status: "ARCHIVED" }, "archived"],
+  ])(
+    "refuses a trip that must be editable from the ledger's read of it: %o",
+    async (trip, status) => {
+      mocks.execute.mockImplementation(({ transaction }) =>
+        transaction(tx, trip),
+      );
+      const apply = vi.fn().mockResolvedValue({ title: "Tokyo" });
+      expect(await runTripAction({ ...base, editable: true, apply })).toEqual({
+        status,
+      });
+      expect(apply).not.toHaveBeenCalled();
+      expect(mocks.finalize).not.toHaveBeenCalled();
+      // Restoring an archived trip does not ask for it.
+      await runTripAction({ ...base, apply });
+      expect(apply).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("reports a change the rules do not allow, with its message, and records nothing", async () => {
     const outcome = await runTripAction({
       ...base,
@@ -100,6 +124,28 @@ describe("runTripAction", () => {
     });
     expect(mocks.finalize).not.toHaveBeenCalled();
   });
+
+  it.each([["not_found" as const], [new Refusal("Not there.")]])(
+    "is stale, with nothing kept, when the trip moved on while a change was refused: %o",
+    async (refusal) => {
+      mocks.tripForAction.mockResolvedValue({ planningRevision: 4 });
+      let kept = true;
+      // The transaction is undone only when its callback throws.
+      mocks.execute.mockImplementation(async ({ transaction }) => {
+        try {
+          return await transaction(tx);
+        } catch (error) {
+          kept = false;
+          throw error;
+        }
+      });
+      expect(
+        await runTripAction({ ...base, apply: async () => refusal }),
+      ).toEqual({ status: "stale" });
+      expect(kept).toBe(false);
+      expect(mocks.tripForAction).toHaveBeenCalledWith(tx, "user-1", "trip-1");
+    },
+  );
 
   it("returns a repeat's first result without applying again", async () => {
     const first = { status: "ok", data: { title: "Tokyo" }, revision: 4 };

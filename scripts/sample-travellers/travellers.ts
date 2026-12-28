@@ -247,3 +247,16 @@ export const TRAVELLERS: Traveller[] = [
     },
   },
 ];
+
+/**
+ * Who is planned at the same time, by key, turn after turn. The travellers of
+ * one turn share the account's one profile, so they must start with the same.
+ * A plan read can save the places to eat near a stop, and every later trip to
+ * that city is offered them: travellers to one city are never in one turn, and
+ * keep the order of TRAVELLERS. So each is offered the same on any database.
+ */
+export const TURNS: string[][] = [
+  ["dan-priya"],
+  ["sam"],
+  ["maya", "okafors", "lena"],
+];

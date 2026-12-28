@@ -8,6 +8,7 @@ import {
   wordSentences,
   WORDING_BUDGET_MS,
   type NewMessage,
+  type ShownWording,
   type TokenUsage,
   type WordingRow,
 } from "@/features/conversation";
@@ -22,12 +23,13 @@ import { modelGate, payForModel } from "./model-gate";
  * model is on, under the cap, and answers within the budget with versions
  * that pass the check. Called outside any transaction, and always awaited
  * before the response: a record that cannot be written fails the read, as any
- * read of a trip that is gone does.
+ * read of a trip that is gone does. `known` is what is already on record
+ * (`readWordings`), when the caller has read it: a repeat then writes nothing.
  */
 export async function shownWords(
   tripId: string,
   items: { subject: string; sentences: Sentence[] }[],
-  options: { word?: boolean } = {},
+  options: { word?: boolean; known?: ShownWording[] } = {},
 ): Promise<string[]> {
   const shown = items.map(({ sentences }) => sentences.map(fill).join(" "));
   const keys = items.map(({ sentences }) => factsKeyOf(sentences));
@@ -40,28 +42,38 @@ export async function shownWords(
     fallback,
   });
   const all = items.map((_, i) => i);
+  const recorded = (known: ShownWording[], i: number) =>
+    known.filter(
+      (row) => row.subject === items[i].subject && row.factsKey === keys[i],
+    );
 
   // Off means the templates, even where a model row from before exists.
   if (!options.word || wordingMode() === "off") {
+    const unrecorded = all.filter(
+      (i) =>
+        !recorded(options.known ?? [], i).some(
+          (row) => row.wordedBy === "template",
+        ),
+    );
     await recordWordings(
       db,
       tripId,
-      all.map((i) => template(i, "off")),
+      unrecorded.map((i) => template(i, "off")),
     );
     return shown;
   }
 
   // The same facts are never worded twice: a model row is reused, and a
   // version the check rejected is not paid for again.
-  const known = await readWordings(
-    db,
-    tripId,
-    items.map(({ subject }) => subject),
-  );
+  const known =
+    options.known ??
+    (await readWordings(
+      db,
+      tripId,
+      items.map(({ subject }) => subject),
+    ));
   const unsettled = all.filter((i) => {
-    const rows = known.filter(
-      (row) => row.subject === items[i].subject && row.factsKey === keys[i],
-    );
+    const rows = recorded(known, i);
     const model = rows.find((row) => row.wordedBy === "model");
     if (model) shown[i] = model.shown;
     return (

@@ -8,60 +8,54 @@ type Row = WordingRow & { tripId: string; createdAt: Date };
 function fakeClient() {
   const rows: Row[] = [];
   const client = {
+    // On a conflict, a settled answer replaces one kept to be tried again.
+    $executeRaw: async (
+      _sql: unknown,
+      tripId: string,
+      json: string,
+      retried: string[],
+    ) => {
+      for (const row of JSON.parse(json) as WordingRow[]) {
+        const held = rows.find(
+          (r) =>
+            r.tripId === tripId &&
+            r.subject === row.subject &&
+            r.factsKey === row.factsKey &&
+            r.wordedBy === row.wordedBy,
+        );
+        if (!held)
+          rows.push({ ...row, tripId, createdAt: new Date(rows.length) });
+        else if (
+          held.wordedBy === "template" &&
+          held.fallback &&
+          retried.includes(held.fallback) &&
+          row.fallback &&
+          !retried.includes(row.fallback)
+        )
+          Object.assign(held, {
+            fallback: row.fallback,
+            shown: row.shown,
+            inputTokens: row.inputTokens ?? held.inputTokens,
+            outputTokens: row.outputTokens ?? held.outputTokens,
+          });
+      }
+    },
     wordingRecord: {
-      createMany: async ({
-        data,
-        skipDuplicates,
-      }: {
-        data: Omit<Row, "createdAt">[];
-        skipDuplicates: boolean;
-      }) => {
-        expect(skipDuplicates).toBe(true);
-        for (const row of data)
-          if (
-            !rows.some(
-              (r) =>
-                r.tripId === row.tripId &&
-                r.subject === row.subject &&
-                r.factsKey === row.factsKey &&
-                r.wordedBy === row.wordedBy,
-            )
-          )
-            rows.push({ ...row, createdAt: new Date(rows.length) });
-      },
-      updateMany: async ({
-        where,
-        data,
-      }: {
-        where: Pick<Row, "tripId" | "subject" | "factsKey" | "wordedBy"> & {
-          fallback: { in: string[] };
-        };
-        data: Partial<Row>;
-      }) => {
-        for (const r of rows)
-          if (
-            r.tripId === where.tripId &&
-            r.subject === where.subject &&
-            r.factsKey === where.factsKey &&
-            r.wordedBy === where.wordedBy &&
-            where.fallback.in.includes(r.fallback ?? "")
-          )
-            Object.assign(
-              r,
-              Object.fromEntries(
-                Object.entries(data).filter(([, v]) => v !== undefined),
-              ),
-            );
-      },
       findMany: async ({
         where,
       }: {
-        where: { tripId: string; subject: { in: string[] } };
+        where: {
+          tripId: string;
+          OR: { subject: { startsWith: string } }[];
+        };
       }) =>
         rows
           .filter(
             (r) =>
-              r.tripId === where.tripId && where.subject.in.includes(r.subject),
+              r.tripId === where.tripId &&
+              where.OR.some(({ subject }) =>
+                r.subject.startsWith(subject.startsWith),
+              ),
           )
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
     },

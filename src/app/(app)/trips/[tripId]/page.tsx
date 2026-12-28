@@ -59,12 +59,24 @@ export default async function TripPage({
   const { facts, commitments, clashes, ...summary } = trip;
   // The page waits for neither the place provider nor the AI model; the
   // workspace asks for places, and worded reasons, once it is on screen.
-  const plan = await loadPlan(userId, tripId, focus, false, false);
-  // Read after the plan, so a proposal the plan has just made is in the thread.
-  const conversation =
+  // Both are read after the trip: its revision never promises a change they
+  // do not show.
+  const made = { proposal: false };
+  const [plan, thread] = await Promise.all([
+    loadPlan(userId, tripId, focus, false, false, {
+      trip,
+      onProposal: () => {
+        made.proposal = true;
+      },
+    }),
     trip.planningMode === "GUIDED"
-      ? await loadConversation(userId, tripId)
-      : null;
+      ? loadConversation(userId, tripId, trip)
+      : null,
+  ]);
+  // Read again after the plan, so a proposal it has just made is in the thread.
+  const conversation = made.proposal
+    ? await loadConversation(userId, tripId, trip)
+    : thread;
 
   const nights =
     facts.startDate && facts.endDate

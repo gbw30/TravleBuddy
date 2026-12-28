@@ -8,14 +8,19 @@ import {
   builtSlots,
   kindSuitsSlot,
   provisionalStart,
-  readBuild,
   readPlanState,
   settle,
   undoPlan,
   writePlanVersion,
   type PlanContext,
 } from "@/features/itinerary";
-import { appendMessages, labelsOf, QUESTIONS } from "@/features/conversation";
+import {
+  appendMessages,
+  labelsOf,
+  QUESTIONS,
+  readWordings,
+  type ShownWording,
+} from "@/features/conversation";
 import {
   isMeal,
   PACES,
@@ -42,8 +47,11 @@ import {
   getPlaces,
   listFoodNear,
   listSights,
+  placesFor,
+  readCityPlaces,
   removeOwnPlace,
   usesSamplePlaces,
+  type CityPlaces,
   type GatherOutcome,
 } from "@/features/places";
 import {
@@ -57,6 +65,7 @@ import {
 import {
   proposeCards,
   readDiscards,
+  readPresented,
   recordCard,
   recordDiscards,
   recordPresented,
@@ -157,9 +166,20 @@ const positioned = (commitments: CommitmentDto[]): CommitmentDto[] =>
 const meansOf = (taste: TasteInUse): TravelMeans | undefined =>
   TRAVEL_MEANS.find((means) => means === taste.getting_around?.values[0]);
 
+/** What a plan is laid out from, but for its places. */
+const layoutOf = (trip: TripDetail, taste: TasteInUse): PlanContext => ({
+  facts: trip.facts,
+  commitments: positioned(trip.commitments),
+  places: {},
+  dayShift: DAY_SHIFT[taste.day_shape?.values[0] ?? ""] ?? 0,
+  means: meansOf(taste),
+  breakfast: BREAKFASTS.find((choice) => choice === taste.breakfast?.values[0]),
+});
+
 /**
  * What a plan is laid out from. `taste` is passed by a caller that has
- * already read it; otherwise it is read here.
+ * already read it; otherwise it is read here. `reads` is passed by one that
+ * keeps the places it has read in hand.
  */
 export async function contextFor(
   trip: TripDetail,
@@ -167,40 +187,41 @@ export async function contextFor(
   userId: string,
   alsoPlaceIds: string[] = [],
   taste?: TasteInUse,
+  reads: { getPlaces: typeof getPlaces } = { getPlaces },
 ): Promise<PlanContext> {
   const ids = [
     ...Object.values(state.picks).map((pick) => pick.placeId),
     ...state.shelf.map((item) => item.placeId),
     ...alsoPlaceIds,
   ];
-  const places = await getPlaces([...new Set(ids)], userId);
+  const places = await reads.getPlaces([...new Set(ids)], userId);
   const inUse = taste ?? (await tasteOf(userId, trip.id));
   return {
-    facts: trip.facts,
-    commitments: positioned(trip.commitments),
+    ...layoutOf(trip, inUse),
     places: Object.fromEntries(places.map((place) => [place.id, place])),
-    dayShift: DAY_SHIFT[inUse.day_shape?.values[0] ?? ""] ?? 0,
-    means: meansOf(inUse),
-    breakfast: BREAKFASTS.find(
-      (choice) => choice === inUse.breakfast?.values[0],
-    ),
   };
 }
 
+type Slot = { day: PlanDay; entry: SlotEntry };
+
 /**
  * The slot proposals are made for: the one asked for, or else the next to
- * fill. Sights and activities come before meals (PRD 7.5).
+ * fill. Sights and activities come before meals (PRD 7.5). `picks` are slots
+ * to take as filled in a view laid out without its places.
  */
 function focusSlot(
   view: PlanView,
   wanted: string | undefined,
-): { day: PlanDay; entry: SlotEntry } | null {
+  picks: PlanState["picks"] = {},
+): Slot | null {
   const slots = view.days.flatMap((day) =>
     day.entries.filter(isSlot).map((entry) => ({ day, entry })),
   );
   const asked = slots.find(({ entry }) => entry.slotId === wanted);
   if (asked) return asked;
-  const open = slots.filter(({ entry }) => entry.type === "open");
+  const open = slots.filter(
+    ({ entry }) => entry.type === "open" && !picks[entry.slotId],
+  );
   return open.find(({ entry }) => !isMeal(entry.kind)) ?? open[0] ?? null;
 }
 
@@ -253,12 +274,16 @@ function cardTaste(taste: TasteInUse, limits: Limits): CardTaste {
   };
 }
 
+type Discards = Awaited<ReturnType<typeof readDiscards>>;
+
 /** What the traveller's discards on this trip say about what to offer next (TB-CRD-08). */
 export async function historyFor(
   tripId: string,
   userId: string,
+  /** The trip's discards, from a caller that has already read them. */
+  read?: Discards,
 ): Promise<CardHistory> {
-  const discards = await readDiscards(db, tripId);
+  const discards = read ?? (await readDiscards(db, tripId));
   const strength = (reason: DiscardReason) =>
     // A set is three cards, so three entries make one "said it once".
     Math.min(
@@ -306,6 +331,37 @@ export const breaksMore = (after: PlanView, before: PlanView) => {
   return [...brokenRules(after)].some((broken) => !known.has(broken));
 };
 
+const cityOf = (trip: TripDetail, entry: SlotEntry): City | undefined =>
+  trip.facts.cities.find(({ city }) => cityKeyOf(city) === entry.cityKey)?.city;
+
+/**
+ * What a slot's cards are made from, and the places already shown there, read
+ * while it is only the likely slot in focus.
+ */
+type Ahead = {
+  slotId: string;
+  saved: CityPlaces;
+  history: CardHistory;
+  presented: string[];
+};
+
+async function readAhead(
+  trip: TripDetail,
+  { entry }: Slot,
+  userId: string,
+  gather: boolean,
+  discards: Discards,
+): Promise<Ahead | null> {
+  const city = cityOf(trip, entry);
+  if (!city) return null;
+  const [saved, history, presented] = await Promise.all([
+    readCityPlaces(city, isMeal(entry.kind), userId, gather),
+    historyFor(trip.id, userId, discards),
+    readPresented(db, trip.id, entry.slotId),
+  ]);
+  return { slotId: entry.slotId, saved, history, presented };
+}
+
 /**
  * The ranked cards for one slot, from the saved places of its city. With
  * `gather`, the provider is asked first: one request at most, and a failure
@@ -316,7 +372,7 @@ export async function cardsFor(
   view: PlanView,
   places: Record<string, PlaceDto>,
   userId: string,
-  { day, entry }: { day: PlanDay; entry: SlotEntry },
+  { day, entry }: Slot,
   taste: TasteInUse,
   limits: Limits,
   gather: boolean,
@@ -326,6 +382,15 @@ export async function cardsFor(
    * it leaves no rule newly broken anywhere in the plan.
    */
   plan?: { state: PlanState; context: PlanContext },
+  /** Used when it fits this slot after all, with nothing to gather. */
+  ahead?: Ahead | null,
+  /** As for contextFor. */
+  reads: {
+    gatherFoodNear: typeof gatherFoodNear;
+    gatherSights: typeof gatherSights;
+    listFoodNear: typeof listFoodNear;
+    listSights: typeof listSights;
+  } = { gatherFoodNear, gatherSights, listFoodNear, listSights },
 ): Promise<{
   set: CardSet & { sentences: Record<string, Sentence[]> };
   cityName: string;
@@ -334,10 +399,10 @@ export async function cardsFor(
   from: string | null;
   /** The places on the cards. */
   shown: PlaceDto[];
+  /** True when the places are the ones read ahead. */
+  asRead: boolean;
 } | null> {
-  const city = trip.facts.cities.find(
-    ({ city }) => cityKeyOf(city) === entry.cityKey,
-  )?.city;
+  const city = cityOf(trip, entry);
   if (!city) return null;
 
   // The stop just before the slot, when it has a known position. A booking
@@ -379,17 +444,21 @@ export async function cardsFor(
     city.latitude === null || city.longitude === null
       ? null
       : { latitude: city.latitude, longitude: city.longitude };
-  const near = from ?? centre;
+  const near = isMeal(entry.kind) ? (from ?? centre) : null;
 
+  const ready = ahead && placesFor(ahead.saved, city, near);
   const gathered: GatherOutcome | null = !gather
     ? null
-    : isMeal(entry.kind) && near
-      ? await gatherFoodNear(city, near)
-      : await gatherSights(city);
+    : ready
+      ? { status: "ready" }
+      : near
+        ? await reads.gatherFoodNear(city, near)
+        : await reads.gatherSights(city);
   const saved =
-    isMeal(entry.kind) && near
-      ? await listFoodNear(city, near, userId)
-      : await listSights(city, userId);
+    ready ??
+    (near
+      ? await reads.listFoodNear(city, near, userId)
+      : await reads.listSights(city, userId));
 
   const set = proposeCards({
     slot: {
@@ -434,7 +503,8 @@ export async function cardsFor(
         e.type === "place" && places[e.placeId] ? [places[e.placeId].name] : [],
       ),
     ),
-    history: history ?? (await historyFor(trip.id, userId)),
+    history:
+      history ?? (ready ? ahead.history : await historyFor(trip.id, userId)),
     taste: cardTaste(taste, limits),
     fits: plan
       ? (place) => {
@@ -461,6 +531,7 @@ export async function cardsFor(
     gathered,
     from: from?.name ?? null,
     shown,
+    asRead: Boolean(ready),
   };
 }
 
@@ -469,12 +540,14 @@ async function proposalFor(
   view: PlanView,
   places: Record<string, PlaceDto>,
   userId: string,
-  slot: { day: PlanDay; entry: SlotEntry },
+  slot: Slot,
   taste: TasteInUse,
   limits: Limits,
   gather: boolean,
   plan: { state: PlanState; context: PlanContext },
-  word: boolean,
+  ahead: Ahead | null,
+  { word, known }: Words,
+  onProposal: (() => void) | undefined,
 ): Promise<PlanSnapshot["proposal"]> {
   const found = await cardsFor(
     trip,
@@ -487,6 +560,7 @@ async function proposalFor(
     gather,
     undefined,
     plan,
+    ahead,
   );
   if (!found) return null;
   const { sentences, ...set } = found.set;
@@ -511,21 +585,28 @@ async function proposalFor(
     }),
   );
   // What is shown is recorded with its sentences (outside any transaction).
+  // The records were read for the likely slot only, and before any gathering:
+  // another read may have worded the same cards during that.
+  const read = ahead?.slotId === entry.slotId ? ahead : null;
   const shown = await shownWords(
     trip.id,
     set.cards.map((card) => ({
       subject: `card:${entry.slotId}:${card.placeId}`,
       sentences: sentences[card.placeId],
     })),
-    { word },
+    { word, known: read && found.asRead ? known : undefined },
   );
-  set.cards = set.cards.map((card, i) => ({ ...card, reason: shown[i] }));
+  // After the words, never beside them: cards on record as presented bring no
+  // proposal message on the next read, so a failure above must come first.
   const fresh = await recordPresented(
     db,
     trip.id,
     entry.slotId,
-    set.cards.map((card) => card.placeId),
+    set.cards
+      .map((card) => card.placeId)
+      .filter((id) => !read?.presented.includes(id)),
   );
+  set.cards = set.cards.map((card, i) => ({ ...card, reason: shown[i] }));
   // In guided planning a new proposal joins the conversation, naming its
   // slot with the day and the time (TB-AGT-09, TB-AGT-13).
   if (trip.planningMode === "GUIDED" && fresh.length > 0) {
@@ -570,6 +651,7 @@ async function proposalFor(
         wording: wordingOf(worded),
       },
     ]);
+    onProposal?.();
   }
   return {
     ...set,
@@ -580,6 +662,9 @@ async function proposalFor(
     status: gathered?.status ?? (set.cards.length === 0 ? "pending" : "ready"),
   };
 }
+
+/** How what a plan shows is worded, and what is on record already. */
+type Words = { word: boolean; known?: ShownWording[] };
 
 /**
  * A card for each place already chosen, so the traveller can look at it
@@ -592,7 +677,7 @@ async function chosenCards(
   trip: TripDetail,
   /** The slots whose place the build chose and the traveller left there. */
   built: Set<string>,
-  word: boolean,
+  options: Words,
 ): Promise<Record<string, CardDto>> {
   const cityName = (key: string) =>
     trip.facts.cities.find(({ city }) => cityKeyOf(city) === key)?.city.name ??
@@ -658,7 +743,7 @@ async function chosenCards(
   const shown = await shownWords(
     trip.id,
     ids.map((id) => words[id]),
-    { word },
+    options,
   );
   ids.forEach((id, i) => (cards[id] = { ...cards[id], reason: shown[i] }));
   for (const item of view.shelf) {
@@ -687,6 +772,14 @@ export async function planDays(
     .days;
 }
 
+/** What a page that shows more than the plan shares with its read. */
+type PageRead = {
+  /** The trip, when it is already read. */
+  trip?: TripDetail;
+  /** Called when the read has added a proposal to the conversation. */
+  onProposal?: () => void;
+};
+
 /**
  * The plan as it stands, with the cards for one slot, or null when the trip
  * is not the traveller's. Reading can gather a city's places (one provider
@@ -700,9 +793,10 @@ export async function loadPlan(
   gather = true,
   /** False for a read that shows no reasons, so the model is never asked. */
   word = true,
+  page: PageRead = {},
 ): Promise<PlanSnapshot | null> {
   try {
-    return await readPlan(userId, tripId, wanted, gather, word);
+    return await readPlan(userId, tripId, wanted, gather, word, page);
   } catch (error) {
     // Reading a plan records the cards it shows against the trip. A trip
     // deleted while it is being read is gone, not broken: answer as for
@@ -712,41 +806,74 @@ export async function loadPlan(
   }
 }
 
+/**
+ * Reads in two steps, lays the plan out, then records what is shown. A slot
+ * whose places have to be gathered, or another than the likely one, adds to
+ * that.
+ */
 async function readPlan(
   userId: string,
   tripId: string,
   wanted: string | undefined,
   gather: boolean,
   word: boolean,
+  { trip: read, onProposal }: PageRead,
 ): Promise<PlanSnapshot | null> {
-  const trip = await getTrip(userId, tripId);
+  // First what hangs on the trip and the traveller alone. None of it is used
+  // before the trip is known to be the traveller's.
+  const [trip, saved, personal, said, discards] = await Promise.all([
+    read ?? getTrip(userId, tripId),
+    readPlanState(db, tripId),
+    readProfile(db, userId).then((profile) => profile.entries),
+    readTripTaste(db, tripId),
+    readDiscards(db, tripId),
+  ]);
   if (!trip) return null;
-  const saved = await readPlanState(db, tripId);
   // The taste a trip goes by starts from the personal profile; what was
   // said for this trip wins (TB-MEM-02). The layout needs it too: the
   // shape of the day moves the day (TB-ITN-08).
-  const [personal, said] = await Promise.all([
-    readProfile(db, userId).then((profile) => profile.entries),
-    readTripTaste(db, tripId),
-  ]);
   const taste: TasteInUse = tasteInUse(personal, said);
   const state = startingState(saved, trip, taste);
-  const context = await contextFor(trip, state, userId, [], taste);
+  // Guided planning proposes meals once the food question is answered or
+  // skipped (TB-AGT-07). Until then the agent says what it is waiting for.
+  const waitsForFood = ({ entry }: Slot) =>
+    isMeal(entry.kind) &&
+    trip.planningMode === "GUIDED" &&
+    taste.food === undefined;
+
+  // Then what hangs on the choices: the places in the plan, those its cards
+  // would be made from, and what is on record for both. Which slot is in
+  // focus is known before the places are, unless one in the plan is gone.
+  const likely = trip.archived
+    ? null
+    : focusSlot(
+        buildPlanView(state, layoutOf(trip, taste)),
+        wanted,
+        state.picks,
+      );
+  const offering = likely && !waitsForFood(likely) ? likely : null;
+  const [context, ahead, known] = await Promise.all([
+    contextFor(trip, state, userId, [], taste),
+    offering && readAhead(trip, offering, userId, gather, discards),
+    readWordings(db, tripId, [
+      ...Object.entries(state.picks).map(
+        ([slotId, { placeId }]) => `card:${slotId}:${placeId}`,
+      ),
+      ...(offering ? [`card:${offering.entry.slotId}:`] : []),
+      ...(saved.build ? ["report:"] : []),
+    ]),
+  ]);
+
   const view = buildPlanView(state, context);
   const focus = trip.archived ? null : focusSlot(view, wanted);
-  const progress = view.days.length > 0 ? await readBuild(db, tripId) : null;
+  const progress = view.days.length > 0 ? saved.build : null;
   const limits = limitsInUse(
     personal,
     said.food?.source === "told" ? said.food.values : [],
   );
-  // Guided planning proposes meals once the food question is answered or
-  // skipped (TB-AGT-07). Until then the agent says what it is waiting for.
-  const holding =
-    focus !== null &&
-    isMeal(focus.entry.kind) &&
-    trip.planningMode === "GUIDED" &&
-    taste.food === undefined;
+  const holding = focus !== null && waitsForFood(focus);
   const proposing = focus !== null && !holding;
+  const words: Words = { word, known };
   // The text groups (reasons of chosen places, the proposal's cards and
   // message, the report) each make their own model call, so they are read
   // together: the read waits for the slowest, not their sum.
@@ -756,7 +883,7 @@ async function readPlan(
       context.places,
       trip,
       new Set(builtSlots(progress, state)),
-      word,
+      words,
     ),
     proposing
       ? proposalFor(
@@ -769,7 +896,9 @@ async function readPlan(
           limits,
           gather,
           { state, context },
-          word,
+          ahead,
+          words,
+          onProposal,
         )
       : null,
     progress
@@ -785,7 +914,7 @@ async function readPlan(
             cities: trip.facts.cities.map(({ city }) => city.name),
             decided: trip.commitments.length,
           }),
-          word,
+          words,
         )
       : null,
   ]);
@@ -806,7 +935,7 @@ async function readPlan(
 async function recordedReport(
   tripId: string,
   { report, sentences }: ReturnType<typeof buildReportOf>,
-  word: boolean,
+  words: Words,
 ): Promise<BuildReport> {
   const shown = await shownWords(
     tripId,
@@ -814,7 +943,7 @@ async function recordedReport(
       subject: `report:${i + 1}`,
       sentences: made,
     })),
-    { word },
+    words,
   );
   return reportShown(report, shown);
 }
@@ -851,8 +980,9 @@ export async function runPlanAction(input: {
   action: PlanAction;
 }): Promise<TripActionOutcome<{ summary: string }>> {
   const { userId, tripId, action } = input;
-  const trip = await getTrip(userId, tripId);
-  if (!trip) return { status: "not_found" };
+  // Read while the ledger checks the request, which may answer without it.
+  const reading = getTrip(userId, tripId);
+  reading.catch(() => undefined);
 
   return runTripAction({
     userId,
@@ -861,16 +991,18 @@ export async function runPlanAction(input: {
     control: input.control,
     request: action,
     transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+    editable: true,
     apply: async (tx) => {
-      const refused = await findEditable(tx, userId, tripId);
-      if (refused) return refused;
-
       if (action.type === "undo") {
         // A facts save keeps the facts it replaced: they come back with its
         // picks, in this one step (finding 8), unless the traveller changed
         // them again since. Checked before anything is written, so an undo
         // never happens by half. `trip` is current: the revision matched.
-        const { canUndo, restores } = await readPlanState(tx, tripId);
+        const [trip, { canUndo, restores }] = await Promise.all([
+          reading,
+          readPlanState(tx, tripId),
+        ]);
+        if (!trip) return "not_found";
         if (!canUndo) return new Refusal("There is nothing to undo.");
         let summary = "Undid the last change";
         if (restores !== null) {
@@ -911,10 +1043,12 @@ export async function runPlanAction(input: {
         return { summary: "Asked for other places" };
       }
 
-      const [saved, taste] = await Promise.all([
+      const [trip, saved, taste] = await Promise.all([
+        reading,
         readPlanState(tx, tripId),
         tasteOf(userId, tripId),
       ]);
+      if (!trip) return "not_found";
       const state = startingState(saved, trip, taste);
       const adding = "placeId" in action ? [action.placeId] : [];
       const context = await contextFor(trip, state, userId, adding, taste);

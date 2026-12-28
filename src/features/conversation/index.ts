@@ -57,5 +57,6 @@ export {
   readWordings,
   recordWordings,
   RETRIED,
+  type ShownWording,
   type WordingRow,
 } from "./wording-store";

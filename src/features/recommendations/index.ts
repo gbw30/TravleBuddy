@@ -3,6 +3,7 @@
 // Browser code imports ./contracts instead.
 export {
   readDiscards,
+  readPresented,
   recordCard,
   recordDiscards,
   recordPresented,

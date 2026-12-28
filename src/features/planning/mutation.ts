@@ -8,6 +8,7 @@ import type {
 } from "./types";
 
 export type PlanningTransaction = Prisma.TransactionClient;
+type LedgerTrip = Awaited<ReturnType<typeof tripForAction>>;
 
 const mutationResultVersion = 1;
 const maxMutationResultBytes = 64 * 1024;
@@ -198,6 +199,65 @@ async function loadReplayForOwner<T>(
   });
 }
 
+/**
+ * The trip a bound request is for, and the first result when it is a repeat.
+ * Both are read at once and outside the transaction, which would not protect
+ * them: at READ COMMITTED a plain read holds nothing. A change that is saved
+ * proves them at the end: one that has gone through since has moved the
+ * revision or taken the operation id, and then the guarded update or the
+ * ledger's key refuses this one. A first result never changes, and a refusal
+ * reads the revision again (runTripAction).
+ */
+async function checkRequest<T>(
+  userId: string,
+  tripId: string,
+  control: PlanningMutationControl,
+): Promise<{ trip: LedgerTrip; replay: T | null }> {
+  const replaying = getPlanningMutationReplayTx<T>(db, tripId, control);
+  // Its answer, a conflict included, is only for the trip's owner.
+  replaying.catch(() => undefined);
+  const trip = await tripForAction(db, userId, tripId);
+
+  // Preserve each domain service's established not-found/archived
+  // result without exposing replay data across the ownership boundary.
+  if (!trip || trip.status === "ARCHIVED") return { trip, replay: null };
+
+  const replay = await replaying;
+
+  if (!replay && trip.planningRevision !== control.expectedRevision) {
+    throw new StalePlanningRevisionError();
+  }
+
+  return { trip, replay };
+}
+
+/**
+ * How many changes may be open at once: fewer than the pool has connections
+ * (10). An open change holds one and also reads on others. When such changes
+ * hold them all, each waits for a connection that none of them gives back.
+ */
+const maxOpenChanges = 5;
+// Counted once for the process, as the pool is (src/lib/db.ts): each route may
+// load its own copy of this module.
+const changes = ((
+  globalThis as unknown as {
+    openChanges?: { open: number; queue: (() => void)[] };
+  }
+).openChanges ??= { open: 0, queue: [] });
+
+async function oneOfFew<T>(change: () => Promise<T>): Promise<T> {
+  if (changes.open < maxOpenChanges) changes.open += 1;
+  else await new Promise<void>((resolve) => changes.queue.push(resolve));
+  try {
+    return await change();
+  } finally {
+    // The place goes to the next in line, or back.
+    const next = changes.queue.shift();
+    if (next) next();
+    else changes.open -= 1;
+  }
+}
+
 export async function executePlanningMutation<T>(input: {
   userId: string;
   tripId: string;
@@ -206,38 +266,28 @@ export async function executePlanningMutation<T>(input: {
     maxWait?: number;
     timeout?: number;
   };
-  transaction: (tx: PlanningTransaction) => Promise<T>;
+  /** `trip` is the trip of a bound request, null when it is not the traveller's. */
+  transaction: (tx: PlanningTransaction, trip: LedgerTrip) => Promise<T>;
 }): Promise<T> {
   try {
-    return await db.$transaction(async (tx) => {
-      const control = input.control;
-      const hasBoundRequest =
-        control?.expectedRevision !== undefined &&
-        Boolean(control.operationId && control.mutationKind) &&
-        Boolean(control.requestFingerprint);
+    const control = input.control;
+    const hasBoundRequest =
+      control?.expectedRevision !== undefined &&
+      Boolean(control.operationId && control.mutationKind) &&
+      Boolean(control.requestFingerprint);
+    const checking = hasBoundRequest
+      ? checkRequest<T>(input.userId, input.tripId, control)
+      : null;
+    // Awaited below, unless the transaction itself cannot start.
+    checking?.catch(() => undefined);
 
-      if (hasBoundRequest) {
-        const trip = await tripForAction(tx, input.userId, input.tripId);
+    return await oneOfFew(() =>
+      db.$transaction(async (tx) => {
+        const checked = await checking;
 
-        // Preserve each domain service's established not-found/archived
-        // result without exposing replay data across the ownership boundary.
-        if (trip && trip.status !== "ARCHIVED") {
-          const replay = await getPlanningMutationReplayTx<T>(
-            tx,
-            input.tripId,
-            control,
-          );
-
-          if (replay) return replay;
-
-          if (trip.planningRevision !== control.expectedRevision) {
-            throw new StalePlanningRevisionError();
-          }
-        }
-      }
-
-      return input.transaction(tx);
-    }, input.transactionOptions);
+        return checked?.replay ?? input.transaction(tx, checked?.trip ?? null);
+      }, input.transactionOptions),
+    );
   } catch (error) {
     const operationId = input.control?.operationId?.trim();
 

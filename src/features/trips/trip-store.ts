@@ -3,11 +3,7 @@ import { buildTripOwnerWhere } from "@/lib/authorization-rules";
 import { db } from "@/lib/db";
 
 import { findClashes } from "./clashes";
-import {
-  commitmentOrder,
-  commitmentSelect,
-  toCommitmentDto,
-} from "./commitment-store";
+import { toCommitmentDto, type CommitmentRow } from "./commitment-store";
 import { NEW_TRIP_TITLE } from "./contracts";
 import type {
   PlanningMode,
@@ -187,20 +183,43 @@ export async function listFinishedTrips(
   });
 }
 
-/** One trip with its facts and commitments, or null when it is not the traveller's. */
+/** A row read as JSON, under its Prisma names and with its dates as dates. */
+function fromJson<T>(json: Record<string, unknown>): T {
+  return Object.fromEntries(
+    Object.entries(json).map(([column, value]) => [
+      column.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase()),
+      /(^|_)date$/.test(column) && typeof value === "string"
+        ? asDate(value.slice(0, 10))
+        : value,
+    ]),
+  ) as T;
+}
+
+/**
+ * One trip with its facts and commitments, or null when it is not the
+ * traveller's. One statement, so the facts are those of the revision read
+ * with them, and nothing waits for the trip's row first.
+ */
 export async function getTrip(
   userId: string,
   tripId: string,
   now = new Date(),
 ): Promise<TripDetail | null> {
-  const row = await db.trip.findFirst({
-    where: buildTripOwnerWhere(userId, tripId),
-    select: {
-      ...summarySelect,
-      commitments: { select: commitmentSelect, orderBy: commitmentOrder },
-    },
-  });
-  if (!row) return null;
+  type Json = Record<string, unknown>;
+  const [found] = await db.$queryRaw<
+    { trip: Json; destinations: Json[]; commitments: Json[] }[]
+  >`SELECT to_jsonb(t) AS "trip",
+  (SELECT coalesce(jsonb_agg(d ORDER BY d."sort_order"), '[]') FROM "trip_destinations" d WHERE d."trip_id" = t."id") AS "destinations",
+  (SELECT coalesce(jsonb_agg(c ORDER BY c."date", c."start_time", c."created_at"), '[]') FROM "fixed_commitments" c WHERE c."trip_id" = t."id") AS "commitments"
+FROM "trips" t WHERE t."id" = ${tripId} AND t."user_id" = ${userId}`;
+  if (!found) return null;
+  const row = {
+    ...fromJson<Omit<TripRow, "destinations">>(found.trip),
+    destinations: found.destinations.map(
+      fromJson<TripRow["destinations"][number]>,
+    ),
+    commitments: found.commitments.map(fromJson<CommitmentRow>),
+  };
 
   const commitments = withCityZones(
     row.commitments.map(toCommitmentDto),

@@ -45,14 +45,17 @@ export async function appendMessages(
   messages: NewMessage[],
 ): Promise<void> {
   if (messages.length === 0) return;
-  const rows = await client.conversationMessage.createManyAndReturn({
-    data: messages.map(({ from, body }) => ({
-      tripId,
-      author: AUTHOR[from],
-      body: messageBodySchema.parse(body),
-    })),
-    select: { id: true },
-  });
+  const data = messages.map(({ from, body }) => ({
+    tripId,
+    author: AUTHOR[from],
+    body: messageBodySchema.parse(body),
+  }));
+  const select = { id: true };
+  // Outside a transaction, many are written in one of their own; one is not.
+  const rows =
+    data.length === 1
+      ? [await client.conversationMessage.create({ data: data[0], select })]
+      : await client.conversationMessage.createManyAndReturn({ data, select });
   // Ids grow in the order the rows were written.
   const ids = rows.map((row) => row.id).sort((a, b) => a - b);
   let previous: number | null = null;

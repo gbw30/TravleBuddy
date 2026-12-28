@@ -51,7 +51,6 @@ import {
   addCommitment,
   commitmentsFull,
   datesBackwards,
-  findEditable,
   getTrip,
   saveTripFacts,
   todayIn,
@@ -72,16 +71,20 @@ import { wordingOf, wordMessage } from "./wording";
 // model only reads: every change here goes through the same service functions
 // the forms use (TB-AGT-14, TB-TRU-03).
 
-async function scriptState(
-  trip: TripDetail,
-  userId: string,
-): Promise<ScriptState> {
-  const [taste, skippedFacts, personal, difference] = await Promise.all([
-    readTripTaste(db, trip.id),
-    readSkippedFacts(db, trip.id),
+const readScript = (tripId: string, userId: string) =>
+  Promise.all([
+    readTripTaste(db, tripId),
+    readSkippedFacts(db, tripId),
     readProfile(db, userId),
-    readTripDifference(db, trip.id),
+    readTripDifference(db, tripId),
   ]);
+
+function scriptState(
+  trip: TripDetail,
+  [taste, skippedFacts, personal, difference]: Awaited<
+    ReturnType<typeof readScript>
+  >,
+): ScriptState {
   return {
     // What is remembered from before this trip: the agent confirms it
     // instead of asking again (TB-AGT-06).
@@ -163,14 +166,17 @@ async function lookUp(
 export async function loadConversation(
   userId: string,
   tripId: string,
+  /** The trip, from a caller that has already read it. */
+  read?: TripDetail,
 ): Promise<ConversationSnapshot | null> {
-  const trip = await getTrip(userId, tripId);
-  if (!trip) return null;
-  const [messages, state, call] = await Promise.all([
+  const [trip, messages, script, call] = await Promise.all([
+    read ?? getTrip(userId, tripId),
     readConversation(db, tripId),
-    scriptState(trip, userId),
+    readScript(tripId, userId),
     openModel(new Date()),
   ]);
+  if (!trip) return null;
+  const state = scriptState(trip, script);
   return {
     messages,
     waiting: trip.archived ? null : nextQuestion(state),
@@ -304,7 +310,13 @@ export async function takeTurn(input: {
   const { userId, tripId, turn } = input;
   const trip = await getTrip(userId, tripId);
   if (!trip) return { status: "not_found" };
-  const state = await scriptState(trip, userId);
+  // Only a turn saves a question, and every turn moves the trip's revision, so
+  // the last one asked is still the last one when the ledger saves this turn.
+  const [script, lastAsked] = await Promise.all([
+    readScript(tripId, userId),
+    lastQuestionTopic(db, tripId),
+  ]);
+  const state = scriptState(trip, script);
   const waiting = nextQuestion(state);
   // Worked out before the ledger is asked, because reading a message can call
   // the model. A refusal still goes to the ledger: a repeat of a turn that
@@ -364,9 +376,8 @@ export async function takeTurn(input: {
     request: turn,
     // A nights or dates answer lays the plan out twice.
     transactionOptions: LAYOUT_TIME,
+    editable: true,
     apply: async (tx) => {
-      const refused = await findEditable(tx, userId, tripId);
-      if (refused) return refused;
       if (!prepared) return "archived";
       if (prepared instanceof Refusal) return prepared;
 
@@ -486,7 +497,7 @@ export async function takeTurn(input: {
       // The waiting question joins the thread the first time the traveller
       // responds while it is on screen.
       const asked: NewMessage[] =
-        waiting && (await lastQuestionTopic(tx, tripId)) !== waiting.topic
+        waiting && lastAsked !== waiting.topic
           ? [
               {
                 from: "agent",

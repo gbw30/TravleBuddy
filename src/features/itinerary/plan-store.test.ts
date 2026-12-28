@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { StalePlanningRevisionError } from "@/features/planning";
+
 import { emptyPlanState, type PlanState } from "./contracts";
 import {
   builtSlots,
@@ -11,7 +13,11 @@ import {
   writePlanVersion,
 } from "./plan-store";
 
-/** A stand-in for the two tables, enough to follow versions and the pointer. */
+/**
+ * A stand-in for the two tables, enough to follow versions and the pointer.
+ * It answers the store's three statements by what each one does; `race.lost`
+ * is a change that added the next version first (the key on trip and version).
+ */
 function fakeClient() {
   const plans = new Map<string, { activeVersionId: string | null }>();
   const versions: {
@@ -21,44 +27,46 @@ function fakeClient() {
     parentVersionId: string | null;
     state: unknown;
     summary: string;
+    restores: unknown;
   }[] = [];
+  const race = { lost: false };
+  const active = (tripId: string) =>
+    versions.find((v) => v.id === plans.get(tripId)?.activeVersionId);
   const client = {
-    plan: {
-      findUnique: async ({ where }: { where: { tripId: string } }) =>
-        plans.get(where.tripId) ?? null,
-      upsert: async ({ where }: { where: { tripId: string } }) => {
-        if (!plans.has(where.tripId))
-          plans.set(where.tripId, { activeVersionId: null });
-      },
-      update: async ({
-        where,
-        data,
-      }: {
-        where: { tripId: string };
-        data: { activeVersionId: string };
-      }) => {
-        plans.set(where.tripId, { activeVersionId: data.activeVersionId });
-      },
-    },
-    planVersion: {
-      findUnique: async ({ where }: { where: { id: string } }) =>
-        versions.find((v) => v.id === where.id) ?? null,
-      findFirst: async ({ where }: { where: { tripId: string } }) =>
-        versions
-          .filter((v) => v.tripId === where.tripId)
-          .sort((a, b) => b.version - a.version)[0] ?? null,
-      create: async ({
-        data,
-      }: {
-        data: Omit<(typeof versions)[number], "id">;
-      }) => {
-        const row = { id: `v${versions.length + 1}`, ...data };
-        versions.push(row);
-        return row;
-      },
+    // The plan's row beside the version it points at, if any.
+    $queryRaw: async (_sql: TemplateStringsArray, tripId: string) =>
+      plans.has(tripId) ? [{ id: null, build: null, ...active(tripId) }] : [],
+    $executeRaw: async (sql: TemplateStringsArray, ...values: unknown[]) => {
+      if (sql[0].startsWith('UPDATE "plans"')) {
+        const [tripId] = values as [string];
+        const parent = active(tripId)?.parentVersionId;
+        if (!parent) return 0;
+        plans.set(tripId, { activeVersionId: parent });
+        return 1;
+      }
+      if (race.lost) return 0;
+      const [tripId, , , state, summary, restores] = values as string[];
+      const id = `v${versions.length + 1}`;
+      versions.push({
+        id,
+        tripId,
+        version:
+          Math.max(
+            0,
+            ...versions
+              .filter((v) => v.tripId === tripId)
+              .map((v) => v.version),
+          ) + 1,
+        parentVersionId: plans.get(tripId)?.activeVersionId ?? null,
+        state: JSON.parse(state),
+        summary,
+        restores: restores && JSON.parse(restores),
+      });
+      plans.set(tripId, { activeVersionId: id });
+      return 1;
     },
   };
-  return { client: client as never, plans, versions };
+  return { client: client as never, plans, versions, race };
 }
 
 const withPick = (placeId: string): PlanState => ({
@@ -75,6 +83,7 @@ describe("plan versions", () => {
       // Nobody has chosen anything yet, the pace included.
       fresh: true,
       restores: null,
+      build: null,
     });
     expect(await undoPlan(client, "trip-1")).toBe(false);
   });
@@ -93,6 +102,7 @@ describe("plan versions", () => {
       canUndo: true,
       fresh: false,
       restores: null,
+      build: null,
     });
   });
 
@@ -107,6 +117,7 @@ describe("plan versions", () => {
       canUndo: false,
       fresh: false,
       restores: null,
+      build: null,
     });
     expect(versions).toHaveLength(2);
 
@@ -154,6 +165,19 @@ describe("plan versions", () => {
     ).rejects.toThrow();
   });
 
+  it("is stale, and leaves the plan alone, when another change added the next version first", async () => {
+    const { client, versions, race } = fakeClient();
+    await writePlanVersion(client, "trip-1", withPick("a"), "Picked a");
+    race.lost = true;
+    await expect(
+      writePlanVersion(client, "trip-1", withPick("b"), "Picked b"),
+    ).rejects.toBeInstanceOf(StalePlanningRevisionError);
+    expect(versions).toHaveLength(1);
+    expect((await readPlanState(client, "trip-1")).state).toEqual(
+      withPick("a"),
+    );
+  });
+
   it("copies one trip's plan into another as its first version", async () => {
     const { client, versions } = fakeClient();
     await writePlanVersion(client, "trip-1", withPick("a"), "Picked a");
@@ -164,6 +188,7 @@ describe("plan versions", () => {
       canUndo: false,
       fresh: false,
       restores: null,
+      build: null,
     });
     expect(versions[1]).toMatchObject({
       tripId: "trip-2",

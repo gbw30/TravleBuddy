@@ -40,3 +40,21 @@ export async function signedIn(
   };
   return { page, call };
 }
+
+/** `call` with at most `most` requests under way at once; the others wait in line. */
+export function limited(call: Call, most: number): Call {
+  let free = most;
+  const waiting: (() => void)[] = [];
+  return async (...request) => {
+    if (free > 0) free -= 1;
+    else await new Promise<void>((go) => waiting.push(go));
+    try {
+      return await call(...request);
+    } finally {
+      // The place goes straight to the next in line.
+      const next = waiting.shift();
+      if (next) next();
+      else free += 1;
+    }
+  };
+}

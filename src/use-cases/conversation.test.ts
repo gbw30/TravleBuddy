@@ -203,8 +203,9 @@ beforeEach(() => {
   mocks.wordingMode.mockReturnValue("off");
   mocks.aiShareLeft.mockResolvedValue(true);
   // The ledger runs the change once and answers with the next revision.
-  mocks.runTripAction.mockImplementation(async ({ apply }) => {
-    const data = await apply(tx);
+  mocks.runTripAction.mockImplementation(async ({ apply, editable }) => {
+    const refused = editable && (await mocks.findEditable());
+    const data = refused || (await apply(tx));
     if (typeof data === "string") return { status: data };
     if (data instanceof Refusal) {
       return { status: "refused", message: data.message };

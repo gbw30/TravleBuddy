@@ -37,6 +37,8 @@ export async function advanceTripRevision(
     },
   });
   if (updated.count !== 1) return null;
+  // The update matched this revision and added one: nothing to read back.
+  if (expectedRevision !== undefined) return expectedRevision + 1;
   const trip = await tx.trip.findUniqueOrThrow({
     where: { id: tripId },
     select: { planningRevision: true },

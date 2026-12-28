@@ -28,56 +28,44 @@ export async function recordWordings(
   rows: WordingRow[],
 ): Promise<void> {
   if (rows.length === 0) return;
-  await client.wordingRecord.createMany({
-    data: rows.map((row) => ({
-      ...row,
-      tripId,
-      sentences: row.sentences as unknown as Prisma.InputJsonValue,
-    })),
-    skipDuplicates: true,
-  });
   // The key holds one template row, so a settled answer (a failed check, a
   // reply that could not be used) replaces one kept only to be tried again.
   // Otherwise it is lost, and every read pays the model for it again.
-  for (const row of rows) {
-    if (
-      row.wordedBy !== "template" ||
-      !row.fallback ||
-      RETRIED.includes(row.fallback)
-    )
-      continue;
-    await client.wordingRecord.updateMany({
-      where: {
-        tripId,
-        subject: row.subject,
-        factsKey: row.factsKey,
-        wordedBy: "template",
-        fallback: { in: RETRIED },
-      },
-      data: {
-        fallback: row.fallback,
-        shown: row.shown,
-        inputTokens: row.inputTokens ?? undefined,
-        outputTokens: row.outputTokens ?? undefined,
-      },
-    });
-  }
+  await client.$executeRaw`INSERT INTO "wording_records" AS w ("trip_id", "created_at", "subject", "facts_key", "sentences", "shown", "worded_by", "fallback", "model", "input_tokens", "output_tokens")
+SELECT ${tripId}, now() AT TIME ZONE 'UTC', r.* FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+  AS r("subject" text, "factsKey" text, "sentences" jsonb, "shown" text, "wordedBy" text, "fallback" text, "model" text, "inputTokens" int, "outputTokens" int)
+ON CONFLICT ("trip_id", "subject", "facts_key", "worded_by") DO UPDATE SET
+  "fallback" = EXCLUDED."fallback", "shown" = EXCLUDED."shown",
+  "input_tokens" = coalesce(EXCLUDED."input_tokens", w."input_tokens"),
+  "output_tokens" = coalesce(EXCLUDED."output_tokens", w."output_tokens")
+WHERE w."worded_by" = 'template' AND w."fallback" = ANY(${RETRIED}) AND EXCLUDED."fallback" <> ALL(${RETRIED})`;
 }
 
-/** What was recorded for these subjects, the newest first. */
+/** What a wording record says was shown for its facts, without what it was made from. */
+export type ShownWording = Pick<
+  WordingRow,
+  "subject" | "factsKey" | "shown" | "fallback"
+> & { wordedBy: string };
+
+/** What was recorded for the subjects that start so, the newest first. */
 export async function readWordings(
   client: Client,
   tripId: string,
   subjects: string[],
-): Promise<(WordingRow & { createdAt: Date })[]> {
+): Promise<ShownWording[]> {
   if (subjects.length === 0) return [];
-  const rows = await client.wordingRecord.findMany({
-    where: { tripId, subject: { in: subjects } },
+  return client.wordingRecord.findMany({
+    where: {
+      tripId,
+      OR: subjects.map((startsWith) => ({ subject: { startsWith } })),
+    },
     orderBy: { createdAt: "desc" },
+    select: {
+      subject: true,
+      factsKey: true,
+      shown: true,
+      wordedBy: true,
+      fallback: true,
+    },
   });
-  return rows.map((row) => ({
-    ...row,
-    sentences: row.sentences as unknown as Sentence[],
-    wordedBy: row.wordedBy === "model" ? "model" : "template",
-  }));
 }

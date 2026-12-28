@@ -23,11 +23,53 @@ const store = vi.hoisted(() => ({
   state: null as unknown,
   build: null as unknown,
   versions: [] as string[],
-  places: [] as { id: string }[],
+  places: [] as PlaceDto[],
+  /** Builds with the real `placesInHand`, over the places above. */
+  inHand: false,
+  /** How often the real `placesInHand` read a city's sights. */
+  sightReads: 0,
+  /** What it asked a record of. */
+  asked: new Set<string>(),
   /** Runs between working a day out and saving it, as another tab would. */
   meanwhile: null as null | (() => void),
 }));
-vi.mock("@/lib/db", () => ({ db: { name: "db" } }));
+// Read by the real `placesInHand` alone.
+vi.mock("@/lib/db", () => ({
+  db: {
+    name: "db",
+    place: {
+      findMany: async ({
+        where,
+      }: {
+        where: {
+          id?: { in: string[] };
+          cityKey?: string;
+          kind?: { in: string[] };
+        };
+      }) => {
+        if (where.kind?.in.includes("temple")) store.sightReads += 1;
+        return store.places.filter((place) =>
+          where.id
+            ? where.id.in.includes(place.id)
+            : place.cityKey === where.cityKey &&
+              where.kind?.in.includes(place.kind),
+        );
+      },
+    },
+    // What has been asked for once is known to be fresh from then on.
+    placeFetch: {
+      findMany: async () => [...store.asked].map((scope) => ({ scope })),
+      findUnique: async ({
+        where,
+      }: {
+        where: { cityKey_scope: { scope: string } };
+      }) => {
+        store.asked.add(where.cityKey_scope.scope);
+        return { fetchedAt: new Date() };
+      },
+    },
+  },
+}));
 vi.mock("@/features/trips", () => ({
   getTrip: mocks.getTrip,
   findEditable: mocks.findEditable,
@@ -45,18 +87,26 @@ vi.mock("@/features/itinerary", async (actual) => ({
   }),
   undoPlan: vi.fn(),
 }));
-vi.mock("@/features/places", () => ({
-  getPlaces: vi.fn(async (ids: string[]) =>
+vi.mock("@/features/places", async (actual) => {
+  const real = await actual<typeof import("@/features/places")>();
+  const getPlaces = vi.fn(async (ids: string[]) =>
     store.places.filter((place) => ids.includes(place.id)),
-  ),
-  listSights: mocks.listSights,
-  listFoodNear: mocks.listFoodNear,
-  gatherSights: mocks.gatherSights,
-  gatherFoodNear: mocks.gatherFoodNear,
-  addOwnPlace: vi.fn(),
-  findPlacesByName: vi.fn(),
-  usesSamplePlaces: vi.fn(),
-}));
+  );
+  const { listSights, listFoodNear, gatherSights, gatherFoodNear } = mocks;
+  const read = { listSights, listFoodNear, gatherSights, gatherFoodNear };
+  return {
+    ...read,
+    getPlaces,
+    // Keeps nothing in hand, but for the test that compares the two.
+    placesInHand: (userId: string) =>
+      store.inHand
+        ? real.placesInHand(userId)
+        : { ...read, getPlaces, read: async () => {} },
+    addOwnPlace: vi.fn(),
+    findPlacesByName: vi.fn(),
+    usesSamplePlaces: vi.fn(),
+  };
+});
 vi.mock("@/features/recommendations", async (actual) => ({
   ...(await actual<typeof import("@/features/recommendations")>()),
   recordPresented: mocks.recordPresented,
@@ -97,6 +147,7 @@ vi.mock("./trip-action", async (actual) => ({
 const ledger = new Map<string, unknown>();
 
 import { buildNextDay, type BuildStep } from "./build";
+import { runTripAction } from "./trip-action";
 
 const tokyo = {
   name: "Tokyo",
@@ -214,6 +265,9 @@ beforeEach(() => {
   store.versions = [];
   store.places = [...sights, ...food];
   store.meanwhile = null;
+  store.inHand = false;
+  store.sightReads = 0;
+  store.asked.clear();
   mocks.getTrip.mockResolvedValue(trip());
   mocks.findEditable.mockResolvedValue(null);
   mocks.listSights.mockResolvedValue(sights);
@@ -272,6 +326,13 @@ describe("building a trip one day at a time", () => {
     // Nothing joins the conversation, and no card is recorded as shown.
     expect(mocks.appendMessages).not.toHaveBeenCalled();
     expect(mocks.recordPresented).not.toHaveBeenCalled();
+  });
+
+  it("leaves it to the ledger to refuse a trip archived meanwhile", async () => {
+    await build(true);
+    expect(runTripAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ editable: true }),
+    );
   });
 
   it("does not build a day twice when the same request is repeated", async () => {
@@ -500,5 +561,89 @@ describe("the rules a build keeps", () => {
     expect(progress().close.every((slot) => slot in progress().built)).toBe(
       true,
     );
+  });
+
+  it("builds the same trip from places kept in hand as from places read for every slot", async () => {
+    const kyoto = {
+      ...tokyo,
+      name: "Kyoto",
+      latitude: 35.01,
+      longitude: 135.77,
+    };
+    const base = trip();
+    mocks.getTrip.mockResolvedValue({
+      ...base,
+      facts: {
+        ...base.facts,
+        cities: [
+          { city: tokyo, nights: 1 },
+          { city: kyoto, nights: 2 },
+        ],
+        endDate: "2027-05-13",
+      },
+    });
+    // Both cities' places, within a walk of the city's own point.
+    const at = (city: typeof tokyo, cityKey: string) =>
+      [...sights, ...food].map((item, i) => ({
+        ...item,
+        id: `${cityKey}/${item.id}`,
+        cityKey,
+        latitude: city.latitude + (i % 4) * 0.002,
+        longitude: city.longitude,
+      }));
+    store.places = [...at(tokyo, "tokyo|japan"), ...at(kyoto, "kyoto|japan")];
+    const isFood = (item: PlaceDto) => /restaurant|cafe/.test(item.kind);
+    const listed = (city: typeof tokyo, meals: boolean) =>
+      store.places.filter(
+        (item) =>
+          item.cityKey === `${city.name.toLowerCase()}|japan` &&
+          isFood(item) === meals,
+      );
+    mocks.listSights.mockImplementation(async (city) => listed(city, false));
+    mocks.listFoodNear.mockImplementation(async (city) => listed(city, true));
+
+    await buildAll();
+    const slotBySlot = { state: store.state, build: store.build };
+    expect(
+      new Set(
+        Object.values(picks()).map(({ placeId }) => placeId.split("/")[0]),
+      ),
+    ).toEqual(new Set(["tokyo|japan", "kyoto|japan"]));
+
+    const slots = mocks.listSights.mock.calls.length;
+    vi.clearAllMocks();
+    store.state = emptyState();
+    store.build = null;
+    store.inHand = true;
+    await buildAll();
+    expect({ state: store.state, build: store.build }).toEqual(slotBySlot);
+    // They were kept: read by it, and fewer times than there are slots.
+    expect(mocks.listSights).not.toHaveBeenCalled();
+    expect(mocks.gatherSights).not.toHaveBeenCalled();
+    expect(store.sightReads).toBeGreaterThan(0);
+    expect(store.sightReads).toBeLessThan(slots);
+  });
+
+  it("does not save a place that went while the day was being worked out", async () => {
+    store.inHand = true;
+    await build(true);
+    const { placeId } = picks()["d1-morning"];
+
+    store.state = emptyState();
+    store.build = null;
+    ledger.clear();
+    store.meanwhile = () => {
+      store.places = store.places.filter(({ id }) => id !== placeId);
+    };
+    await build(true);
+    expect(Object.values(picks()).map((pick) => pick.placeId)).not.toContain(
+      placeId,
+    );
+  });
+
+  it("answers a trip that is not the traveller's without its other reads", async () => {
+    mocks.getTrip.mockResolvedValue(null);
+    mocks.readProfile.mockRejectedValue(new Error("no connection"));
+    expect(await build(true)).toEqual({ status: "not_found" });
   });
 });

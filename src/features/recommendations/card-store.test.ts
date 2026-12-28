@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   readDiscards,
+  readPresented,
   recordCard,
   recordDiscards,
   recordPresented,
@@ -20,6 +21,33 @@ type Row = {
 function fakeClient() {
   const rows: Row[] = [];
   const client = {
+    // Adds each place not yet shown for the slot, and answers those added.
+    $queryRaw: async (
+      _sql: unknown,
+      tripId: string,
+      slotId: string,
+      placeIds: string[],
+    ) => {
+      const fresh = placeIds.filter(
+        (placeId) =>
+          !rows.some(
+            (row) =>
+              row.tripId === tripId &&
+              row.slotId === slotId &&
+              row.placeId === placeId &&
+              row.action === "PRESENTED",
+          ),
+      );
+      rows.push(
+        ...fresh.map((placeId) => ({
+          tripId,
+          slotId,
+          placeId,
+          action: "PRESENTED",
+        })),
+      );
+      return fresh.map((placeId) => ({ placeId }));
+    },
     cardEvent: {
       findMany: async ({
         where,
@@ -61,6 +89,13 @@ describe("the record of cards", () => {
 
     expect(rows.map((row) => row.placeId)).toEqual(["a", "b", "c", "d"]);
     expect(rows.every((row) => row.action === "PRESENTED")).toBe(true);
+    expect(await readPresented(client, "trip-1", "d2-morning")).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+    ]);
+    expect(await readPresented(client, "trip-1", "d3-morning")).toEqual([]);
   });
 
   it("records a card shown again for another slot", async () => {

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   db: {
     $executeRaw: vi.fn(),
     place: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
-    placeFetch: { findUnique: vi.fn(), upsert: vi.fn() },
+    placeFetch: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
     providerCall: { upsert: vi.fn() },
   },
   osm: { sights: vi.fn(), foodNear: vi.fn(), byName: vi.fn() },
@@ -26,6 +26,9 @@ import {
   getPlaces,
   listFoodNear,
   listSights,
+  placesFor,
+  placesInHand,
+  readCityPlaces,
 } from "./place-store";
 
 const tokyo = {
@@ -77,12 +80,55 @@ beforeEach(() => {
   vi.stubEnv("PLACE_PROVIDER_MODE", "auto");
   mocks.db.placeFetch.findUnique.mockResolvedValue(null);
   mocks.db.providerCall.upsert.mockResolvedValue({ count: 1 });
+  mocks.db.placeFetch.findMany.mockResolvedValue([]);
   mocks.db.place.findMany.mockResolvedValue([]);
   mocks.withinShare.mockResolvedValue(true);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+});
+
+describe("a city's places read ahead", () => {
+  const near = { latitude: 35.7148, longitude: 139.7967 };
+  const read = async (food: boolean, scope: string, fetchedAt: Date) => {
+    mocks.db.placeFetch.findMany.mockResolvedValue([{ scope, fetchedAt }]);
+    mocks.db.place.findMany.mockResolvedValue([
+      row(),
+      row({ id: "far", latitude: 35.6, longitude: 139.6 }),
+    ]);
+    return readCityPlaces(tokyo, food, "u1", true);
+  };
+  const ids = (places: { id: string }[] | null) => places?.map((p) => p.id);
+
+  it("serve a slot of that city and kind, food only within a walk, when their request is on record", async () => {
+    const sights = await read(false, "OSM:sights#2", daysAgo(1));
+    expect(ids(placesFor(sights, tokyo, null))).toEqual(["p1", "far"]);
+    expect(placesFor(sights, { ...tokyo, name: "Kyoto" }, null)).toBeNull();
+    expect(placesFor(sights, tokyo, near)).toBeNull();
+
+    const food = await read(true, "OSM:food@35.71,139.80#3", daysAgo(1));
+    expect(ids(placesFor(food, tokyo, near))).toEqual(["p1"]);
+    // Another square of the city was never asked for.
+    expect(placesFor(food, tokyo, { ...near, latitude: 35.6 })).toBeNull();
+  });
+
+  it("do not serve while the request is missing, too old, or so new that it may have saved places after they were read", async () => {
+    for (const [scope, at] of [
+      ["SAMPLE:sights#2", daysAgo(1)],
+      ["OSM:sights#2", daysAgo(31)],
+      ["OSM:sights#2", new Date()],
+    ] as const) {
+      expect(placesFor(await read(false, scope, at), tokyo, null)).toBeNull();
+    }
+  });
+
+  it("serve as they are when nothing is to be gathered", async () => {
+    mocks.db.place.findMany.mockResolvedValue([row()]);
+    const saved = await readCityPlaces(tokyo, false, "u1", false);
+    expect(ids(placesFor(saved, tokyo, null))).toEqual(["p1"]);
+    expect(mocks.db.placeFetch.findMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("gathering places", () => {
@@ -512,6 +558,126 @@ describe("reading saved places", () => {
   it("reads an unknown kind in old data as a sight rather than failing", async () => {
     mocks.db.place.findMany.mockResolvedValue([row({ kind: "spaceport" })]);
     expect((await listSights(tokyo, "user-1"))[0].kind).toBe("sight");
+  });
+});
+
+describe("places kept in hand for one piece of work", () => {
+  const sensoji = { latitude: 35.7148, longitude: 139.7967 };
+  /** The saved rows and the finished requests, as the database would answer. */
+  const save = (
+    rows: ReturnType<typeof row>[],
+    records: { scope: string; fetchedAt: Date }[],
+  ) => {
+    mocks.db.place.findMany.mockImplementation(
+      async ({ where }: { where: Record<string, { in: string[] }> }) =>
+        rows.filter((item) =>
+          where.id
+            ? where.id.in.includes(item.id)
+            : where.kind.in.includes(item.kind),
+        ),
+    );
+    mocks.db.placeFetch.findMany.mockImplementation(
+      async ({ where }: { where: { fetchedAt: { gt: Date; lt: Date } } }) =>
+        records.filter(
+          ({ fetchedAt }) =>
+            fetchedAt > where.fetchedAt.gt && fetchedAt < where.fetchedAt.lt,
+        ),
+    );
+    mocks.db.placeFetch.findUnique.mockImplementation(
+      async ({ where }: { where: { cityKey_scope: { scope: string } } }) =>
+        records.find((record) => record.scope === where.cityKey_scope.scope) ??
+        null,
+    );
+  };
+  const eats = (id: string, over: object = {}) =>
+    row({ id, kind: "restaurant", ...over });
+  const recent = [
+    { scope: "OSM:sights#2", fetchedAt: daysAgo(1) },
+    { scope: "OSM:food@35.71,139.80#3", fetchedAt: daysAgo(1) },
+  ];
+
+  it("reads a city once for all its slots, and a listed place not again by its id", async () => {
+    save([row(), eats("near"), eats("far", { latitude: 35.66 })], recent);
+    const places = placesInHand("user-1");
+
+    for (let slot = 0; slot < 3; slot += 1) {
+      expect(await places.gatherSights(tokyo)).toEqual({ status: "ready" });
+      expect(await places.listSights(tokyo)).toEqual(
+        await listSights(tokyo, "user-1"),
+      );
+      expect(await places.gatherFoodNear(tokyo, sensoji)).toEqual({
+        status: "ready",
+      });
+      expect(await places.listFoodNear(tokyo, sensoji)).toEqual(
+        await listFoodNear(tokyo, sensoji, "user-1"),
+      );
+    }
+    expect(mocks.db.placeFetch.findMany).toHaveBeenCalledTimes(1);
+    expect(mocks.db.placeFetch.findUnique).not.toHaveBeenCalled();
+    // Its own two lists, and the six this test compares them with.
+    expect(mocks.db.place.findMany).toHaveBeenCalledTimes(8);
+
+    const held = await places.getPlaces(["near", "gone", "p1"]);
+    expect(held.map((place) => place.id)).toEqual(["near", "p1"]);
+    await places.getPlaces(["gone", "far"]);
+    // Only the one no list holds is asked for, once, as this traveller.
+    expect(mocks.db.place.findMany).toHaveBeenCalledTimes(9);
+    expect(mocks.db.place.findMany.mock.calls[8][0].where).toEqual({
+      id: { in: ["gone"] },
+      OR: [{ origin: { not: "USER" } }, { addedByUserId: "user-1" }],
+    });
+  });
+
+  it("reads everything again after a gather that asked the provider", async () => {
+    save(
+      [row({ name: "Old name" })],
+      [{ scope: "OSM:sights#2", fetchedAt: daysAgo(31) }],
+    );
+    const places = placesInHand("user-1");
+    expect((await places.listSights(tokyo))[0].name).toBe("Old name");
+    expect((await places.getPlaces(["p1"]))[0].name).toBe("Old name");
+
+    mocks.osm.sights.mockImplementation(async () => {
+      save([row({ name: "New name" }), row({ id: "p2" })], recent);
+      return { places: [found], reach: null };
+    });
+    expect(await places.gatherSights(tokyo)).toEqual({ status: "ready" });
+
+    expect((await places.getPlaces(["p1"]))[0].name).toBe("New name");
+    expect(await places.listSights(tokyo)).toHaveLength(2);
+    await places.gatherSights(tokyo);
+    expect(mocks.osm.sights).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the places again when a request has only just finished, and does not repeat it", async () => {
+    // Another request saves the city's places between the two reads.
+    const justNow = new Date(Date.now() - 2_000);
+    save([], [{ scope: "OSM:sights#2", fetchedAt: justNow }]);
+    const places = placesInHand("user-1");
+    expect(await places.listSights(tokyo)).toEqual([]);
+    save([row()], [{ scope: "OSM:sights#2", fetchedAt: justNow }]);
+
+    expect(await places.gatherSights(tokyo)).toEqual({ status: "ready" });
+    expect(await places.listSights(tokyo)).toHaveLength(1);
+    expect(mocks.osm.sights).not.toHaveBeenCalled();
+  });
+
+  it("asks the provider again for each slot while it fails, and reads what others saved when capped", async () => {
+    save([row()], []);
+    mocks.osm.sights.mockRejectedValue(new Error("timeout"));
+    const places = placesInHand("user-1");
+    for (let slot = 0; slot < 2; slot += 1) {
+      expect(await places.gatherSights(tokyo)).toEqual({
+        status: "unavailable",
+      });
+      expect(await places.listSights(tokyo)).toHaveLength(1);
+    }
+    expect(mocks.osm.sights).toHaveBeenCalledTimes(2);
+
+    mocks.db.providerCall.upsert.mockResolvedValue({ count: 101 });
+    save([row(), row({ id: "p2" })], []);
+    expect(await places.gatherSights(tokyo)).toEqual({ status: "capped" });
+    expect(await places.listSights(tokyo)).toHaveLength(2);
   });
 });
 

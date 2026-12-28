@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ loadPlan: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  loadPlan: vi.fn(),
+  loadConversation: vi.fn(),
+  planningMode: "QUICK",
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
@@ -16,7 +20,7 @@ vi.mock("@/features/trips", () => ({
     title: "Kyoto",
     archived: false,
     state: "planning",
-    planningMode: "QUICK",
+    planningMode: mocks.planningMode,
     startDate: null,
     endDate: null,
     clashes: [],
@@ -31,7 +35,9 @@ vi.mock("@/features/trips", () => ({
   }),
 }));
 vi.mock("@/use-cases/plan", () => ({ loadPlan: mocks.loadPlan }));
-vi.mock("@/use-cases/conversation", () => ({ loadConversation: vi.fn() }));
+vi.mock("@/use-cases/conversation", () => ({
+  loadConversation: mocks.loadConversation,
+}));
 
 import TripPage from "./page";
 
@@ -49,6 +55,31 @@ describe("the trip page", () => {
       undefined,
       false,
       false,
+      expect.objectContaining({ trip: expect.any(Object) }),
     );
+  });
+
+  it("reads the conversation again when the plan has just made a proposal, so it is in the thread", async () => {
+    mocks.planningMode = "GUIDED";
+    const open = () =>
+      TripPage({
+        params: Promise.resolve({ tripId: "trip-1" }),
+        searchParams: Promise.resolve({}),
+      });
+    mocks.loadConversation.mockResolvedValue(null);
+    mocks.loadPlan.mockResolvedValue(null);
+    await open();
+    expect(mocks.loadConversation).toHaveBeenCalledTimes(1);
+
+    mocks.loadConversation.mockClear();
+    mocks.loadPlan.mockImplementation(async (...args) => {
+      // The first read of the thread is over before the proposal is written.
+      await new Promise((done) => setTimeout(done));
+      expect(mocks.loadConversation).toHaveBeenCalledTimes(1);
+      args[5].onProposal();
+      return null;
+    });
+    await open();
+    expect(mocks.loadConversation).toHaveBeenCalledTimes(2);
   });
 });
