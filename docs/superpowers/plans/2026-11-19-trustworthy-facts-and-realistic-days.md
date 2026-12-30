@@ -128,8 +128,8 @@ The current code logs nothing when a request is refused (`place-store.ts:116-118
 
 **Interfaces:** `export const OVERPASS_ENDPOINTS: readonly string[]` (overpass-api.de first, then the two mirrors, in that order). `runOverpass(query: string): Promise<FoundPlace[]>` keeps its signature.
 
-- [ ] Failing tests: `runOverpass` "tries the next endpoint after a 406", "after a 429, a 5xx, a timeout or a network error", "throws the last error when every endpoint fails", and "sends the PLACES_USER_AGENT header to each". `politeFetch`: "a 406 from one host does not pause another host", and "logs the host and status of a refused or failed request, never the header".
-- [ ] Implement: `runOverpass` loops over `OVERPASS_ENDPOINTS`. `politeFetch` keys `pausedUntil` by `new URL(url).host`, and `console.warn`s `{ host, status }` on a refusal or failure. The one-request-a-second queue stays shared.
+- [x] Failing tests: `runOverpass` "tries the next endpoint after a 406", "after a 429, a 5xx, a timeout or a network error", "throws the last error when every endpoint fails", and "sends the PLACES_USER_AGENT header to each". `politeFetch`: "a 406 from one host does not pause another host", and "logs the host and status of a refused or failed request, never the header".
+- [x] Implement: `runOverpass` loops over `OVERPASS_ENDPOINTS`. `politeFetch` keys `pausedUntil` by `new URL(url).host`, and `console.warn`s `{ host, status }` on a refusal or failure. The one-request-a-second queue stays shared.
 - [ ] The check from Vercel: on the QA preview, at the developer's request, or on production after the milestone merge. See "Waiting for the developer".
 
 ### Piece 2: Place provenance and refresh
@@ -157,7 +157,7 @@ The current code logs nothing when a request is refused (`place-store.ts:116-118
 - `save` writes every found place in one `INSERT … ON CONFLICT ("origin","origin_ref") DO UPDATE` through `db.$executeRaw`, setting `fetched_at = now()`.
 - `gather` treats a scope as done only when its record (decision 2) is younger than `REFRESH_DAYS = 30`. A failed refresh returns "unavailable" and leaves rows and fetch record untouched.
 
-- [ ] Failing tests, in `place-store.test.ts` and `place-source.test.ts`: "keeps only the kept tags and the last edit time from an Overpass reply" (fixture); "keeps Nominatim's extratags with no edit time"; "fetches a scope again after 30 days, writing one upsert"; "a recent record means no request"; "a record of an older query version means one request"; "a failed refresh leaves rows and the record as they were and says unavailable"; "sample places carry no tags and no edit time".
+- [x] Failing tests, in `place-store.test.ts` and `place-source.test.ts`: "keeps only the kept tags and the last edit time from an Overpass reply" (fixture); "keeps Nominatim's extratags with no edit time"; "fetches a scope again after 30 days, writing one upsert"; "a recent record means no request"; "a record of an older query version means one request"; "a failed refresh leaves rows and the record as they were and says unavailable"; "sample places carry no tags and no edit time".
 - [ ] Checked once against the development database, inside a transaction that is rolled back: an upsert keeps a row's id and updates its tags and fetch time.
 
 ### Piece 3: True sentences and doubt rules
@@ -180,13 +180,13 @@ The current code logs nothing when a request is refused (`place-store.ts:116-118
 - Diet: a real place names the tag's own word ("its listing says it has vegan options" when `diet:vegan` implied vegetarian). A sample place says "the sample data says".
 - The card front reads `"{kind} · about {N} min {walk|ride|drive}"`.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `opening-hours.test.ts` (new), on `hoursDoubt`: fresh `check_date:opening_hours` gives null; `check_date=2021-03-01` gives the 2021 line; only a two-year-old edit gives the year line; no dates gives decision 3's line; unparseable gives "Hours not known"; a sample place with hours gives null.
   - `propose.test.ts`: "uses the stated means for travel"; "the front says about N min"; "never says it looked closer"; "says nothing of notability for a sample place"; "says open only when hours are fresh"; "names the tag's own diet word"; "says the sample data for a sample diet".
   - `day-plan.test.ts`: "times a leg by the stated means".
   - `plan.test.ts`: "a built place left in place says I chose it"; "travel is not from a place before a booking".
   - `checks.test.ts`: the new forms pass, and "a quieter choice" fails.
-- [ ] `quality:samples`: every reason passes `checkReason`; the report is regenerated.
+- [x] `quality:samples`: every reason passes `checkReason`; the report is regenerated.
 
 ### Piece 4: Check it yourself
 
@@ -212,10 +212,10 @@ export function placeLinks(
 - `CardDto` and `CardPlace` gain `links: PlaceLinks | null` and `hoursDoubt: string | null`.
 - The closer look adds the doubt line under Hours and a "Check it yourself" row in the existing `<dl>`. The label uses the `<dt>` style; the links use `quiet`, `target="_blank"`, `rel="noopener noreferrer"`, and `aria-label` "{name} on Google Maps, opens in a new tab" (likewise "website" and "OpenStreetMap"). The Price and Rating rows stay.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `links.test.ts`: a `javascript:` website or one with no scheme gives `null`; the Maps query is encoded; `node/123` gives its OpenStreetMap URL; an own place has no OpenStreetMap link; a sample place gives `null`.
   - `keepsake.test.tsx`: the doubt line carries the label classes; the three links have the right target, rel and accessible names; a sample place has no row.
-- [ ] `quality:design`: the walk adds one place by hand to its own trip, opens its closer look, and checks the row. The Maps link is reached by Tab with focus showing, has a target of at least 24 px, and gives no sideways scroll at 390 and 320. All three browsers pass every check.
+- [x] `quality:design`: the walk adds one place by hand to its own trip, opens its closer look, and checks the row. The Maps link is reached by Tab with focus showing, has a target of at least 24 px, and gives no sideways scroll at 390 and 320. All three browsers pass every check.
 - [ ] By hand, once: the Maps link for one stored real-tag fixture place lands on that place. The Maps search URL is not documented for a name with a position, so this is checked, not assumed.
 
 ### Piece 5: Breakfast
@@ -230,13 +230,13 @@ export function placeLinks(
 - `kindSuitsSlot`: breakfast takes a café or bakery; lunch a restaurant or café; dinner a restaurant. Breakfast counts as a meal in `isMealSlot`, in `propose.ts` `isMeal` and in `plan.ts` `isMeal`, so dietary rules apply to it.
 - `PlanEntry` gains `{ type: "breakfast-at-stay"; start: string; minutes: number }`, shown as a quiet row, "Breakfast where you stay".
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `script.test.ts`: asks "Breakfast?" with three choices; a skip says the skip line and stores `none`.
   - `day-plan.test.ts`: "suggest" gives a 45-minute slot at the day's start before the first stop, which moves later; there is no slot when the day starts after 10:00 (a landing at 11:00); "late nights" breakfast starts at 10:00; "included" gives the row and no slot, not on day 1; "none" gives neither.
   - `place-rules.test.ts`: `shop=bakery` is a bakery; breakfast suits a café or bakery only.
   - `checks.test.ts`: an open breakfast slot is a finding when the traveller asked for suggestions.
-- [ ] `travellers.ts`: Maya answers "suggest", the Okafors "included"; Dan and Priya and Sam skip. `quality:samples` passes, the report regenerated.
-- [ ] `quality:design`: the walk answers the breakfast question; all three browsers pass.
+- [x] `travellers.ts`: Maya answers "suggest", the Okafors "included"; Dan and Priya and Sam skip. `quality:samples` passes, the report regenerated.
+- [x] `quality:design`: the walk answers the breakfast question; all three browsers pass.
 
 ### Piece 6: Ticket clocks across time zones
 
@@ -259,11 +259,11 @@ export function placeLinks(
 - In `fixedOn`, a ticket's `end` is its arrival clock. The commitment entry's `minutes` becomes `ticketMinutes`, and the 60-minute fallback (`day-plan.ts:191-194`) goes for tickets.
 - The commitment entry gains `ticket: { from: string; to: string; arrives: string | null } | null`. The stub reads "Leaves 10:00 London time · arrives 13:00 Rome time · 2 h", or "length unknown".
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `local-time.test.ts`: London 10:00 to Rome 13:00 on 2027-06-18 gives 120; Tokyo 18:00 to Honolulu 06:30 on one date gives 450; a missing zone gives `null`.
   - `day-plan.test.ts`: the Honolulu dinner falls after landing; an unknown zone shows no length and no 60-minute end.
   - `start-trip.test.ts` (new): the zone comes from the trip city, else from the lookup.
-- [ ] Fifth sample traveller in `travellers.ts`: alone, London to Rome by a same-day flight and back, four nights, answers `getting_around: transit` and `breakfast: suggest`, with `expected.ticketMinutes`. `checkItinerary` gains "Each ticket lasts its real length". `quality:samples` passes for five travellers (ten itineraries).
+- [x] Fifth sample traveller in `travellers.ts`: alone, London to Rome by a same-day flight and back, four nights, answers `getting_around: transit` and `breakfast: suggest`, with `expected.ticketMinutes`. `checkItinerary` gains "Each ticket lasts its real length". `quality:samples` passes for five travellers (ten itineraries).
 - [ ] Checked against the development database, inside a rolled-back transaction: a ticket saves both zones.
 
 ### Piece 7: Airport and station time shown
@@ -277,10 +277,10 @@ export function placeLinks(
 - It replaces the hidden +60 (`day-plan.ts:291`), −120 (`:295`) and the ticket's −60/+30 (`:338-339`). An assumed transfer keeps its −60/+30.
 - The UI reads "From the airport, about 1 h allowed" and "To the airport and check-in, 2 h allowed, from 15:40", with "station" for a train or bus and "port" for a ferry. Under each row, a doubt line: "Check the transfer time for your airport" (or station, or port).
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `day-plan.test.ts`: a flight landing on day 1 gives a "from" row of 60 and the day starts after it; a last-day flight gives a "to" row of 120; a mid-trip train gives 30 before and 20 after; a night flight landing today gives a "from" row.
   - `plan-itinerary.test.tsx`: the row says "allowed", carries the doubt line in the label style, and never says "travel" or "min (estimate)".
-- [ ] `quality:samples` passes (the Okafors and the fifth traveller show the rows); `quality:design` passes in all three browsers.
+- [x] `quality:samples` passes (the Okafors and the fifth traveller show the rows); `quality:design` passes in all three browsers.
 
 ### Piece 8: Where you stay
 
@@ -314,12 +314,12 @@ model AddressLookup {
 - `day-plan.ts`: the morning stay is the one covering the night before; the evening stay is the one covering the night of the day. Pass 3 starts `lastPoint` at the morning stay. It adds `{ type: "return"; stay: string; start: string; travel: TravelLeg }` after the last item. It flags the last place with rule `day` when the way back ends after the day. A stay with a check-in time and a position gets `travelIn` and the title "Check in at {stay}".
 - `PlanDay.stayNote: string | null`. On a day with a chosen place and no confirmed stay it says "Travel from where you stay is not counted. Add its address.", or "Travel from where you stay is not counted." when the trip has no stay that day.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `address-lookup.test.ts`: it parses, saves and reuses a search; mock mode saves nothing; capped and unavailable are reported.
   - `trip-rules.test.ts`: `located` is refused on a non-stay.
   - `day-plan.test.ts`: the first leg comes from the stay by the stated means; the return row is added; the way back past the day's end flags; a check-in row has travel to it; with no confirmed stay there are no legs and the note shows.
   - `routes.test.ts`: the address route answers 401, 200 and 503.
-- [ ] Browser walk: add a stay, look up its address, see the found address, confirm it, and see the legs and the return row. `quality:design` covers the lookup form in all three browsers. `quality:samples` passes. The Okafors gain a stay with an address in Lisbon.
+- [x] Browser walk: add a stay, look up its address, see the found address, confirm it, and see the legs and the return row. `quality:design` covers the lookup form in all three browsers. `quality:samples` passes. The Okafors gain a stay with an address in Lisbon.
 
 ### Piece 9: The private record of card reasons
 
@@ -382,7 +382,7 @@ export function fill(sentence: Sentence): string; // throws on a gap with no fac
 - `recordWordings(client, tripId, rows)` and `readWordings(client, tripId, subjects)` in `src/features/conversation/wording-store.ts`, exported from `index.ts`. `recordWordings` inserts with `skipDuplicates`.
 - `shownWords(tripId: string, items: { subject: string; sentences: Sentence[] }[]): Promise<string[]>` in `src/use-cases/wording.ts`. In this piece it returns the filled templates and records them with `wordedBy: "template"` and `fallback: "off"`. `readPlan` calls it for proposed and chosen cards, outside any transaction.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `wording.test.ts`: `fill` fills gaps, and throws on a missing or extra gap.
   - `propose.test.ts`: each reason equals the filled sentences, and every fact has a source.
   - `wording-store.test.ts`: a repeat writes nothing; a changed value makes a new row and keeps the old one.
@@ -398,7 +398,7 @@ export function fill(sentence: Sentence): string; // throws on a gap with no fac
 - `NewMessage` gains `sentences?: Sentence[]`. `appendMessages` writes each message and its record (`subject: "message:<id>"`, using `createManyAndReturn`) with the same client, so a turn's record joins the turn's transaction.
 - The agent's replies and confirmations (`turn.ts`), the proposal message (`plan.ts:401`) and the report's lines (`buildReportOf` returns `{ line, sentences }`, recorded as `report:<n>` through `shownWords`) become named templates. Questions keep their fixed wording.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `conversation.test.ts`: every agent message of a turn has one record, with its templates and facts.
   - `plan.test.ts`: a proposal message is recorded.
   - `build-report.test.ts`: each line is the fill of its sentences.
@@ -422,24 +422,24 @@ export function fill(sentence: Sentence): string; // throws on a gap with no fac
 - `wordSentences(texts: Sentence[][], call: ModelCall, signal: AbortSignal): Promise<{ status: "worded"; versions: string[][]; usage: TokenUsage } | { status: "failed" | "discarded"; usage?: TokenUsage }>`. It uses structured output `{ versions: string[][] }`, one array per text and one string per sentence. The prompt is the builder's.
 - `shownWords` reuses a model row for the same facts key. Otherwise, when `wordingMode` is on and under the cap, it makes one call for all items with `AbortSignal.timeout(2500)`. It checks each version, records model rows for accepted ones and template rows with their `fallback` for the rest, and counts usage with `addUsage`. A timed-out call is dropped and the next read tries again.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `word-check.test.ts`: one rejection per check, and an accepted version.
   - `word.test.ts`: a fake call returns versions; abort gives `failed`; a refusal gives `discarded`.
   - `wording.test.ts` (use case): off gives the template with `fallback: "off"`; at the cap, `"cap"`; a rejected version gives the template naming its check; an accepted one is reused with no second call; three reasons take one call; a call slower than 2.5 s shows the template within 2.6 s and the next read calls again.
-- [ ] `npx tsx scripts/model-eval/run.ts --wording --dry-run` grades its cases, including ones built to tempt the model into claims. A real run, with the developer's key, writes `docs/quality/model-eval-wording.md` with the check's pass rate.
+- [x] `npx tsx scripts/model-eval/run.ts --wording --dry-run` grades its cases, including ones built to tempt the model into claims. A real run, with the developer's key, writes `docs/quality/model-eval-wording.md` with the check's pass rate.
 
 ### Pieces 12 to 14: Replies, proposal messages and the Quick plan report worded
 
 One pull request each, in this order. Each passes its piece-10 templates through `shownWords`'s model path. A turn words its reply after `decide` and before `runTripAction` (`conversation.ts:209-298`), so no model call is made inside the transaction. The proposal message and the report lines are worded on read, like card reasons.
 
-- [ ] Failing tests per piece, in `conversation.test.ts`, `plan.test.ts` and `build-report.test.ts`: with wording off the text is unchanged; an accepted version is shown and recorded; a rejected one shows the template.
-- [ ] Wording cases for that text group are added to `scripts/model-eval/wording-cases.ts`.
+- [x] Failing tests per piece, in `conversation.test.ts`, `plan.test.ts` and `build-report.test.ts`: with wording off the text is unchanged; an accepted version is shown and recorded; a rejected one shows the template.
+- [x] Wording cases for that text group are added to `scripts/model-eval/wording-cases.ts`.
 
 ### Piece 15: Evidence
 
-- [ ] Lint, type check, tests and build pass. `quality:samples` (five travellers) and `quality:design` (three browsers) pass, and their reports are committed.
-- [ ] The walks of Milestones 4 to 8 are repeated.
-- [ ] `docs/quality/requirements-evidence.md` marks every requirement this milestone names. `docs/status/current-implementation.md`, `docs/api/v1.md`, the roadmap and this plan are updated.
+- [x] Lint, type check, tests and build pass. `quality:samples` (five travellers) and `quality:design` (three browsers) pass, and their reports are committed.
+- [x] The walks of Milestones 4 to 8 are repeated. **Replaced (developer, 2026-11-22):** the 25 walk scripts no longer exist (their workspaces were deleted after those milestones), so the design-check walk in three browsers and the local `@critical` journeys stand in for them.
+- [x] `docs/quality/requirements-evidence.md` marks every requirement this milestone names. `docs/status/current-implementation.md`, `docs/api/v1.md`, the roadmap and this plan are updated.
 - [ ] The pull request of the milestone into `main` is opened, not merged.
 
 ### Piece 16: The rest of the review

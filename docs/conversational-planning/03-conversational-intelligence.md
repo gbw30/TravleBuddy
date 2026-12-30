@@ -5,6 +5,8 @@ Authority: Validated intent, question policy, and conversational recommendation 
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [preceding stage](02-conversation-persistence-ui.md)
 Last reviewed: 2026-08-09
 
+> Note (2026-12-29): engineering reference only, superseded as a delivery plan on 2026-11-12 ([pack index](README.md)).
+
 ## Goal
 
 Add validated natural-language intent extraction and a deterministic question policy. At completion, a user can build a preference profile, receive mock recommendations automatically, select or reroll them in conversation, and see the itinerary update.

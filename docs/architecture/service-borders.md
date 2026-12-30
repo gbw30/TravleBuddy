@@ -3,7 +3,7 @@
 Status: architecture
 Authority: Working rules for the service borders set by ADR-008 and ADR-010
 Related: [ADR-008](adr-008-modular-services-in-one-deployment.md), [ADR-010](adr-010-service-borders-by-shrinking-exceptions.md), [architecture overview](README.md)
-Last reviewed: 2026-11-18
+Last reviewed: 2026-12-29
 
 TravleBuddy is one deployment divided into eight services. Each service owns its code and its database tables. This page says where the rules live, what they allow, and what to do when a check fails.
 

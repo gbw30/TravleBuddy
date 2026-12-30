@@ -44,7 +44,8 @@ environments.
 - Reuse the repository's existing workflows and GitHub environments. Do not
   create parallel CI/CD lanes by default.
 - Keep automatic development checks lean: ordinary CI and focused PR database
-  and browser verification may run automatically. Extended, release,
+  and browser verification may run automatically (`qa-pr.yml` is started by
+  hand today). Extended, release,
   production, migration, and Codex audits are manual or explicitly opt-in.
 
 ### Databases
@@ -72,22 +73,16 @@ environments.
   parallel domain, or temporary preview deployment topology without explicit
   approval.
 
-### Adaptive-planning worker
+### No background worker
 
-- The active portfolio/QA topology is free-first: Vercel hosts the web/API,
-  Neon PostgreSQL stores the durable queue, and the standalone worker runs on
-  the developer machine only while a demonstration or controlled QA exercise
-  is active.
-- Existing GitHub Actions and their disposable PostgreSQL service provide
-  recorded concurrency and lease-recovery evidence; do not add a scheduled or
-  continuously running workflow for queue consumption.
-- Do not provision Render, disguise the worker as a free HTTP service, or add a
-  different cloud worker platform by default. `render.yaml` is a dormant,
-  optional paid-hosting template.
-- An always-on hosted worker is deferred until the developer explicitly accepts
-  its operational cost. The deployed preview may therefore leave jobs pending
-  whenever the local worker is offline; this is an intentional milestone
-  limitation, not a production-readiness claim.
+Nothing in the product runs in the background. The earlier planner's job queue
+and its worker were removed on 2026-11-18, and `npm run worker:start` no longer
+exists.
+
+- Do not provision Render or another cloud worker platform, disguise a worker
+  as a free HTTP service, or add a scheduled workflow that stands in for one. This stands until the developer explicitly reverses it.
+- `render.yaml` is a dormant, optional template for a future paid host. It still
+  names the removed command.
 
 ## Decision rule for Codex
 
@@ -105,21 +100,19 @@ When a proposed step conflicts with this topology:
 
 ## Practical development flow
 
-1. Make and verify changes on a feature branch, and merge it into the
-   milestone branch.
+1. Commit each piece straight to the milestone branch once
+   `scripts/changed-checks.sh` passes and the slow checks it names are done.
 2. When the milestone is done, open a pull request from the milestone branch
    into `main`; merge `qa` up to date first if the QA preview or gate is
    wanted.
-3. Let the existing PR workflow use its already-configured temporary
-   PostgreSQL service.
+3. `Verify` runs on the pull request. `QA - Pull Request` is started by hand
+   and uses its already-configured temporary PostgreSQL service.
 4. Run extended QA only when requested; it is not scheduled nightly.
 5. Use the existing protected migration workflow with the existing authorized
    QA database.
 6. Redeploy the existing QA Vercel target when environment-backed validation is
    needed.
-7. Run `npm run worker:start` locally against the verified QA database for the
-   adaptive-planning demonstration, then remove its session-only credentials.
-8. Run release and production smoke workflows manually against exact commits.
-9. Promote the verified code to `main` and the existing production target.
+7. Run release and production smoke workflows manually against exact commits.
+8. Promote the verified code to `main` and the existing production target.
 
 This policy can be changed only by a later explicit developer instruction.

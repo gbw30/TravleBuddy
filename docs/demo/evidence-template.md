@@ -1,5 +1,7 @@
 # Adaptive Planning Evidence Template
 
+> **Note (2026-12-29).** Historical: the earlier planner this describes, with its worker and job queue, was removed on 2026-11-18. It can no longer be run.
+
 Replace every `[RECORD]` placeholder with measured or observed evidence. Delete
 unused rows. Never invent values, and never paste secrets or unsanitized
 production data.

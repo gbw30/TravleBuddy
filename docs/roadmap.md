@@ -4,7 +4,7 @@ Status: active-roadmap
 Authority: Ordered delivery milestones from the current implementation to the first version
 Supersedes: The roadmap of 2026-08-09, whose milestones 1 to 7 are replaced by the order below
 Related: [Product vision](product-vision.md), [PRD](prd.md), [requirements](requirements.md), [current implementation](status/current-implementation.md), [ADR-008](architecture/adr-008-modular-services-in-one-deployment.md)
-Last reviewed: 2026-11-18
+Last reviewed: 2026-12-29
 
 This roadmap orders the work toward the first version defined in the [PRD](prd.md). It builds on the existing codebase: sign-in, versioned plans, replay safety and the place-provider layer are kept. The screens and the planning flow are rebuilt.
 
@@ -12,8 +12,8 @@ Each milestone needs its own implementation plan before work starts. This docume
 
 ## Working constraints
 
-- Use only the existing `qa` and `main` branches, Neon QA and production databases, and Vercel targets. See [operating constraints](operating-constraints.md).
-- The background worker runs only on the developer's machine. Nothing a traveller does may depend on it (TB-SYS-08).
+- Build each milestone on its own branch, `milestone/<number>-<name>`, and merge it into `main` by pull request together with the developer. Use only the existing Neon databases and Vercel targets. See [operating constraints](operating-constraints.md).
+- Nothing a traveller does may depend on a background worker (TB-SYS-08). None exists since 2026-11-18.
 - Keep sample place data available for tests and offline demos at every stage.
 - Do not begin a milestone until the previous one's exit evidence is recorded.
 - These hold at every milestone and are rechecked at each exit: ownership and authentication (TB-ACC-01), replay safety (TB-SYS-05), all-or-nothing commits (TB-SYS-06), stale-write protection (TB-SYS-07), and an HTTP route for each new action (TB-SYS-04).
@@ -153,7 +153,14 @@ Branch `milestone/9-trustworthy-wording`. [Plan](superpowers/plans/2026-11-19-tr
 
 Build order: Overpass from Vercel, then Part 1 (traceable place facts), Part 4 (realistic days), Part 2 (private records of reasons and messages), Part 3 (model wording).
 
-**Status: planned, approved by the developer on 2026-11-19.** Nothing is built yet. It adds TB-AGT-16, TB-FIX-07 and TB-ITN-21 to 24 to the [requirements](requirements.md).
+**Built 2026-11-22 on the milestone branch; not yet on `main`.** It adds TB-AGT-16, TB-CRD-13, TB-FIX-07, TB-FIX-08, TB-ITN-21 to 27, TB-SYS-16 and TB-SYS-17 to the [requirements](requirements.md), and the trip page, the facts drawer and the fair-use limits to the product.
+
+Exit evidence: every fact a card shows is true of stored data and traceable to its source; the model's wording sits behind a check; each day shows breakfast, the stay, time allowed at airports and stations, and real ticket lengths. Of the 143 requirements that sections 2 to 13 held then, 128 were met and 15 partly met ([each listed with its evidence, as of now](quality/requirements-evidence.md)). The evidence is lint, type check, 1276 unit tests and the build; the five sample travellers with 0 failed checks ([report](quality/sample-travellers.md)); the design checks in Chromium, Firefox and WebKit ([report](quality/design-checks.md)); the 7 local `@critical` journeys; and two evaluations with the real model ([reading](quality/model-eval.md), 41 of 43; [wording](quality/model-eval-wording.md), 28 of 35, every miss a safe fallback to the template).
+
+- Partly met since this milestone: TB-RSN-03 and TB-TRU-02, because the wording check has two known gaps (a non-letter character such as a full-width digit, an emoji, a euro sign or a star passes; the allow-list limits only added words, so a dropped qualifier or a swapped function word before a gap can make a free sentence untrue). **`AI_WORDING` stays off in QA and production until a later change closes both.**
+- Conditions: real places are not switched on in QA or production until a slot read has one shared deadline (25 s of Overpass plus two 2.5 s wording calls is about 31 s against `maxDuration` 30).
+- **Release step: the milestone's eight migrations go to QA and production before `main` deploys**, because every `/api` and auth request writes `fair_use_counts` and trip pages read `plan_versions.restores` and `wording_records`: `20261119160000_place_provenance`, `20261119170000_ticket_time_zones`, `20261119180000_stay_position`, `20261120090000_place_gone`, `20261120160000_fair_use`, `20261121100000_wording_records`, `20261121120000_time_windows`, `20261121180000_plan_version_restores`. None has been applied outside the development database.
+- Still needed after the merge: the QA gate; the first answered request from the app to OpenStreetMap, by the developer's measurement (piece 1); the developer's reading of the sample itineraries; a real phone and a screen reader.
 
 ## Milestone 10: A keepsake look with craft
 
@@ -161,11 +168,31 @@ Make the public pages and the main screens look made by hand, not generated, wit
 
 Branch `milestone/10-keepsake-look`, cut from `milestone/9-trustworthy-wording` because Milestone 9 is not yet on `main`.
 
-**In progress since 2026-12-26.** Built so far: a landing page that tells its story as you scroll, a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons. On 2026-12-28 all 1,327 unit tests, lint and the build pass, the design checks pass 102 of 102 in Chromium, Firefox and WebKit, the sample travellers pass with 0 failed checks, and the local `@critical` browser tests pass 7 of 7.
+**In progress since 2026-12-26.** It adds TB-HOM-06, TB-HOM-07, TB-FAC-06, TB-DSN-10 to 12 and TB-LND-01 to 09 to the [requirements](requirements.md). How to judge a screen is in the [design principles](design/principles.md).
 
-- Decided by the developer on 2026-12-26: the look stays keepsake, so TB-DSN-01 is unchanged; a started trip leads Home, and a traveller with none sees what a started trip looks like; cities, trip length and firmness are edited in the trip brief only.
-- Decided by the developer on 2026-12-27: the landing page is the second version of the scroll story, in one calm palette and with a plane that flies the whole page.
-- Open: the same calm palette, detail and background on the other screens, and Home's look at a started trip for a traveller with none. Each gets a mockup first.
+Exit evidence: TB-LND, TB-DSN-01 to 12, TB-HOM-06, TB-HOM-07 and TB-FAC-06 pass, and the developer has judged every main screen on the real site.
+
+Built so far:
+
+- **The landing page** ([PRD 15.6](prd.md#156-the-landing-page)): one day of travel in ten scenes under a painted sky that goes from morning to night, with a plane that flies the whole page. It is the third version. The third was chosen on 2026-12-28 out of five pitches shown as full scrolling pages. It was reviewed independently, and the five faults that had to be fixed are fixed.
+- **The signed-in screens:** a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons.
+- **Speed** (2026-12-28): reads go side by side, a plan version is written in one statement, and a built day reads its city's places once. On the development server a pick went from 1,187 to 387 ms, undo from 1,033 to 325, a Quick plan day from 1,475 to 469 and the trip page from 797 to 305. A change that another one overtook now answers `stale_revision` instead of a 500, and a process keeps at most five changes open at once.
+
+Checked on 2026-12-29: 1,384 unit tests, lint, type check and the build; the design checks in three browsers ([report](quality/design-checks.md)); the landing page's own browser tests in Chromium, Firefox and phone-size Chrome. The local `@critical` browser tests, 7 of 7. On 2026-12-28, before the last landing page: the sample travellers with 0 failed checks.
+
+Decided by the developer:
+
+- 2026-12-26: the look stays keepsake; a started trip leads Home, and a traveller with none sees what a started trip looks like; cities, trip length and firmness are edited in the trip brief only.
+- 2026-12-27: the landing page is a scroll story in one calm palette, with a plane that flies the whole page and no random colour fields or wave patterns.
+- 2026-12-28: the new Keepsake version, with its sky from morning to night. Highlighted words are fine when they are few. Removing the patterns that look like AI must not make a page bland. "Features coming soon" replaces a list of limits.
+
+Open:
+
+- The calm palette, detail and background on the other screens, with fewer accented headline words (TB-DSN-10), and Home's look at a started trip (TB-HOM-07). Each gets a mockup first (TB-DSN-12).
+- A signed-in trip on sample places does not say that its places are samples (TB-DSN-11).
+- The headline typeface: Fraunces is among the faces most used on generated pages. Three candidates (Besley, Libre Caslon Condensed, Castoro) were set on the real page on 2026-12-29 and wait for the developer's choice.
+- Two changes to one trip at the same moment, one to its dates and one a pick, can still block each other in the database: 10 of 96 tries in a test on 2026-12-28 ended in an error. Nothing is lost, and a retry works.
+- The new landing page on a real phone with Safari.
 
 ## Later stages
 

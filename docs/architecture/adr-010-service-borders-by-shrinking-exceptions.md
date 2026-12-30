@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-11-18
 
+Note (2026-12-29): `eslint-suppressions.json` has been empty since 2026-11-19.
+
 ## Context
 
 [ADR-008](adr-008-modular-services-in-one-deployment.md) divides the application into services with strict borders, and Milestone 2 of the roadmap was to bring the existing code into line without changing behaviour.

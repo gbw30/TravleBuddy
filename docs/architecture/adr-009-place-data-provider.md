@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-11-12
 
+Note (2026-12-29): Google is not behind the common adapter (`src/features/places/place-source.ts`), which chooses OpenStreetMap or sample places. Time zones come from `@photostructure/tz-lookup`.
+
 ## Context
 
 The [PRD](../prd.md#17-ai-model-place-data-and-running-cost) sets a spending cap of 20 US dollars a month for the AI model and place data together, and prefers Google Places and Routes if they fit it. The product owner decided that if Google does not fit, the first version runs on OpenStreetMap data and Google is kept ready to switch on when there are funds.

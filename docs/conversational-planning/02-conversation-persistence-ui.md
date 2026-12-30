@@ -5,6 +5,8 @@ Authority: Durable conversation and single-workspace implementation intent
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [preceding stage](01-foundation-and-contracts.md)
 Last reviewed: 2026-08-09
 
+> Note (2026-12-29): engineering reference only, superseded as a delivery plan on 2026-11-12 ([pack index](README.md)).
+
 ## Goal
 
 Create a persisted, deterministic conversation experience with a prominent live itinerary in the same workspace. This stage proves routing, storage, optimistic interaction, and component boundaries before model behavior is introduced. Existing preference and logistics forms remain functional fallback paths.

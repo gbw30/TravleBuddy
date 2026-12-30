@@ -3,7 +3,7 @@
 Status: operational
 Authority: QA operation, routing, evidence, and report-only verification
 Related: [Canonical product requirements](../docs/requirements.md), [current implementation](../docs/status/current-implementation.md), [knowledge map](../docs/README.md)
-Last reviewed: 2026-08-09
+Last reviewed: 2026-12-29
 
 TravleBuddy uses deterministic checks for reproducible failures and scoped Codex agents for evidence-backed exploration. Verification is report-only: defects are documented, not repaired.
 
@@ -50,12 +50,11 @@ Additional commands:
 
 QA verification never applies migrations. Use only the manual `QA - Protected Migrations` workflow, protected by the `qa-migrations` GitHub environment. Configure environment secrets `QA_DATABASE_URL` and `QA_DIRECT_URL` for the existing authorized Neon QA database, plus `PRODUCTION_DATABASE_FINGERPRINT` as a deny-list guard. Do not create an additional database for a QA run.
 
-Automatic development checks are limited to `CI` and the focused `QA - Pull
-Request` workflow. `QA - Extended Manual`, `QA - Release`, `QA - Production
+The only automatic development check is `CI`. `QA - Pull Request`, `QA - Extended Manual`, `QA - Release`, `QA - Production
 Read-only Smoke`, protected migrations, and every Codex audit are manual or
 explicitly opt-in.
 
-The authorized origin is `https://travle-buddy-git-qa-gbw30s-projects.vercel.app` and the credential-free QA fingerprint is `e6d10d0c10e8212e11f6c88d6e4747fd281edf273a592283bad6ae6a8f380586`. Dispatch with the full commit, its exact remote branch head, the current migration head `20260806070000_database_generated_uuid_defaults`, and this exact typed form:
+The authorized origin is `https://travle-buddy-git-qa-gbw30s-projects.vercel.app` and the credential-free QA fingerprint is `e6d10d0c10e8212e11f6c88d6e4747fd281edf273a592283bad6ae6a8f380586`. Dispatch with the full commit, its exact remote branch head, the current migration head (the newest folder under `prisma/migrations`; the workflow's default value is out of date), and this exact typed form:
 
 ```text
 MIGRATE QA <database_fingerprint> TO <migration_head>

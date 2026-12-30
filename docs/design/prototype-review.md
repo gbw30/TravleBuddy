@@ -2,10 +2,10 @@
 
 Status: operational
 Authority: How to review the clickable prototype, and the record of its approval (roadmap Milestone 1, TB-DSN-08 and TB-DSN-09)
-Related: [PRD section 15](../prd.md#15-visual-and-interaction-design), [roadmap](../roadmap.md), [visual direction mockup](planning-screen-mockup.html), [provider decision](../architecture/adr-009-place-data-provider.md)
-Last reviewed: 2026-11-16
+Related: [design principles](principles.md), [PRD section 15](../prd.md#15-visual-and-interaction-design), [roadmap](../roadmap.md), [visual direction mockup](planning-screen-mockup.html), [provider decision](../architecture/adr-009-place-data-provider.md)
+Last reviewed: 2026-12-29
 
-The prototype shows the main screens in the keepsake look with sample data. It has no sign-in, no database and no AI model. Nothing in it is saved beyond the browser tab. Its purpose is to let the product owner judge the look and the experience before the full build.
+The prototype shows the main screens in the keepsake look with sample data. It has no sign-in, no database and no AI model. Nothing in it is saved beyond the browser tab. Its purpose was to let the product owner judge the look and the experience before the full build; it is now the public sample trip that the landing page links to. The real screens have moved on since: judge them on the site, by the [design principles](principles.md).
 
 ## How to open it
 
@@ -63,20 +63,25 @@ Switches combine, for example `/prototype/trip?look=overlay&phone=tab&photos=off
 
 Defined in `src/app/globals.css` and checked for readable contrast by `src/app/keepsake-tokens.test.ts`.
 
-| Token             | Value     | Used for                                   |
-| ----------------- | --------- | ------------------------------------------ |
-| `paper`           | `#f4eee3` | Page background, with a faint paper grain  |
-| `ink`             | `#1d1a16` | Text, and the one dark button per decision |
-| `muted`           | `#6f665b` | Labels and secondary text                  |
-| `card`            | `#fffdf8` | Postcards, ticket stubs, the itinerary     |
-| `row`             | `#fffdf8` | Kept for older markup; same as `card`      |
-| `row-edge`        | `#d8cfbf` | Kept for older markup                      |
-| `terracotta`      | `#a4502c` | The one word a heading picks out, accents  |
-| `terracotta-deep` | `#7a3319` | Kept for older markup                      |
-| `stamp`           | `#8a2420` | Stamps and warnings                        |
-| `stamp-paper`     | `#f8f1e2` | The back of a postcard                     |
+| Token                            | Value                           | Used for                                                   |
+| -------------------------------- | ------------------------------- | ---------------------------------------------------------- |
+| `paper`                          | `#f4eee3`                       | Page background, with a faint paper grain                  |
+| `ink`                            | `#1d1a16`                       | Text, and the one dark button per decision                 |
+| `muted`                          | `#6f665b`                       | Labels and secondary text                                  |
+| `card`                           | `#fffdf8`                       | Postcards, ticket stubs, the itinerary                     |
+| `row`                            | `#fffdf8`                       | Kept for older markup; same as `card`                      |
+| `row-edge`                       | `#d8cfbf`                       | Kept for older markup                                      |
+| `terracotta`                     | `#a4502c`                       | The one word a heading picks out, accents                  |
+| `terracotta-deep`                | `#7a3319`                       | Kept for older markup                                      |
+| `stamp`                          | `#8a2420`                       | Stamps and warnings                                        |
+| `stamp-paper`                    | `#f8f1e2`                       | The back of a postcard                                     |
+| `terracotta-light`               | `#e2a07c`                       | The accent word on ink                                     |
+| `tint`                           | `#ece3d3`                       | A quiet fill on paper                                      |
+| `desk`, `desk-ink`, `desk-muted` | `#e5d9c6`, `#1d1a16`, `#564e44` | The deeper surface the planning area lies on, and its text |
 
-Type, decided on 2026-11-16: Fraunces (serif) for headlines, place names and the agent's voice; Geist for reading text and controls; Geist Mono for small labels, stamps and times. Headlines are large, regular weight and tightly spaced, and pick out one word in italic terracotta.
+Corners: `control` 10 px, `photo` 2 px, `card` 12 px, `sheet` 16 px, `panel` 28 px. Shadows: `print` for a card, `sheet` for a page, `lift` for a thing picked up. The landing page adds its own sky, in `src/components/landing/story-sky.ts`.
+
+Type, decided on 2026-11-16: Fraunces (serif) for headlines, place names and the agent's voice; Geist for reading text and controls; Geist Mono for small labels, stamps and times. Headlines are large, regular weight and tightly spaced. On the signed-in screens most pick out one word in italic terracotta; that is to become rare (TB-DSN-10), as on the landing page. The headline typeface is open again since 2026-12-29 ([roadmap](../roadmap.md), Milestone 10).
 
 Controls: one dark button per decision; every other control is a quiet underlined link. Every control has a hover, pressed, keyboard-focus and unavailable state. The shared class strings are in `src/components/keepsake/styles.ts`.
 
@@ -112,7 +117,7 @@ If port 3000 is in use, start the app on another port and pass it, for example `
 
 ## Known gaps from the code review
 
-A review on 2026-11-12 found these smaller problems. They were left as they are and should be revisited before the keepsake components are reused in the real product. The visual rework on 2026-11-15 changed the look, not the behaviour, so most still apply; it did make travel times read as estimates ("about 25 min") and removed the Home illustrations.
+A review on 2026-11-12 found these smaller problems. They were left as they are and should be revisited before the keepsake components are reused in the real product. The visual rework on 2026-11-15 changed the look, not the behaviour, so most still apply; it did make travel times read as estimates ("about 25 min") and removed the Home illustrations. The list is kept for the prototype only: the real screens were built anew and are checked by the [design checks](../quality/design-checks.md).
 
 **Accessibility**
 
@@ -121,7 +126,6 @@ A review on 2026-11-12 found these smaller problems. They were left as they are 
 - New agent messages are not announced to screen readers.
 - The closer look opens scrolled past the photo on short screens.
 - The Swap button mixes a pressed state with a changing label.
-- Home illustrations repeat the trip title as an image label.
 - Quick plan step 1 errors are not tied to their fields.
 - The sample pace pills in the conversation look clickable but are not.
 - The message box placeholder and the field borders are low contrast.
@@ -131,7 +135,6 @@ A review on 2026-11-12 found these smaller problems. They were left as they are 
 
 - A slot with no places left offers no next step.
 - The shelf's "Place in…" list is empty once no slot is open.
-- Travel times read as exact, not as estimates.
 - Visit length is in the sample data but never shown.
 - Quick plan number fields accept odd values, such as "03", decimals, or more children than travellers.
 - Commitments added in Quick plan step 2 disappear on leaving the step.
@@ -156,14 +159,14 @@ Visit lengths on items, an offered fix on a flagged item, a message when a move 
 
 ## Approval record
 
-To be filled in by the product owner. Milestone 1 is complete only when this is filled in.
+The product owner approved the prototype on 2026-11-16.
 
-| Item                             | Decision                                                          |
-| -------------------------------- | ----------------------------------------------------------------- |
-| Date reviewed                    |                                                                   |
-| Overall look approved            |                                                                   |
-| Closer look: enlarged or overlay | Enlarged (2026-11-19, after videos of both on the real trip page) |
-| Phone itinerary: sheet or tab    | Sheet, with Choose closing it and keeping focus (2026-11-19)      |
-| Cards without photos acceptable  |                                                                   |
-| Navigation layout                |                                                                   |
-| Changes requested                |                                                                   |
+| Item                             | Decision                                                                                |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| Date reviewed                    | 2026-11-12 to 2026-11-16                                                                |
+| Overall look approved            | Yes (2026-11-16)                                                                        |
+| Closer look: enlarged or overlay | Enlarged (2026-11-19, after videos of both on the real trip page)                       |
+| Phone itinerary: sheet or tab    | Sheet, with Choose closing it and keeping focus (2026-11-19)                            |
+| Cards without photos acceptable  | Yes, the back of a postcard for now (2026-11-15)                                        |
+| Navigation layout                | A top bar on every screen size, as built; no change was asked for                       |
+| Changes requested                | The visual rework of 2026-11-15; since then the trip page (2026-11-20) and Milestone 10 |

@@ -3,7 +3,7 @@
 Status: architecture
 Authority: Architecture-oriented map of current repository responsibilities
 Related: [Architecture](architecture/README.md), [current implementation](status/current-implementation.md), [knowledge map](README.md)
-Last reviewed: 2026-08-09
+Last reviewed: 2026-12-29
 
 This map explains responsibilities rather than listing every generated or short-lived file.
 
@@ -11,28 +11,32 @@ This map explains responsibilities rather than listing every generated or short-
 TravleBuddy/
 ├── src/
 │   ├── app/                    Next.js App Router pages, layouts, route handlers
-│   ├── components/             Reusable and feature-facing React presentation
-│   ├── features/               Domain services and contracts
+│   ├── components/             React presentation: auth/, keepsake/, landing/
+│   ├── features/               One folder per service, plus the prototype's sample data
 │   ├── use-cases/              What spans more than one service
-│   └── lib/                    Shared auth, database, and validation
-├── prisma/                     Schema, migrations, and seed support
+│   ├── lib/                    Shared auth, database, environment and browser API calls
+│   ├── types/                  Shared type declarations
+│   ├── generated/prisma/       Generated client; never edit
+│   ├── proxy.ts                Sign-in check before protected pages and /api/v1
+│   └── instrumentation.ts      Validates the environment at server start
+├── prisma/                     Schema, migrations, and their tests
+├── e2e/                        Playwright tests
 ├── docs/                       Product, status, architecture, plans, operations, history
 ├── qa/                         Report-only QA system, feature states, scenarios, policies
-├── .github/workflows/          Existing CI, QA, migration, nightly, and release automation
-├── scripts/                    Repository verification and operational helpers
-├── public/                     Static web assets
-└── generated/ or Prisma output Generated code; never edit as product source
+├── .github/workflows/          Existing CI, QA and migration automation
+├── scripts/                    changed-checks.sh, design checks, sample travellers, model evaluation
+└── public/                     Static web assets
 ```
 
 ## Application layer
 
-`src/app` owns routing and server entry points. Route handlers must remain thin: authenticate, validate, call a domain service, and serialize a bounded DTO. Pages compose the planning workspace but do not own durable planning rules.
+`src/app` owns routing and server entry points. The pages are the landing page, `/login`, `/home`, `/profile`, `/trips` and the `/prototype` pages. The `/api/v1` route handlers must remain thin: authenticate, validate, call a use case or service, and serialize a bounded DTO ([HTTP API](api/v1.md)).
 
-`src/components` separates behavior containers from presentational components. This boundary allows later visual redesign without changing semantic controls, status handling, accessibility, or server contracts.
+`src/components/keepsake` holds the signed-in screens, `src/components/landing` the landing page, and `src/components/auth` the sign-in and sign-out controls.
 
 ## Domain and infrastructure layer
 
-`src/features` holds one folder per service, each with its own tables and a public surface in `index.ts` and `contracts.ts` ([service borders](architecture/service-borders.md)). `src/use-cases` holds what spans more than one service. Persistence and rules remain separate from job-specific business logic.
+`src/features` holds one folder per service (`conversation` and `planning` together are Conversation), each with its own tables and a public surface in `index.ts` and `contracts.ts` ([service borders](architecture/service-borders.md)). Identity is in `src/lib/auth*.ts` and `src/lib/authorization*.ts`. `src/features/prototype` is sample data for the prototype pages, not a service. `src/use-cases` holds what spans more than one service.
 
 `src/lib` contains shared infrastructure: Prisma access, Auth.js integration and environment checks. The place provider's adapters live in `src/features/places`; a provider's reply shapes must not leak into what the pages receive.
 

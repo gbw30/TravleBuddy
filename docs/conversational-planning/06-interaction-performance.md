@@ -5,6 +5,8 @@ Authority: Measurement-first interaction performance intent
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [preceding stage](05-real-place-recommendations.md), [polling ADR](../architecture/adr-004-resilient-polling.md)
 Last reviewed: 2026-08-09
 
+> Note (2026-12-29): engineering reference only, superseded as a delivery plan on 2026-11-12 ([pack index](README.md)).
+
 ## Goal
 
 Remove unnecessary database work, route refreshes, and payload size from the planning interaction path. Reuse compact snapshot and resilient-polling foundations already present. Improvements must be demonstrated against measured complete planning turns rather than assumed; caching and streaming are not promised before evidence.

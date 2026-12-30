@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-11-12
 
+Note (2026-12-29): the Jobs service and the worker were removed on 2026-11-18, and a Fair use service was added. The current services, folders and tables are in `service-map.json` ([service borders](service-borders.md)).
+
 ## Context
 
 The product is at portfolio stage with a one-year aim of regular public use, a social side and later a phone app ([product vision](../product-vision.md)). The product owner wants a later move to separately deployed services to be cheap.

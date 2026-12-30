@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-08-09
 
+Note (2026-12-29): the adaptive replacement this governs was removed with the earlier planner on 2026-11-18.
+
 ## Context
 
 The deterministic recommendation catalogue and adaptive mock provider once

@@ -22,17 +22,17 @@ Service borders are enforced by lint and tests. Import another service only thro
 
 Never infer current implementation from a target requirement, permanent product scope from a staged limitation, or present authority from a historical file. Operational safety rules in this file and `docs/operating-constraints.md` remain binding.
 
-| Task                            | Required context                                                                          |
-| ------------------------------- | ----------------------------------------------------------------------------------------- |
-| Product feature                 | Knowledge map → vision → PRD → target requirements → current status → relevant code/tests |
-| Architecture change             | Target → architecture index → relevant ADR → current code                                 |
-| Any code that crosses a service | `docs/architecture/service-borders.md` → `service-map.json`                               |
-| Conversational planning         | Target → current status → conversational README → current stage                           |
-| Recommendations/providers       | Target recommendation section → Stages 1B/2B → provider/recommendation code → QA state    |
-| Scheduling/timezones            | Target logistics/time section → current limitation → Stage 2A → itinerary/logistics code  |
-| Adaptive planning/jobs          | Current status → ADRs 001–004 → adaptive demo → jobs/adaptation code                      |
-| QA/full/release                 | QA routing below and generated context bundles                                            |
-| Infrastructure/deployment       | Operating constraints → developer finish/setup guide                                      |
+Required context by task:
+
+- Product feature: Knowledge map → vision → PRD → target requirements → current status → relevant code/tests
+- Architecture change: Target → architecture index → relevant ADR → current code
+- Any code that crosses a service: `docs/architecture/service-borders.md` → `service-map.json`
+- Conversational planning: Target → current status → conversation code
+- Recommendations/providers: Target recommendation section → ADR-009 → provider/recommendation code → QA state
+- Scheduling/timezones: Target logistics/time section → current status → itinerary code
+- Any screen, look, motion or UI text (UI/UX): `docs/design/principles.md` first → PRD 15 → TB-DSN, TB-LND → the running screen → its code
+- QA/full/release: QA routing below and generated context bundles
+- Infrastructure/deployment: Operating constraints → developer finish/setup guide
 
 ## Standing environment and branch constraint
 
@@ -78,11 +78,10 @@ instruction for every Codex session working in this repository:
   existing targets is allowed.
 - Reuse existing GitHub environments and workflows. Prefer changing code and
   verification within the current topology over adding deployment lanes.
-- Use the free-first adaptive-planning topology: the existing Vercel QA preview
-  writes durable jobs to the existing Neon QA database, and the standalone
-  worker runs locally for demonstrations. Do not provision Render or another
-  always-on worker host unless the developer explicitly reverses this decision.
-  Keep `render.yaml` only as an optional future paid-hosting template.
+- Nothing runs in the background: the job queue and its worker were removed on
+  2026-11-18. Do not provision Render or another always-on worker host unless
+  the developer explicitly reverses this decision. Keep `render.yaml` only as
+  an optional future paid-hosting template.
 - Do not delete or consolidate existing branches, databases, or deployments
   without an explicit developer request. The constraint prevents additions; it
   does not authorize cleanup.

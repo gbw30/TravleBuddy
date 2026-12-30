@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-08-09
 
+Note (2026-12-29): both commands and the job queue were removed with the earlier planner on 2026-11-18. Removing a place and asking for others are now plan actions run inside the request ([HTTP API](../api/v1.md)).
+
 ## Context
 
 Itinerary feedback originally sent both **Remove** and **Dislike & replace**

@@ -3,39 +3,38 @@
 Status: operational
 Authority: Existing GitHub/Vercel integration flow and workflow responsibilities
 Related: [Operating constraints](operating-constraints.md), [QA guide](../qa/README.md), [developer finish guide](developer-finish-guide.md), [knowledge map](README.md)
-Last reviewed: 2026-08-09
+Last reviewed: 2026-12-29
 
-TravleBuddy uses one integration branch and one release branch:
+TravleBuddy builds each roadmap milestone on its own branch ([operating constraints](operating-constraints.md)):
 
 ```text
-qa  ->  pull request to main  ->  main
+milestone/<number>-<name>  ->  pull request to main  ->  main
 ```
 
-Develop and integrate directly on the existing `qa` branch unless the developer explicitly requests another branch. Vercel reuses the existing QA preview target for `qa` and the existing production target for `main`. Do not create feature branches, parallel previews, extra Vercel projects, or deployment lanes as routine steps.
+Commit each piece straight to the milestone branch, naming the requirement IDs it covers. `qa` is the branch behind the QA preview and the protected QA workflows; update it only when the developer asks for the preview or the QA gate. Milestone branches are not deployed (`vercel.json`). Do not create other branches, parallel previews, extra Vercel projects, or deployment lanes.
 
 ## Workflow map
 
 | Workflow                  | Trigger                                        | Purpose                                                                                                                           |
 | ------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`                  | Pull request to `main`, push to `main`         | Blocking Prisma validation/generation, lint, types, unit tests, and production build using non-secret placeholders.               |
+| `ci.yml`                  | Pull request to `main`; push to `main` or `milestone/**` (documents-only pushes skipped) | The `Verify` job: Prisma validation/generation, lint, types, unit tests, and production build using non-secret placeholders. |
 | `qa-pr.yml`               | Manual dispatch                                | Temporary PostgreSQL integration checks and critical Chromium journey; automatic PR QA is disabled.                         |
 | `qa-migrations.yml`       | Manual dispatch                                | Protected exact-commit migration against the existing QA database after explicit authorization.                                   |
 | `qa-nightly.yml`          | Manual dispatch                                | Extended QA when intentionally requested; not part of every edit loop.                                                            |
 | `qa-release.yml`          | Manual dispatch                                | Release gate for an exact candidate.                                                                                              |
 | `qa-production-smoke.yml` | Manual dispatch                                | Read-only production smoke verification.                                                                                          |
 
-This split keeps ordinary development fast: local focused tests during edits, deterministic CI at promotion, database/browser checks where they add real coverage, and expensive agentic/release work only when requested.
+This split keeps ordinary development fast: local focused tests during edits, deterministic CI on push and at promotion, database/browser checks where they add real coverage, and expensive agentic/release work only when requested.
 
 ## Normal development flow
 
-1. Confirm `git branch --show-current` is `qa` and the worktree contains no unrelated changes.
-2. Make the scoped change and run focused tests.
-3. Run lint, type checking, Prisma validation when relevant, and the full tests/build in proportion to risk.
-4. Commit and push `qa`; the existing Vercel QA target may redeploy that commit.
-5. Verify the QA deployment Git SHA and runtime behavior.
-6. Open or update the existing `qa` → `main` pull request when the milestone is ready.
-7. Require the appropriate CI and PR QA checks before merging.
-8. Run protected migration/release workflows only when the change or release procedure requires them.
+1. Confirm `git branch --show-current` is the milestone branch and the worktree contains no unrelated changes.
+2. Make the scoped change.
+3. Run `scripts/changed-checks.sh <base>`. It lints the changed files, type checks, runs the related tests, and names the slow checks the change needs (sample travellers, design checks, `@critical` browser tests). Run those too.
+4. Commit and push the milestone branch.
+5. When the milestone is done, run everything once: lint, types, all tests, build, sample travellers, design checks in all three browsers, and `@critical`.
+6. Open the pull request into `main` and merge it together with the developer.
+7. Run protected migration/release workflows only when the change or release procedure requires them.
 
 ## Secrets
 

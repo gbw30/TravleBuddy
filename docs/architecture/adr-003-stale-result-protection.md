@@ -3,6 +3,8 @@
 Status: accepted  
 Date: 2026-07-26
 
+Note (2026-12-29): the worker and its jobs were removed on 2026-11-18. The expected revision and operation ID check (`PlanningMutation`) is still in force; see [service borders](service-borders.md).
+
 ## Context
 
 Provider calls and itinerary calculations happen outside a database

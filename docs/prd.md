@@ -3,7 +3,7 @@
 Status: canonical-target
 Authority: Detailed target behaviour of the first version, and the outline of later stages
 Related: [Product vision](product-vision.md), [requirements catalogue](requirements.md), [roadmap](roadmap.md), [architecture](architecture/README.md), [current implementation](status/current-implementation.md)
-Last reviewed: 2026-11-12
+Last reviewed: 2026-12-29
 
 ## 1. How to read this document
 
@@ -16,6 +16,7 @@ Last reviewed: 2026-11-12
 
 | Area                                                       | First version | Later |
 | ---------------------------------------------------------- | ------------- | ----- |
+| A landing page that shows what the product does            | Yes           |       |
 | Accounts, Home with a list of trips                        | Yes           |       |
 | Starting a trip, with or without tickets                   | Yes           |       |
 | Guided planning (the agent conversation)                   | Yes           |       |
@@ -52,7 +53,8 @@ On a wide screen these sit in a top or side bar. On a phone they sit in a bottom
 - A trip is **planning** until the traveller marks the plan as finished. It is then **upcoming** until its last day, and **past** after that. A finished plan can be reopened.
 - A trip that is still being planned shows how far along it is and opens where the traveller left off.
 - A clear **New trip** button.
-- With no trips yet, Home shows a welcome and the New trip button, not an empty table.
+- The trip being planned leads the page, ahead of the other trips. Trips started and left empty are folded away as drafts.
+- With no started trip yet, Home shows a welcome, the New trip button and what a started trip looks like, labelled as a sample, so that a new traveller wants to start one. (Developer, 2026-12-26.)
 - A traveller can rename, archive and delete a trip. Delete asks for confirmation.
 
 ## 5. Starting a trip
@@ -78,9 +80,10 @@ The choice is not a commitment. The traveller can switch between the two at any 
 Each trip has one workspace. Both ways of planning use it.
 
 - **The conversation** with the agent, including the cards it proposes.
-- **The live itinerary**, visible at the same time on a wide screen. On a phone it is one tap or swipe away and shows a count of changes since last viewed. **(builder's call on the exact pattern)**
+- **The live itinerary**, visible at the same time on a wide screen. On a phone it is a sheet that pulls up from the bottom and shows a count of changes since last viewed; choosing a slot in it closes it. (Developer, 2026-11-19.)
 - **The shelf** of places saved for later.
 - **Fixed commitments.**
+- **Trip facts,** one drawer in which the dates, the nights in each city, who travels, the budget, the pace and the purpose are changed. Which cities, a length without dates and how firm the answers are stay in the trip brief. (Developer, 2026-12-26.)
 
 Everything in the workspace is saved as it happens. Reloading or returning days later shows the same state.
 
@@ -164,7 +167,7 @@ Guided planning still works. Questions come from a fixed script with tap choices
 
 - **Front:** the place name, a representative picture, and one line of essentials such as type, price level and distance from the previous stop.
 - **Back:** clicking the card flips it. The back holds a short summary and the reason it suits this traveller and this slot ([section 13](#13-reasons)).
-- **A closer look:** a button under the card opens fuller detail: more pictures, address, opening hours, price, rating, and where it sits relative to the rest of the day. Whether this is an enlarged card or a centred overlay is decided in the prototype ([roadmap](roadmap.md), Milestone 1).
+- **A closer look:** a button under the card opens fuller detail: more pictures, address, opening hours, price, rating, and where it sits relative to the rest of the day. It is the card itself, picked up and enlarged. (Developer, 2026-11-19.)
 
 ### 8.3 What the traveller can do
 
@@ -354,7 +357,7 @@ Every proposal and every change the agent makes to the plan has a reason the tra
 
 - A reason names **what about the traveller** it rests on (a preference, a hard limit, a past choice) and **what about the trip** (the slot, the distance from the previous stop, the budget left).
 - A reason that uses memory from another trip names the trip.
-- A reason is built from the factors that actually ranked the place. The AI model words it; it does not make up the grounds.
+- A reason is built from the factors that actually ranked the place. It is a template filled with those factors. The AI model may reword it, only behind a check that refuses a sentence with anything added; it never makes up the grounds.
 - A reason is one to three sentences.
 
 ## 14. Trust
@@ -372,18 +375,18 @@ Every proposal and every change the agent makes to the plan has a reason the tra
 
 Clean and premium, with a travel-keepsake character. The reference is [design/planning-screen-mockup.html](design/planning-screen-mockup.html). It is a rough sketch that fixes the direction, not a finished design.
 
-| Element              | Treatment                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| Page background      | Warm paper tone with a faint texture; on the landing page, a sky from dawn to night   |
-| Type                 | Serif for headings and body; a plain sans-serif for small labels                      |
-| Recommendation cards | Postcards: white border, picture, a stamp in the corner; the back is ruled            |
-| Agent messages       | Set in italic, in a calm voice                                                        |
-| Booked items         | Ticket stubs: white, a dashed tear line, a BOOKED mark                                |
-| Day marker           | A passport-style stamp, slightly rotated, for example TOKYO · DAY 2                   |
-| Itinerary rows       | Cream rows with a clear edge against the paper; the open slot is dashed               |
-| Accent colour        | Terracotta                                                                            |
-| Pictures             | Real photos where a freely licensed one exists; the back of a postcard when none does |
-| Layout               | Calm and spacious. Keepsakes are the objects handled, not decoration                  |
+| Element              | Treatment                                                                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page background      | Warm paper tone with a faint texture; on the landing page, a sky from dawn to night                                                                            |
+| Type                 | Serif for headings, place names and the agent's voice; a plain sans-serif for reading text and controls; a fixed-width face for small labels, stamps and times |
+| Recommendation cards | Postcards: white border, picture, a stamp in the corner; the back is ruled                                                                                     |
+| Agent messages       | Set in italic, in a calm voice                                                                                                                                 |
+| Booked items         | Ticket stubs: white, a dashed tear line, a BOOKED mark                                                                                                         |
+| Day marker           | A passport-style stamp, slightly rotated, for example TOKYO · DAY 2                                                                                            |
+| Itinerary rows       | Cream rows with a clear edge against the paper; the open slot is dashed                                                                                        |
+| Accent colour        | Terracotta, sparingly. Few words are highlighted, and never as a pattern from heading to heading                                                               |
+| Pictures             | Real photos where a freely licensed one exists; the back of a postcard when none does                                                                          |
+| Layout               | Calm and spacious. Keepsakes are the objects handled, not decoration                                                                                           |
 
 ### 15.2 Motion
 
@@ -409,6 +412,21 @@ Clean and premium, with a travel-keepsake character. The reference is [design/pl
 
 Because the look can only be judged by seeing it, a clickable prototype of the main screens is built and approved before the full build ([roadmap](roadmap.md), Milestone 1).
 
+A new look for any screen follows the same rule: a mockup first, then the build. For a page that moves, the mockup is the whole page, scrolling, with a film of the scroll. (Developer, 2026-11-15 and 2026-12-28.)
+
+### 15.6 The landing page
+
+The landing page shows a signed-out visitor what the product does. It tells one day of travel in ten scenes: the promise, the questions, three cards with their reasons, a day built around bookings, the days themselves, a photograph, memory, Quick plan, what is coming, and the way in. (Developer, 2026-12-26 to 2026-12-28.)
+
+- **One world.** A painted sky goes from a blue morning through a gold afternoon and dusk to a starry night. Paper things lie on it: photographs, tickets, cards, labels, a letter, a passport. A plane flies the whole page and lands at the end.
+- **The visitor sets the pace.** The page never takes over the scrolling. A scene stays put while it plays, for longer than a flick of a trackpad.
+- **Finished without motion.** The server sends every scene finished. The story plays only where there is room, script and no wish for less motion.
+- **Few highlighted words.** One word, twice on the whole page.
+- **Readable everywhere.** Text over a photograph stands on its own card, and text over the sky keeps its contrast from morning to night.
+- **Two ways in.** The main one under the headline, a small one at the top right, and both again at the end.
+- **Honest.** It shows what the product does today. What is planned stands under "Features coming soon", in words that look forward, and only if this document or the requirements plan it.
+- **No** bright colour fields side by side, printed wave or tile patterns, or decoration that belongs to nothing in the story.
+
 ## 16. Later stages, and the room the first version leaves for them
 
 | Later feature                   | What the first version does to leave room                                         |
@@ -422,12 +440,12 @@ Because the look can only be judged by seeing it, a clickable prototype of the m
 
 ## 17. AI model, place data and running cost
 
-- **AI model:** Anthropic Claude Haiku 5.5 (`claude-haiku-5-5`), chosen for low cost. It is used for reading typed answers, wording the agent's messages and wording reasons.
+- **AI model:** Anthropic Claude Haiku 5.5 (`claude-haiku-5-5`), chosen for low cost. It reads typed answers. It may also reword the agent's messages and reasons, but only where every fact has been filled in by code and the new sentence passes a check ([design](superpowers/specs/2026-11-19-traceable-facts-and-model-wording-design.md)); this can be switched off by itself.
 - **Place data:** the first version runs on **OpenStreetMap data**. Google Places and Routes were preferred but do not fit: under the usage model they cost about 83 US dollars a month against the cap of 20, and Google's terms do not allow saving the place details a saved itinerary needs. Google stays as a second provider behind the same layer, to switch on when there are funds. See [ADR-009](architecture/adr-009-place-data-provider.md).
 - **What OpenStreetMap means for the product:** it has no photos, so cards show a freely licensed Wikimedia Commons photo where one exists and the back of a postcard where none does; ratings and price levels are absent and shown as unknown, so ranking cannot use them; opening hours exist only where mappers entered them; travel times are estimated from distance. Every screen showing place data credits OpenStreetMap contributors.
-- **What exists today:** the Google adapter covers text search only. Pictures, hours, travel times and the OpenStreetMap adapter all still have to be built.
+- **What exists today** is in the [current implementation](status/current-implementation.md): the OpenStreetMap adapter, hours, provenance and estimated travel times are built and tested against recorded replies. Photos from Wikimedia Commons are not built, so a place shows a drawn picture. The Google adapter was left out, because its terms forbid saving what a plan needs.
 - **Verified on 2026-11-12.** Official prices and terms are recorded in [ADR-009](architecture/adr-009-place-data-provider.md). Expected running cost at 30 trips a month is under one US dollar, nearly all of it the AI model.
-- **Spending cap (default):** 20 US dollars a month in total at the portfolio stage, enforced by a cap on each paid account and by a limit in the app. With OpenStreetMap as the provider, the only paid account is the AI model's.
+- **Spending cap (default):** 20 US dollars a month in total at the portfolio stage, of which 15 are the AI model's (developer, 2026-11-19), enforced by a cap on each paid account and by a limit in the app. With OpenStreetMap as the provider, the only paid account is the AI model's.
 - **The two caps are separate.** When the AI cap is reached, the agent runs in limited mode ([7.7](#77-when-the-ai-model-is-unavailable)). When the place-data cap is reached, proposals use saved and sample places only, and the agent says new places cannot be looked up until the cap resets. Neither switches off the other.
 - **Saved place data:** place details are kept after the first lookup to avoid paying twice, within what the provider's terms allow.
 - **Sample data stays** for automated tests and offline demos.
@@ -464,7 +482,7 @@ These were decided by the specification author, not stated by the product owner,
 5. The default list of discard reasons.
 6. The personal profile changes from behaviour only after the same pattern shows in two or more ordinary trips.
 7. Ranking and scheduling use fixed rules; the AI model only reads and words.
-8. The spending cap of 20 US dollars a month.
+8. The spending cap of 20 US dollars a month, of which the developer set 15 for the AI model on 2026-11-19.
 9. Travel time is estimated from distance when no routing data is available, and is labelled as an estimate.
 10. The five sample travellers.
 11. A traveller's own move is saved with a flag when it breaks a rule; only a move onto a booked item is refused.

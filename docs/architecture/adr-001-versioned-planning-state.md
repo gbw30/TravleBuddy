@@ -3,6 +3,8 @@
 Status: accepted  
 Date: 2026-07-26
 
+Note (2026-12-29): the models named here were removed with the earlier planner (code on 2026-11-18, tables by migration `20261119150000_drop_earlier_planner`). Append-only versions with an active pointer continue as `Plan` and `PlanVersion`.
+
 ## Context
 
 The original itinerary builder treated generated days and items as mutable

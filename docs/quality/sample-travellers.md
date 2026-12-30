@@ -34,7 +34,7 @@ Alone, six days in Tokyo, mid budget, vegetarian, slow pace, food-led. *Tests: A
 
 | Check | Result | What was found |
 | --- | --- | --- |
-| No place is invented | pass | 29 places, each one the place source knows, none twice, except breakfast on another day (3 repeats) |
+| No place is invented | pass | 29 places, each one the place source knows, none twice, except breakfast on another day (2 repeats) |
 | No rule is broken | pass | no place carries a broken-rule flag |
 | Nothing already decided was moved | pass | 1 decided, each where it was |
 | No hard limit is broken | pass | no meal is at a place that says it does not serve vegetarian food |
@@ -48,17 +48,17 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 **Day 1, Mon 10 May, Tokyo**
 
 - 09:00  Breakfast: **Corner Bakery** (45 min)
-- 10:40  Morning: **Mori Art Museum** (120 min), 25 min transit to get there
-- 13:22  Lunch: **Corner Noodles** (75 min), 12 min walk to get there
-- 14:37  Time to wander around Corner Noodles (120 min)
-- 17:51  Afternoon: **Yanaka Ginza** (60 min), 44 min transit to get there [opening hours not known]
-- 19:39  Dinner: **Market Kitchen** (75 min), 18 min walk to get there
+- 10:39  Morning: **Mori Art Museum** (120 min), 24 min transit to get there
+- 13:21  Lunch: **Corner Noodles** (75 min), 12 min walk to get there
+- 14:36  Time to wander around Corner Noodles (120 min)
+- 17:50  Afternoon: **Yanaka Ginza** (60 min), 44 min transit to get there [opening hours not known]
+- 19:38  Dinner: **Market Kitchen** (75 min), 18 min walk to get there
 
 *Travel from where you stay is not counted.*
 
 **Day 2, Tue 11 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
+- 09:00  Breakfast: **Riverside Cafe** (45 min)
 - 10:49  Morning: **Shinjuku Gyoen** (60 min), 34 min transit to get there
 - 12:30  Lunch: **Harbour Canteen** (75 min), 5 min walk to get there
 - 13:45  Time to wander around Harbour Canteen (120 min)
@@ -68,7 +68,7 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 **Day 3, Wed 12 May, Tokyo**
 
 - 09:00  Breakfast: **Sunrise Cafe** (45 min)
-- 10:45  Morning: **Senso-ji** (45 min), 30 min transit to get there
+- 10:47  Morning: **Senso-ji** (45 min), 32 min transit to get there
 - 12:30  Lunch: **Market Kitchen** (75 min), 15 min walk to get there
 - 13:45  Time to wander around Market Kitchen (75 min)
 - 15:00  Already decided: teamLab Planets
@@ -76,8 +76,8 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 4, Thu 13 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
-- 10:49  Morning: **Shibuya Sky** (30 min), 34 min transit to get there
+- 09:00  Breakfast: **Riverside Cafe** (45 min)
+- 10:50  Morning: **Shibuya Sky** (30 min), 35 min transit to get there
 - 12:30  Lunch: **Market Kitchen** (75 min), 21 min walk to get there
 - 13:45  Time to wander around Market Kitchen (120 min)
 - 17:07  Afternoon: **Tokyo Skytree** (30 min), 52 min transit to get there
@@ -85,16 +85,16 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 5, Fri 14 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
-- 10:43  Morning: **Tokyo National Museum** (120 min), 28 min transit to get there
-- 13:29  Lunch: **Market Kitchen** (75 min), 16 min walk to get there
-- 14:44  Time to wander around Market Kitchen (120 min)
-- 17:56  Afternoon: **Meiji Jingu** (45 min), 42 min transit to get there [opening hours not known]
-- 19:26  Dinner: **Garden Table** (75 min), 15 min walk to get there [opening hours not known]
+- 09:00  Breakfast: **Riverside Cafe** (45 min)
+- 10:42  Morning: **Tokyo National Museum** (120 min), 27 min transit to get there
+- 13:28  Lunch: **Market Kitchen** (75 min), 16 min walk to get there
+- 14:43  Time to wander around Market Kitchen (120 min)
+- 17:55  Afternoon: **Meiji Jingu** (45 min), 42 min transit to get there [opening hours not known]
+- 19:25  Dinner: **Garden Table** (75 min), 15 min walk to get there [opening hours not known]
 
 **Day 6, Sat 15 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
+- 09:00  Breakfast: **Riverside Cafe** (45 min)
 - 10:43  Morning: **Nezu Museum** (120 min), 28 min transit to get there
 - 13:37  Lunch: **Corner Noodles** (75 min), 24 min walk to get there
 - 14:52  Time to wander around Corner Noodles (120 min)
@@ -105,7 +105,7 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 | Check | Result | What was found |
 | --- | --- | --- |
-| No place is invented | pass | 29 places, each one the place source knows, none twice, except breakfast on another day (3 repeats) |
+| No place is invented | pass | 29 places, each one the place source knows, none twice, except breakfast on another day (2 repeats) |
 | No rule is broken | pass | no place carries a broken-rule flag |
 | Nothing already decided was moved | pass | 1 decided, each where it was |
 | No hard limit is broken | pass | no meal is at a place that says it does not serve vegetarian food |
@@ -117,8 +117,8 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 1, Mon 10 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
-- 10:30  Morning: **Tsukiji Outer Market** (60 min), 15 min transit to get there
+- 09:00  Breakfast: **Riverside Cafe** (45 min)
+- 10:31  Morning: **Tsukiji Outer Market** (60 min), 16 min transit to get there
 - 12:30  Lunch: **Corner Noodles** (75 min), 12 min walk to get there
 - 13:45  Time to wander around Corner Noodles (120 min)
 - 16:40  Afternoon: **Mori Art Museum** (120 min), 25 min transit to get there
@@ -128,8 +128,8 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 2, Tue 11 May, Tokyo**
 
-- 09:00  Breakfast: **Corner Bakery** (45 min)
-- 10:45  Morning: **Yanaka Ginza** (60 min), 30 min transit to get there [opening hours not known]
+- 09:00  Breakfast: **Sunrise Cafe** (45 min)
+- 10:47  Morning: **Yanaka Ginza** (60 min), 32 min transit to get there [opening hours not known]
 - 12:30  Lunch: **Corner Noodles** (75 min), 10 min walk to get there
 - 13:45  Time to wander around Corner Noodles (120 min)
 - 16:36  Afternoon: **Nezu Shrine** (45 min), 21 min walk to get there [opening hours not known]
@@ -137,8 +137,8 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 3, Wed 12 May, Tokyo**
 
-- 09:00  Breakfast: **Morning Cafe** (45 min)
-- 10:33  Morning: **Imperial Palace East Gardens** (60 min), 18 min transit to get there
+- 09:00  Breakfast: **Corner Bakery** (45 min)
+- 10:25  Morning: **Imperial Palace East Gardens** (60 min), 10 min walk to get there
 - 12:30  Lunch: **Market Kitchen** (75 min), 9 min walk to get there
 - 13:45  Time to wander around Market Kitchen (75 min)
 - 15:00  Already decided: teamLab Planets
@@ -146,8 +146,8 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 4, Thu 13 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
-- 10:44  Morning: **Shinjuku Gyoen** (60 min), 29 min transit to get there
+- 09:00  Breakfast: **Morning Cafe** (45 min)
+- 10:47  Morning: **Shinjuku Gyoen** (60 min), 32 min transit to get there
 - 12:30  Lunch: **Market Kitchen** (75 min), 12 min walk to get there
 - 13:45  Time to wander around Market Kitchen (120 min)
 - 16:31  Afternoon: **Meiji Jingu** (45 min), 16 min transit to get there [opening hours not known]
@@ -155,8 +155,8 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 5, Fri 14 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
-- 10:45  Morning: **Senso-ji** (45 min), 30 min transit to get there
+- 09:00  Breakfast: **Riverside Cafe** (45 min)
+- 10:44  Morning: **Senso-ji** (45 min), 29 min transit to get there
 - 12:30  Lunch: **Market Kitchen** (75 min), 7 min walk to get there
 - 13:45  Time to wander around Market Kitchen (120 min)
 - 16:37  Afternoon: **Tokyo Skytree** (30 min), 22 min walk to get there
@@ -164,8 +164,8 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **Day 6, Sat 15 May, Tokyo**
 
-- 09:00  Breakfast: **Sunrise Cafe** (45 min)
-- 10:49  Morning: **Shibuya Sky** (30 min), 34 min transit to get there
+- 09:00  Breakfast: **Riverside Cafe** (45 min)
+- 10:50  Morning: **Shibuya Sky** (30 min), 35 min transit to get there
 - 12:30  Lunch: **Corner Noodles** (75 min), 7 min walk to get there
 - 13:45  Time to wander around Corner Noodles (120 min)
 - 17:02  Afternoon: **Ueno Park** (60 min), 47 min transit to get there
@@ -173,10 +173,10 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 
 **The agent's report**
 
-- Built: 6 days in Tokyo, planned around 1 thing already decided. I chose 29 places: 11 to see and 18 to eat at.
+- Built: 6 days in Tokyo, planned around 1 thing already decided. I chose 27 places: 11 to see and 16 to eat at.
 - Assumed: Shape of the day: I will start the days at about nine. Atmosphere: I will mix lively and quiet places. Getting around: I will walk short hops and use public transport for the rest.
 - Could not fit: nothing was left over.
-- Unsure: Two places were close for breakfast on day 1. I chose Sunrise Cafe. Two places were close for lunch on day 1. I chose Corner Noodles. Two places were close for breakfast on day 2. I chose Corner Bakery. 12 more choices were close too. Sunrise Cafe, Corner Bakery and Morning Cafe do not say whether vegetarian food is served. Check before you go. I do not know the opening hours of Yanaka Ginza, Nezu Shrine and Meiji Jingu. Check before you go.
+- Unsure: Two places were close for breakfast on day 1. I chose Riverside Cafe. Two places were close for lunch on day 1. I chose Corner Noodles. Two places were close for breakfast on day 2. I chose Sunrise Cafe. 12 more choices were close too. Riverside Cafe, Sunrise Cafe, Corner Bakery and Morning Cafe do not say whether vegetarian food is served. Check before you go. I do not know the opening hours of Yanaka Ginza, Nezu Shrine and Meiji Jingu. Check before you go.
 
 ## The Okafors
 
@@ -235,10 +235,10 @@ Pace: I will keep a balanced pace. Shape of the day: early starts. Interests: pa
 
 - 08:00  Breakfast where you stay (45 min)
 - 08:45  Morning: *open*
-- 11:30  Lunch: **Morning Cafe** (45 min), 7 min walk to get there
-- 12:45  Time to wander around Morning Cafe (60 min)
-- 14:21  Afternoon: **Lisbon Castle** (60 min), 16 min transit to get there
-- 15:21  Late afternoon: *open*
+- 11:30  Lunch: **Riverside Cafe** (45 min), 6 min walk to get there
+- 12:45  Time to wander around Riverside Cafe (60 min)
+- 14:20  Afternoon: **Lisbon Castle** (60 min), 15 min transit to get there
+- 15:20  Late afternoon: *open*
 - 18:00  Dinner: **Harbour Canteen** (75 min), 3 min walk to get there
 - 19:15  Back to Hotel Avenida (17 min transit)
 
@@ -246,8 +246,8 @@ Pace: I will keep a balanced pace. Shape of the day: early starts. Interests: pa
 
 - 08:00  Breakfast where you stay (45 min)
 - 08:45  Morning: *open*
-- 11:30  Lunch: **Sunrise Cafe** (45 min), 1 min walk to get there
-- 12:45  Time to wander around Sunrise Cafe (60 min)
+- 11:30  Lunch: **Morning Cafe** (45 min), 7 min walk to get there
+- 12:45  Time to wander around Morning Cafe (60 min)
 - 13:45  Afternoon: *open*
 - 15:40  Allowed 120 min to the airport (flight)
 - 17:40  Already decided: Flight · Lisbon → London
@@ -304,10 +304,10 @@ Pace: I will keep a balanced pace. Shape of the day: early starts. Interests: pa
 
 - 08:00  Breakfast where you stay (45 min)
 - 08:45  Morning: *open*
-- 11:30  Lunch: **Morning Cafe** (45 min), 7 min walk to get there
-- 12:45  Time to wander around Morning Cafe (60 min)
-- 14:21  Afternoon: **Lisbon Castle** (60 min), 16 min transit to get there
-- 15:21  Late afternoon: *open*
+- 11:30  Lunch: **Riverside Cafe** (45 min), 6 min walk to get there
+- 12:45  Time to wander around Riverside Cafe (60 min)
+- 14:20  Afternoon: **Lisbon Castle** (60 min), 15 min transit to get there
+- 15:20  Late afternoon: *open*
 - 18:00  Dinner: **Harbour Canteen** (75 min), 3 min walk to get there
 - 19:15  Back to Hotel Avenida (17 min transit)
 
@@ -315,8 +315,8 @@ Pace: I will keep a balanced pace. Shape of the day: early starts. Interests: pa
 
 - 08:00  Breakfast where you stay (45 min)
 - 08:45  Morning: *open*
-- 11:30  Lunch: **Sunrise Cafe** (45 min), 1 min walk to get there
-- 12:45  Time to wander around Sunrise Cafe (60 min)
+- 11:30  Lunch: **Morning Cafe** (45 min), 7 min walk to get there
+- 12:45  Time to wander around Morning Cafe (60 min)
 - 13:45  Afternoon: *open*
 - 15:40  Allowed 120 min to the airport (flight)
 - 17:40  Already decided: Flight · Lisbon → London
@@ -326,7 +326,7 @@ Pace: I will keep a balanced pace. Shape of the day: early starts. Interests: pa
 - Built: 5 days in Lisbon, planned around 3 things already decided. I chose 18 places: 9 to see and 9 to eat at.
 - Assumed: Pace: I will keep a balanced pace. Atmosphere: I will mix lively and quiet places. Food: I will assume no restrictions. Getting around: I will walk short hops and use public transport for the rest.
 - Could not fit: Nothing I know fits the morning on day 4. Nothing I know fits the late afternoon on day 4. Nothing I know fits the morning on day 5. 1 more slot is open for the same reason.
-- Unsure: Two places were close for lunch on day 1. I chose Harbour Canteen. Two places were close for dinner on day 1. I chose Market Kitchen. Two places were close for dinner on day 2. I chose Lantern Grill. 2 more choices were close too. I do not know the opening hours of Lisbon Riverside Park, Lisbon Old Town, Lisbon Lookout and Garden Table. Check before you go.
+- Unsure: Two places were close for lunch on day 1. I chose Harbour Canteen. Two places were close for dinner on day 1. I chose Market Kitchen. Two places were close for dinner on day 2. I chose Lantern Grill. 3 more choices were close too. I do not know the opening hours of Lisbon Riverside Park, Lisbon Old Town, Lisbon Lookout and Garden Table. Check before you go.
 
 ## Dan and Priya
 
@@ -368,10 +368,10 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 **Day 3, Mon 7 Jun, Rome**
 
 - 10:00  Morning: **Rome Botanical Garden** (60 min)
-- 12:30  Lunch: **Garden Table** (75 min), 11 min walk to get there [opening hours not known]
-- 13:45  Time to wander around Garden Table (120 min)
-- 16:40  Afternoon: **Rome Riverside Park** (60 min), 25 min transit to get there [opening hours not known]
-- 19:00  Dinner: **Harbour Canteen** (75 min), 6 min walk to get there
+- 12:30  Lunch: **Riverside Cafe** (45 min), 6 min walk to get there
+- 13:45  Time to wander around Riverside Cafe (120 min)
+- 16:39  Afternoon: **Rome Riverside Park** (60 min), 24 min transit to get there [opening hours not known]
+- 19:00  Dinner: **Market Kitchen** (75 min), 3 min walk to get there
 
 **Day 4, Tue 8 Jun, Rome**
 
@@ -406,9 +406,9 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 **Day 8, Sat 12 Jun, Venice**
 
 - 10:00  Morning: **Venice Cathedral** (45 min)
-- 12:30  Lunch: **Market Kitchen** (75 min), 7 min walk to get there
-- 13:45  Time to wander around Market Kitchen (120 min)
-- 16:35  Afternoon: **Venice Lookout** (30 min), 20 min walk to get there [opening hours not known]
+- 12:30  Lunch: **Riverside Cafe** (45 min), 6 min walk to get there
+- 13:45  Time to wander around Riverside Cafe (120 min)
+- 16:37  Afternoon: **Venice Lookout** (30 min), 22 min walk to get there [opening hours not known]
 - 19:00  Dinner: **Corner Noodles** (75 min), 7 min walk to get there
 
 *Travel from where you stay is not counted.*
@@ -470,9 +470,9 @@ Pace: relaxed. Shape of the day: I will start the days at about nine. Interests:
 **Day 5, Wed 9 Jun, Florence**
 
 - 10:00  Already decided: Uffizi Gallery tickets
-- 12:30  Lunch: **Morning Cafe** (45 min)
-- 13:45  Time to wander around Morning Cafe (120 min)
-- 16:38  Afternoon: **Florence Cathedral** (45 min), 23 min walk to get there
+- 12:30  Lunch: **Riverside Cafe** (45 min)
+- 13:45  Time to wander around Riverside Cafe (120 min)
+- 16:19  Afternoon: **Florence Cathedral** (45 min), 4 min walk to get there
 - 19:00  Dinner: **Corner Noodles** (75 min), 1 min walk to get there
 
 *Travel from where you stay is not counted.*
@@ -749,8 +749,8 @@ Pace: I will keep a balanced pace. Shape of the day: I will start the days at ab
 
 **The agent's report**
 
-- Built: 5 days in Rome, planned around 2 things already decided. I chose 21 places: 9 to see and 12 to eat at.
+- Built: 5 days in Rome, planned around 2 things already decided. I chose 20 places: 9 to see and 11 to eat at.
 - Assumed: Pace: I will keep a balanced pace. Shape of the day: I will start the days at about nine. Interests: I will mix a little of everything. Atmosphere: I will mix lively and quiet places. Food: I will assume no restrictions.
 - Could not fit: Nothing I know fits the afternoon on day 4. Nothing I know fits the late afternoon on day 4. Nothing I know fits the morning on day 5. 1 more slot is open for the same reason.
-- Unsure: Two places were close for the afternoon on day 1. I chose Rome Castle. Two places were close for breakfast on day 2. I chose Sunrise Cafe. Two places were close for the morning on day 2. I chose Rome Botanical Garden. 5 more choices were close too. I do not know the opening hours of Rome Old Town, Rome Riverside Park, Rome Lookout and Garden Table. Check before you go.
+- Unsure: Two places were close for the afternoon on day 1. I chose Rome Castle. Two places were close for breakfast on day 2. I chose Sunrise Cafe. Two places were close for the morning on day 2. I chose Rome Botanical Garden. 6 more choices were close too. I do not know the opening hours of Rome Old Town, Rome Riverside Park, Rome Lookout and Garden Table. Check before you go.
 

@@ -1,5 +1,7 @@
 # Adaptive Planning Demonstration
 
+> **Note (2026-12-29).** Historical: the earlier planner this describes, with its worker and job queue, was removed on 2026-11-18. It can no longer be run.
+
 Use this script to record repeatable portfolio evidence. Perform it only in an
 isolated local or preview environment. Do not point failure injection, worker
 termination, fixtures, or migrations at production.

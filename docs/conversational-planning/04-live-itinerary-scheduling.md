@@ -5,6 +5,8 @@ Authority: Deterministic live-scheduling implementation intent
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [preceding stage](03-conversational-intelligence.md)
 Last reviewed: 2026-08-09
 
+> Note (2026-12-29): engineering reference only, superseded as a delivery plan on 2026-11-12 ([pack index](README.md)).
+
 ## Goal
 
 Place selected activities and restaurants into persisted 30-minute itinerary slots while the conversation continues. The scheduler must be deterministic, preserve all selected places, respect ticketed city/travel windows, and expose assumptions where Routes or opening hours are unavailable.

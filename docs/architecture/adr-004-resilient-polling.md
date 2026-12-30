@@ -3,6 +3,8 @@
 Status: accepted  
 Date: 2026-07-26
 
+Note (2026-12-29): job progress, the polling route and the planning snapshot named here were removed with the earlier planner on 2026-11-18.
+
 ## Context
 
 The browser should show adaptation progress and recover after reload or a

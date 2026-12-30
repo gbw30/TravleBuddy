@@ -3,7 +3,7 @@
 Status: operational
 Authority: Documentation navigation, precedence, and retrieval rules
 Related: [Product vision](product-vision.md), [PRD](prd.md), [target requirements](requirements.md), [current implementation](status/current-implementation.md), [active roadmap](roadmap.md)
-Last reviewed: 2026-11-12
+Last reviewed: 2026-12-29
 
 TravleBuddy documentation separates three kinds of truth that must not be mixed:
 
@@ -42,26 +42,29 @@ Operational constraints in `AGENTS.md` and [operating-constraints.md](operating-
 
 ## Retrieval recipes
 
-| Task                      | Read in this order                                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| Product feature           | Vision → PRD → target requirements → current status → relevant code/tests                       |
-| Architecture change       | Target requirements → architecture index → relevant ADR → current code                          |
-| Conversational planning   | Target requirements → current status → conversational README → active stage                     |
-| Recommendations/providers | Target recommendation requirements → Stages 1B/2B → provider and recommendation code → QA state |
-| Scheduling/timezones      | Target logistics/time requirements → current limitations → Stage 2A → itinerary/logistics code  |
-| Adaptive planning/jobs    | Current status → ADRs 001–004 → demo guide → jobs/adaptation code                               |
-| Full or release QA        | `qa/README.md` → generated run context → shared policy                                          |
-| Infrastructure/deployment | Operating constraints → developer finish/setup guide                                            |
+| Task                                              | Read in this order                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Product feature                                   | Vision → PRD → target requirements → current status → relevant code/tests                                          |
+| Architecture change                               | Target requirements → architecture index → relevant ADR → current code                                             |
+| Any screen, page, look, motion or wording (UI/UX) | [Design principles](design/principles.md) → PRD 15 → TB-DSN and TB-LND → the screen on the running site → its code |
+| Conversational planning                           | Target requirements → current status → conversational README → current code                                        |
+| Recommendations/providers                         | Target recommendation requirements → ADR-009 → `src/features/places` and `src/features/recommendations` → QA state |
+| Scheduling/timezones                              | Target logistics/time requirements → current status → `src/features/itinerary`                                     |
+| Speed of planning                                 | Current status → roadmap, Milestone 10 → `src/use-cases/plan.ts` and `src/features/itinerary`                      |
+| Full or release QA                                | `qa/README.md` → generated run context → shared policy                                                             |
+| Infrastructure/deployment                         | Operating constraints → developer finish/setup guide                                                               |
 
 Never infer implementation from a target requirement, permanent scope from a staged limitation, or current authority from a historical document. Inspect executable evidence before asserting current behavior.
 
 ## Main indexes
 
 - [Product vision](product-vision.md), [PRD](prd.md) and [visual direction mockup](design/planning-screen-mockup.html)
-- [Prototype review guide](design/prototype-review.md)
+- [Design principles](design/principles.md): how to judge and build any screen
+- [Prototype review guide](design/prototype-review.md), with the design tokens
 - [Architecture and ADRs](architecture/README.md)
 - [Conversational implementation pack](conversational-planning/README.md)
-- [Adaptive demonstration](demo/adaptive-planning-demo.md)
+- [Adaptive demonstration](demo/adaptive-planning-demo.md), historical
+- [How well the model reads](quality/model-eval.md) and [words](quality/model-eval-wording.md): the two evaluations with the real model
 - [Requirements and their evidence](quality/requirements-evidence.md): each requirement of sections 2 to 13, met or partly met, with what it rests on
 - [The five sample travellers](quality/sample-travellers.md): the itineraries and checks of PRD 18, written by `npm run quality:samples`
 - [Design checks on the real screens](quality/design-checks.md): keyboard, phone width, contrast, motion and screen-reader text in each browser, written by `npm run quality:design`

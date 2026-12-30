@@ -5,6 +5,8 @@ Authority: Implemented planning-contract foundation and remaining evidence bound
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [architecture](../architecture/README.md)
 Last reviewed: 2026-08-09
 
+> Note (2026-12-29): engineering reference only, superseded as a delivery plan on 2026-11-12 ([pack index](README.md)).
+
 ## Outcome
 
 The repository has the required server-authoritative foundation for conversational planning:

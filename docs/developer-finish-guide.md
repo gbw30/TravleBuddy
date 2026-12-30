@@ -3,14 +3,14 @@
 Status: operational
 Authority: Ordered credentialed deployment, migration, and evidence handoff procedure
 Related: [Knowledge map](README.md), [current implementation](status/current-implementation.md), [operating constraints](operating-constraints.md), [active roadmap](roadmap.md)
-Last reviewed: 2026-08-09
+Last reviewed: 2026-12-29
 
 This guide contains the credentialed and environment-backed work that Codex did
 not perform. Complete the sections in order. Do not deploy different commits to
 the web and worker, and do not run a migration until the database fingerprint
 has been proven isolated from production.
 
-Current migration head:
+Migration head of the 2026-08 certification:
 
 ```text
 20260806070000_database_generated_uuid_defaults
@@ -21,19 +21,20 @@ Protected QA migration certification completed successfully for commit
 as the reusable exact-commit release process; do not describe that certification
 as pending. Later schema-changing commits require their own authorized run.
 
+> **Note (2026-12-29).** Parts of this guide describe the earlier planner, removed on 2026-11-18: the worker, the job queue, live Google Places and the adaptive demonstration. Those parts are marked. The migration head above is the one certified in 2026-08; read the current one from `prisma/migrations`.
+
 ## Fixed topology for this guide
 
 Follow [the standing operating constraints](./operating-constraints.md).
 Specifically:
 
-- Use the existing `qa` branch and promote it to the existing `main` branch.
+- Build on the milestone branch and merge it into `main` by pull request. Update
+  `qa` from it only when the developer asks for the QA preview or gate.
 - Use the existing authorized QA and production databases; do not create a new
   Neon branch, database, or clone.
 - Use the existing Vercel project, QA preview target, and production target; do
   not create another preview or project.
-- Run the standalone worker locally for adaptive-planning QA and portfolio
-  demonstrations. Do not provision Render or another worker host for this
-  milestone.
+- Do not provision Render or another worker host.
 - Existing CI's temporary PostgreSQL service may continue to run as currently
   configured.
 
@@ -47,7 +48,7 @@ From the repository root:
 ```powershell
 git status --short
 git add --all
-git commit -m "feat: add durable adaptive itinerary planning"
+git commit -m "<subject>"
 $ReleaseBranch = git branch --show-current
 $ReleaseCommit = git rev-parse HEAD
 $RemoteCommit = git ls-remote origin "refs/heads/$ReleaseBranch" |
@@ -72,8 +73,7 @@ Stop unless:
 - The working tree is clean.
 - `$ReleaseCommit` is a full 40-character SHA.
 - `$RemoteCommit` equals `$ReleaseCommit`.
-- `$MigrationHead` equals
-  `20260806070000_database_generated_uuid_defaults`.
+- `$MigrationHead` is the newest folder under `prisma/migrations`.
 
 Record these values in the release evidence template under `docs/demo/`.
 
@@ -125,8 +125,8 @@ Record these values in the release evidence template under `docs/demo/`.
    branch:              <ReleaseBranch>
    qa_origin:           <exact protected QA origin>
    database_fingerprint:<QaFingerprint>
-   migration_head:      20260806070000_database_generated_uuid_defaults
-   confirmation:        MIGRATE QA <QaFingerprint> TO 20260806070000_database_generated_uuid_defaults
+   migration_head:      <MigrationHead>
+   confirmation:        MIGRATE QA <QaFingerprint> TO <MigrationHead>
    ```
 
    Equivalent GitHub CLI invocation:
@@ -137,8 +137,8 @@ Record these values in the release evidence template under `docs/demo/`.
      -f branch=$ReleaseBranch `
      -f qa_origin=$env:QA_BASE_URL `
      -f database_fingerprint=$QaFingerprint `
-     -f migration_head=20260806070000_database_generated_uuid_defaults `
-     -f "confirmation=MIGRATE QA $QaFingerprint TO 20260806070000_database_generated_uuid_defaults"
+     -f migration_head=$MigrationHead `
+     -f "confirmation=MIGRATE QA $QaFingerprint TO $MigrationHead"
    ```
 
 8. Approve the protected environment only after reviewing all inputs.
@@ -153,104 +153,16 @@ Record these values in the release evidence template under `docs/demo/`.
 10. Stop on any failed step. Do not manually mark a migration applied and do not
     automatically roll back a partially applied migration.
 
-The workflow is the sole authorized migration writer. QA agents and the worker
-must never run migrations.
+The workflow is the sole authorized migration writer. QA agents must never run
+migrations.
 
 ## 2. Optionally configure Google Cloud Places
 
-This section is deferred for the free-first mock demonstration. It is not a
-release blocker and must not be performed merely to complete the portfolio
-milestone.
-
-1. Open the Google Cloud project intended for TravleBuddy.
-2. Confirm a billing account is attached, then enable **Places API (New)**.
-   Google requires billing and authentication for Places requests. See
-   [Google's Places setup guide](https://developers.google.com/maps/documentation/places/web-service/get-api-key).
-3. Create a dedicated server API key; do not reuse a browser Maps key.
-4. Under API restrictions, restrict the key to **Places API (New)**. Apply an
-   application/IP restriction only if the chosen host provides
-   known static egress IPs; do not use an HTTP-referrer restriction for this
-   server-side key.
-5. Configure a conservative quota and Cloud Billing budget alerts before the
-   first live smoke. Places is usage-billed, and field masks affect billable
-   operations; see [Places usage and
-   billing](https://developers.google.com/maps/documentation/places/web-service/usage-and-billing).
-6. Store the key in a password manager. Never paste it into source, logs,
-   screenshots, job payloads, or committed environment files.
-7. Add the key to the explicitly authorized server environment as
-   `GOOGLE_PLACES_API_KEY`. Set `PLACE_PROVIDER_MODE=google` only where live
-   calls and billing are intended.
-8. Keep `PLACE_PROVIDER_MODE=mock` and `QA_PROVIDER_MODE=mock` for automated
-   tests and normal QA. Run a live-provider smoke only as an explicitly
-   authorized, quota-bounded release step.
+> **Not in the product.** Places come from OpenStreetMap or from sample places; Google is not behind the place adapter ([ADR-009](architecture/adr-009-place-data-provider.md)). There is nothing to configure. Keep `PLACE_PROVIDER_MODE=mock` and `QA_PROVIDER_MODE=mock` for automated tests and QA.
 
 ## 3. Run the free-first standalone worker
 
-> **Removed on 2026-11-18.** The standalone worker belonged to the earlier planner and was removed with it; `npm run worker:start` no longer exists. Nothing in the product runs in the background now. This section is kept for the record until the developer rewrites the guide.
-
-The active QA/demo topology uses no hosted background-worker service. Vercel
-creates durable jobs in the existing Neon QA database, and the repository's
-standalone worker consumes them locally during the demonstration.
-
-The worker is required only for **Dislike & replace** and the resilience
-scenarios. Plain **Remove** is an immediate versioned transaction and should
-complete while the worker is stopped. If Remove creates a `PENDING` job, the
-deployed web commit does not contain the hybrid-command implementation.
-
-1. Check out the exact `$ReleaseCommit` on the existing `qa` branch and confirm
-   the worktree is clean.
-2. Open a fresh PowerShell terminal at the repository root. Do not edit
-   the local `.env` for this step.
-3. Set session-only worker variables, entering the pooled QA `qa_app` URL via
-   `Read-Host` so it is not stored in command history:
-
-   ```powershell
-   $env:DATABASE_URL = Read-Host "Pooled qa_app QA URL"
-   $env:NODE_ENV = "production"
-   $env:PLACE_PROVIDER_MODE = "mock"
-   $env:QA_PROVIDER_MODE = "mock"
-   $env:PLANNING_WORKER_ID = "travlebuddy-local-demo-worker"
-   npm run worker:start
-   ```
-
-4. Keep the terminal open during replacement journeys. Inspect sanitized
-   structured logs for `STARTED`, claim/recovery activity, `JOB_FINISHED`, and
-   `STOPPED`; never enable query logging or record database URLs. For
-   `JOB_FINISHED`, inspect `domainOutcome`, `outcomeReason`,
-   `itineraryActivated`, and the bounded candidate counts. Technical
-   `SUCCEEDED` alone does not assert that a replacement existed. Repeated
-   `RECOVERY_COMPLETED` messages with zero recovered jobs are normal lease
-   scans, not repeated execution.
-5. To demonstrate durability, stop the worker, submit feedback through Vercel,
-   show the persisted `PENDING` job, then restart the worker and show it claim
-   and complete that job.
-6. After the demonstration, stop with `Ctrl+C` and clear the session:
-
-   ```powershell
-   Remove-Item Env:DATABASE_URL
-   Remove-Item Env:NODE_ENV
-   Remove-Item Env:PLACE_PROVIDER_MODE
-   Remove-Item Env:QA_PROVIDER_MODE
-   Remove-Item Env:PLANNING_WORKER_ID
-   ```
-
-7. Use the existing PostgreSQL integration tests for deterministic two-claimer
-   and expired-lease evidence. Do not add a scheduled GitHub workflow or a fake
-   free HTTP worker.
-8. Never run migrations or seeds from worker startup.
-
-## Appendix: Optional paid Render background worker
-
-This is not part of the active milestone. Do not perform these steps unless the
-developer later makes an explicit paid-hosting decision. The root `render.yaml`
-is retained only so that hosting the portable worker later requires no redesign.
-
-If this decision is later reversed, revalidate the provider mode, branch,
-instance plan, region, shutdown behavior, environment contract, and current
-platform pricing before using the template. Supply only a pooled application
-role URL, never start migrations from the worker, and deploy the same exact
-commit as the web application. Those choices are intentionally not active or
-decision-complete today.
+> **Removed on 2026-11-18.** The standalone worker belonged to the earlier planner and was removed with it; `npm run worker:start` no longer exists. Nothing in the product runs in the background now. The unused `render.yaml` template still names that command.
 
 ## 4. Configure and deploy Vercel
 
@@ -263,9 +175,14 @@ decision-complete today.
    AUTH_SECRET
    AUTH_GOOGLE_ID
    AUTH_GOOGLE_SECRET
-   PLACE_PROVIDER_MODE
+   PLACE_PROVIDER_MODE      # mock in Preview/QA, unset in Production
    QA_PROVIDER_MODE         # mock only in Preview/QA, omit in Production
-   GOOGLE_PLACES_API_KEY   # only when live Places is authorized
+   AI_MODE                  # off for QA
+   ANTHROPIC_API_KEY        # only where the AI model is authorized
+   AI_WORDING               # optional
+   AI_MONTHLY_CAP_USD       # optional
+   PLACE_DAILY_REQUEST_CAP  # optional
+   PLACES_USER_AGENT        # optional
    ```
 
 2. Preview must use the isolated migrated QA database. Production must use its
@@ -288,8 +205,7 @@ decision-complete today.
    [deploying Git repositories](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference).
 6. Confirm the deployment details show `$ReleaseCommit`, then run an OAuth smoke
    and an ownership-negative API smoke.
-7. Confirm the Vercel deployment and local worker use the same exact commit and
-   QA database before submitting feedback. `DIRECT_URL` is not required by the
+7. `DIRECT_URL` is not required by the
    running Vercel application; keep it only for protected migration and
    integration commands.
 8. Keep the preview deployed for release QA. Do not promote it to production
@@ -297,36 +213,7 @@ decision-complete today.
 
 ## 5. Apply Figma styling without changing behavior
 
-Figma work remains external. Apply designs only after the adaptive flow passes
-in the unstyled semantic UI.
-
-1. Restrict styling changes to presentational components. Keep the behavior
-   container and polling logic in
-   `src/components/recommendations/adaptive-itinerary-panel.tsx` stable, or
-   extract presentation beneath it without changing its public props.
-2. Preserve:
-   - Native buttons, labels, select controls, and keyboard operation.
-   - Visible focus states.
-   - `aria-live` progress announcements.
-   - Pending, retrying, failed, dead-lettered, superseded,
-     no-replacement, and completed states.
-   - Mobile and desktop layout.
-   - Existing feedback/job/itinerary DTO contracts.
-   - Existing fallback forms and server-rendered itinerary.
-
-3. Do not move provider secrets or job execution into client components.
-4. After styling, run:
-
-   ```powershell
-   npm run typecheck
-   npm run lint
-   npm run test
-   npm run build
-   npm run qa:e2e:critical
-   ```
-
-5. Capture an accessibility scan and keyboard-only walkthrough before accepting
-   the design.
+> **Done differently.** The design was built directly in code (`src/components/keepsake`, `src/components/landing`); the panel this section named was removed. Check design changes with `npm run quality:design` (see `scripts/design-checks`).
 
 ## 6. Run release QA on the exact preview commit
 
@@ -346,11 +233,9 @@ in the unstyled semantic UI.
 2. Run deterministic verification and context generation:
 
    ```powershell
-   $env:ADAPTATION_TEST_DATABASE_URL = $env:DIRECT_URL
    npm ci
    npm audit --omit=dev
    npx playwright install chromium firefox webkit
-   npm run test -- src/features/jobs/postgres-store.integration.test.ts prisma/adaptive-planning-migration.integration.test.ts
    npm run qa:gate
    npm run qa:e2e:nightly
    npm run qa:context
@@ -362,8 +247,8 @@ in the unstyled semantic UI.
    On 2026-08-06, the developer temporarily accepted and chose to track two
    upstream audit chains in the installed dependency graph: Prisma via
    `fast-uri`, and Next.js via optional `sharp`. `npm audit --omit=dev` reports
-   no available fix for either chain. TravleBuddy does not use `next/image` or
-   the Image Optimization API. Before production promotion, check for official
+   no available fix for either chain. On 2026-08-06 TravleBuddy did not use
+   `next/image` or the Image Optimization API; it does now. Before production promotion, check for official
    patched Prisma and Next.js releases, update only through supported versions,
    rerun this entire section, and retain the audit output. Do not force
    unsupported transitive overrides.
@@ -404,40 +289,9 @@ in the unstyled semantic UI.
 
 ## 7. Package the portfolio evidence
 
-Use `docs/demo/adaptive-planning-demo.md` and
-`docs/demo/evidence-template.md`.
+> **Removed on 2026-11-18.** The demonstration in `docs/demo/` belongs to the earlier planner and can no longer be run. The portfolio recording is part of Milestone 8 of the [roadmap](roadmap.md).
 
-1. Capture desktop and mobile screenshots of:
-   - Feedback reason selection.
-   - Persisted job phases.
-   - Preference delta and explanation.
-   - Targeted day replacement.
-   - Itinerary version history.
-   - Retry/dead-letter/superseded states where demonstrated.
-
-2. Record a 60-90 second video:
-   - Submit `TOO_EXPENSIVE` feedback.
-   - Show the worker processing it.
-   - Show the targeted replacement and reload persistence.
-   - Stop a worker and show lease recovery.
-   - Mutate the trip during an older job and show supersession.
-
-3. Record measured values only:
-
-   ```text
-   queue wait:       p50 / p95 / max
-   execution time:   p50 / p95 / max
-   recovery time:    observed lease expiry to new claim
-   sample count:     at least 20 warm samples for percentile claims
-   worker count:     recorded local process count
-   provider mode:    mock or explicitly authorized live
-   exact commit:     <ReleaseCommit>
-   ```
-
-4. Do not infer throughput or reliability from one demo. Do not put a metric on
-   a resume until its raw evidence, sample method, and exact commit are saved.
-5. Resume bullets may accurately state the implemented mechanisms without
-   metrics. Add measured improvements only after the evidence above exists.
+Record measured values only, and do not put a metric on a resume until its raw evidence, sample method and exact commit are saved.
 
 ## Completion checklist
 
@@ -445,10 +299,7 @@ The external handoff is complete only when:
 
 - QA and production database identities are proven distinct.
 - The protected migration receipt is clean at the exact migration head.
-- Vercel deploys the passing commit and the local worker runs that exact commit.
-- OAuth and Places configuration are restricted and secret.
-- The local-worker journey, durable pending/restart behavior, real-PostgreSQL
-  recovery/concurrency tests, and stale-result demonstration pass.
-- Figma changes preserve behavior and accessibility.
+- Vercel deploys the passing commit.
+- OAuth configuration and every key are restricted and secret.
 - The release auditor returns `PASS`.
 - Portfolio evidence names the exact commit and contains no invented metrics.

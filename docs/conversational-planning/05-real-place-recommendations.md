@@ -5,6 +5,8 @@ Authority: Primary recommendation-provider integration intent
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [preceding stage](04-live-itinerary-scheduling.md)
 Last reviewed: 2026-08-09
 
+> Note (2026-12-29): engineering reference only, superseded as a delivery plan on 2026-11-12 ([pack index](README.md)).
+
 ## Goal
 
 Reuse and extend the implemented Google/mock `PlaceProvider` boundary from adaptive replacement into the primary conversational recommendation flow while preserving deterministic scoring, persistence, feedback, and mock fallback behavior.

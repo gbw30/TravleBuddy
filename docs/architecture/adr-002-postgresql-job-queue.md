@@ -3,6 +3,8 @@
 Status: accepted  
 Date: 2026-07-26
 
+Note (2026-12-29): the job queue, the worker and their tables were removed with the earlier planner on 2026-11-18. Nothing in the product runs in the background now.
+
 ## Context
 
 Feedback processing must survive browser closure, API restarts, provider

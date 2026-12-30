@@ -3,7 +3,7 @@
 Status: operational
 Authority: Google OAuth and Auth.js configuration guidance
 Related: [Knowledge map](README.md), [operating constraints](operating-constraints.md), [developer finish guide](developer-finish-guide.md)
-Last reviewed: 2026-08-09
+Last reviewed: 2026-12-29
 
 TravleBuddy currently uses Auth.js / NextAuth with Google OAuth.
 
@@ -22,14 +22,14 @@ For this project:
 - ORM: Prisma
 - App framework: Next.js App Router
 - Deployment: Vercel
-- Protected app area: dashboard, trips, profile, itinerary, export, recommendation actions
+- Protected app area: `/home`, `/trips`, `/profile` and `/api/v1`
 
-The project uses the Auth.js v5-style API through `next-auth@5.0.0-beta.31`.
+The project uses the Auth.js v5-style API through `next-auth@5.0.0-beta.32`.
 
 The installed package set is:
 
 ```bash
-npm install next-auth@5.0.0-beta.31 @auth/prisma-adapter @prisma/client
+npm install next-auth@5.0.0-beta.32 @auth/prisma-adapter @prisma/client
 ```
 
 Legacy aliases remain local migration aids; new deployments should use `AUTH_*`.
@@ -132,254 +132,43 @@ https://your-production-domain.com/api/auth/callback/google
 
 # 5. Prisma Auth Models
 
-The Prisma schema needs the Auth.js models so users, OAuth accounts, sessions, and verification tokens can persist in Neon.
-
-Add these models to `prisma/schema.prisma` before creating migrations:
-
-```prisma
-model Account {
-  id                String  @id @default(dbgenerated("(gen_random_uuid())::text"))
-  userId            String  @map("user_id")
-  type              String
-  provider          String
-  providerAccountId String  @map("provider_account_id")
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String? @db.Text
-  session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-  @@map("accounts")
-}
-
-model Session {
-  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  sessionToken String   @unique @map("session_token")
-  userId       String   @map("user_id")
-  expires      DateTime
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("sessions")
-}
-
-model User {
-  id            String    @id @default(dbgenerated("(gen_random_uuid())::text"))
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime? @map("email_verified")
-  image         String?
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
-
-  accounts Account[]
-  sessions Session[]
-  trips    Trip[]
-
-  @@map("users")
-}
-
-model VerificationToken {
-  identifier String
-  token      String
-  expires    DateTime
-
-  @@unique([identifier, token])
-  @@map("verification_tokens")
-}
-```
-
-When the `Trip` model is added, relate it to `User`:
-
-```prisma
-model Trip {
-  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  userId      String   @map("user_id")
-  destination String
-  startDate   DateTime @map("start_date")
-  endDate     DateTime @map("end_date")
-  budget      Decimal?
-  status      String
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("trips")
-}
-```
-
-Then run:
-
-```bash
-npx prisma migrate dev --name add_auth
-npm run prisma:generate
-```
+`prisma/schema.prisma` already holds `User`, `Account`, `Session` and `VerificationToken`. Schema changes follow [the Neon setup guide](neon-env-setup.md); do not use `prisma migrate dev`.
 
 ---
 
 # 6. Prisma Client
 
-Create or update `src/lib/db.ts` so app code can use Prisma:
-
-```ts
-import { PrismaClient } from "@/generated/prisma/client";
-
-const globalForPrisma = globalThis as unknown as {
-  prisma?: PrismaClient;
-};
-
-export const db = globalForPrisma.prisma ?? new PrismaClient();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db;
-}
-```
-
-If Prisma requires a driver adapter for the generated client in this project, install and configure the Postgres adapter according to the Prisma setup being used.
+`src/lib/db.ts` creates the client with the PostgreSQL driver adapter and connection and query time limits.
 
 ---
 
 # 7. Auth Config
 
-Create or update `src/lib/auth.ts`:
-
-```ts
-import NextAuth from "next-auth";
-import Google from "next-auth/providers/google";
-import { PrismaAdapter } from "@auth/prisma-adapter";
-import { db } from "@/lib/db";
-
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(db),
-  providers: [Google],
-  pages: {
-    signIn: "/login",
-  },
-  callbacks: {
-    session({ session, user }) {
-      if (session.user) {
-        session.user.id = user.id;
-      }
-
-      return session;
-    },
-  },
-});
-```
+`src/lib/auth.ts` holds the configuration: the Prisma adapter, Google (and the development sign-in below), `/login` as the sign-in page, and JWT sessions. The `jwt` and `session` callbacks put the user ID on the session.
 
 ---
 
 # 8. Auth Route Handler
 
-Create:
-
-```text
-src/app/api/auth/[...nextauth]/route.ts
-```
-
-Add:
-
-```ts
-import { handlers } from "@/lib/auth";
-
-export const { GET, POST } = handlers;
-```
-
-Next.js App Router route handlers export HTTP methods like `GET` and `POST`.
+`src/app/api/auth/[...nextauth]/route.ts` serves Auth.js. Sign-in requests from a device without a session are counted against the fair-use limit ([HTTP API](api/v1.md#fair-use)).
 
 ---
 
 # 9. Protect Routes
 
-Since this project uses Next.js 16, use `proxy.ts` instead of `middleware.ts`.
-
-Create:
-
-```text
-src/proxy.ts
-```
-
-Add:
-
-```ts
-export { auth as proxy } from "@/lib/auth";
-
-export const config = {
-  matcher: [
-    "/dashboard/:path*",
-    "/trips/:path*",
-    "/profile/:path*",
-    "/api/recommendations/:path*",
-    "/api/itinerary/:path*",
-    "/api/export/:path*",
-  ],
-};
-```
-
-For finer authorization, still check ownership inside queries, Server Actions, and Route Handlers.
+Since this project uses Next.js 16, it uses `src/proxy.ts` instead of `middleware.ts`. It matches `/login`, `/home`, `/profile`, `/trips` and `/api/v1`; the rules are in `src/lib/auth-routes.ts`. The proxy does not replace ownership checks.
 
 ---
 
 # 10. Enforce Trip Ownership
 
-Any trip query should use the session user ID.
-
-Example:
-
-```ts
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-
-export async function getTrip(tripId: string) {
-  const session = await auth();
-
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
-
-  return db.trip.findFirst({
-    where: {
-      id: tripId,
-      userId: session.user.id,
-    },
-  });
-}
-```
-
-That matches the project requirement: users may only access trips where `trip.userId === session.user.id`.
+Every trip query takes the session's user ID and is made by the service that owns the table ([service borders](architecture/service-borders.md)). Users may only access trips where `trip.userId === session.user.id`; another traveller's trip answers 404.
 
 ---
 
 # 11. Type the Session User ID
 
-Create:
-
-```text
-src/types/next-auth.d.ts
-```
-
-Add:
-
-```ts
-import "next-auth";
-
-declare module "next-auth" {
-  interface Session {
-    user: {
-      id: string;
-      name?: string | null;
-      email?: string | null;
-      image?: string | null;
-    };
-  }
-}
-```
+`src/types/next-auth.d.ts` adds `id` to the session user and to the JWT.
 
 ---
 
@@ -401,7 +190,7 @@ Next.js calls `src/instrumentation.ts` once per server instance. On Node.js it e
 Open:
 
 ```text
-http://localhost:3000/api/auth/signin
+http://localhost:3000/login
 ```
 
 You should see the Google sign-in option.
@@ -427,13 +216,9 @@ Add production Google OAuth redirect URI:
 https://your-production-domain.com/api/auth/callback/google
 ```
 
-Before deploying production database changes:
+Production database changes are applied before the merge to `main`, after approval, as [the Neon setup guide](neon-env-setup.md) describes (`DB_TARGET=prod npx prisma migrate deploy`).
 
-```bash
-npm run db:deploy
-```
-
-For QA, do not run this command from report-only verification. Use the protected `QA - Protected Migrations` workflow documented in `qa/README.md`; it validates exact Git/database/migration identity and never auto-rolls back. For deployment-protected Vercel QA, store `VERCEL_AUTOMATION_BYPASS_SECRET` in the protected GitHub environment. Playwright sends it only as Vercel protection headers and does not log it.
+For QA, do not run migrations from report-only verification. Use the protected `QA - Protected Migrations` workflow documented in `qa/README.md`; it validates exact Git/database/migration identity and never auto-rolls back. For deployment-protected Vercel QA, store `VERCEL_AUTOMATION_BYPASS_SECRET` in the protected GitHub environment. Playwright sends it only as Vercel protection headers and does not log it.
 
 ## Signing in without Google during local development
 

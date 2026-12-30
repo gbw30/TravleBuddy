@@ -4,7 +4,7 @@ Status: canonical-target
 Authority: Why TravleBuddy exists, who it is for, and what the experience must feel like
 Supersedes: The compatibility pointer formerly at this path and the vision section of the [August 2026 target requirements](history/target-requirements-2026-08.md)
 Related: [Product requirements document](prd.md), [requirements catalogue](requirements.md), [roadmap](roadmap.md), [current implementation](status/current-implementation.md)
-Last reviewed: 2026-11-12
+Last reviewed: 2026-12-29
 
 This document says why the product exists and what it must feel like. The [PRD](prd.md) describes the behaviour in detail. The [requirements catalogue](requirements.md) lists what a builder tests against. None of the three claims that anything is built; see [current implementation](status/current-implementation.md) for that.
 
@@ -30,7 +30,7 @@ If the product does not deliver the first three, there is no reason for it to ex
 
 ## 4. The experience
 
-1. You sign in and land on **Home**, which shows your trips and a button to start a new one.
+1. Before you sign in, the **landing page** shows you a day of travel being planned as you scroll. You then sign in and land on **Home**, which leads with the trip you are planning and a button to start a new one.
 2. You **start a trip** by saying whether you already hold flight or train tickets, then choose how to plan.
 3. In **Guided planning**, the agent first confirms the facts (where, when, who, budget, what is already booked), then gets to know your taste for this trip.
 4. As soon as it knows enough about one topic, it **proposes three places for a specific slot**: "For lunch on Day 2 at 12:30, I suggest these." Each is a postcard. Flip it to read why it suits you.
@@ -60,8 +60,10 @@ The agreed direction is **clean and premium with a travel-keepsake character**:
 - Booked items as ticket stubs.
 - A passport-style stamp marking each day, and later each finished trip.
 - A calm, spacious layout. The keepsakes are the objects you handle, not decoration covering the page.
+- Made by hand, not generated: few highlighted words, real photographs, and motion that belongs to the thing that moves. Calm must not mean bland.
+- On the landing page the paper lies on a painted sky that goes from morning to night, and a plane flies the whole page.
 
-The reference mockup is [design/planning-screen-mockup.html](design/planning-screen-mockup.html). The PRD's [design section](prd.md#15-visual-and-interaction-design) holds the detail.
+The reference mockup is [design/planning-screen-mockup.html](design/planning-screen-mockup.html). The PRD's [design section](prd.md#15-visual-and-interaction-design) holds the detail, and the [design principles](design/principles.md) say how to judge a screen.
 
 ## 7. Stages
 

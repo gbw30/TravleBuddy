@@ -4,7 +4,7 @@ Status: canonical-target
 Authority: Numbered, testable requirements for the target product. Wins over the PRD and the vision where they disagree
 Supersedes: [Target requirements of August 2026](history/target-requirements-2026-08.md) and its `TB-FR-01` to `TB-FR-35` identifiers, which are retired
 Related: [Product vision](product-vision.md), [PRD](prd.md), [roadmap](roadmap.md), [architecture](architecture/README.md), [current implementation](status/current-implementation.md)
-Last reviewed: 2026-11-12
+Last reviewed: 2026-12-29
 
 ## 1. Authority and interpretation
 
@@ -25,20 +25,23 @@ Last reviewed: 2026-11-12
 | TB-HOM-03 | A traveller can rename, archive and delete a trip. Delete requires confirmation.                                                              |
 | TB-HOM-04 | With no trips, Home shows a welcome and a way to start a trip.                                                                                |
 | TB-HOM-05 | A trip is planning until the traveller marks its plan finished, then upcoming until its last day, then past. A finished plan can be reopened. |
+| TB-HOM-06 | The trip being planned leads Home, ahead of the traveller's other trips. Trips started and left empty are folded away as drafts.              |
+| TB-HOM-07 | A traveller with no started trip sees on Home what a started trip looks like, labelled as a sample, next to the way to start one.             |
 
 ## 3. Starting a trip and trip facts (PRD 5, 7.2)
 
-| ID        | Requirement                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| TB-STA-01 | Starting a trip asks whether the traveller already holds flight or train tickets.                                                           |
-| TB-STA-02 | Entered tickets record type, origin, destination, departure and arrival date and time, and an optional reference.                           |
-| TB-STA-03 | Entered tickets become fixed commitments and set the trip's dates and cities.                                                               |
-| TB-STA-04 | The traveller chooses Guided planning or Quick plan. The start screen can take further choices later.                                       |
-| TB-FAC-01 | A trip stores ordered cities with nights in each, dates or a length with a rough time of year, travellers including children, and a budget. |
-| TB-FAC-02 | A trip stores how firm its dates and its budget are.                                                                                        |
-| TB-FAC-03 | A trip stores its purpose.                                                                                                                  |
-| TB-FAC-04 | A trip can cover several cities, and the plan shows the travel between them.                                                                |
-| TB-FAC-05 | A destination can be any city the place provider knows. There is no fixed list of cities.                                                   |
+| ID        | Requirement                                                                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TB-STA-01 | Starting a trip asks whether the traveller already holds flight or train tickets.                                                                                     |
+| TB-STA-02 | Entered tickets record type, origin, destination, departure and arrival date and time, and an optional reference.                                                     |
+| TB-STA-03 | Entered tickets become fixed commitments and set the trip's dates and cities.                                                                                         |
+| TB-STA-04 | The traveller chooses Guided planning or Quick plan. The start screen can take further choices later.                                                                 |
+| TB-FAC-01 | A trip stores ordered cities with nights in each, dates or a length with a rough time of year, travellers including children, and a budget.                           |
+| TB-FAC-02 | A trip stores how firm its dates and its budget are.                                                                                                                  |
+| TB-FAC-03 | A trip stores its purpose.                                                                                                                                            |
+| TB-FAC-04 | A trip can cover several cities, and the plan shows the travel between them.                                                                                          |
+| TB-FAC-05 | A destination can be any city the place provider knows. There is no fixed list of cities.                                                                             |
+| TB-FAC-06 | The trip page edits a trip's facts in one drawer. Which cities, a length without dates, and how firm the dates and the budget are, are edited in the trip brief only. |
 
 ## 4. Fixed commitments (PRD 10)
 
@@ -181,19 +184,36 @@ Last reviewed: 2026-11-12
 | TB-TRU-05 | Unknown place facts are shown as unknown. Estimated costs and visit lengths are labelled as estimates.                 |
 | TB-TRU-06 | When a provider is unavailable, the agent says so, keeps the current plan and does not show made-up results.           |
 
-## 12. Design and accessibility (PRD 15)
+## 12. Design, accessibility and the landing page (PRD 15)
 
-| ID        | Requirement                                                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| TB-DSN-01 | The interface follows the keepsake direction: paper background, serif type, postcard cards, ticket-stub bookings, day stamps. |
-| TB-DSN-02 | A card flips on click, and a picked card visibly moves to its slot.                                                           |
-| TB-DSN-03 | Motion respects the device's reduced-motion setting.                                                                          |
-| TB-DSN-04 | Every screen is usable on a phone browser.                                                                                    |
-| TB-DSN-05 | Every action can be performed with a keyboard.                                                                                |
-| TB-DSN-06 | Text meets WCAG AA contrast, and no information is carried by colour alone.                                                   |
-| TB-DSN-07 | Cards, stamps and ticket stubs expose text equivalents to screen readers.                                                     |
-| TB-DSN-08 | A clickable prototype of the main screens is approved by the product owner before the full interface is built.                |
-| TB-DSN-09 | Cards and the closer look are presentable when a place has no photo, price level or rating.                                   |
+| ID        | Requirement                                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TB-DSN-01 | The interface follows the keepsake direction: paper background, serif type, postcard cards, ticket-stub bookings, day stamps. On the landing page the paper lies on a painted sky. |
+| TB-DSN-02 | A card flips on click, and a picked card visibly moves to its slot.                                                                                                                |
+| TB-DSN-03 | Motion respects the device's reduced-motion setting.                                                                                                                               |
+| TB-DSN-04 | Every screen is usable on a phone browser.                                                                                                                                         |
+| TB-DSN-05 | Every action can be performed with a keyboard.                                                                                                                                     |
+| TB-DSN-06 | Text meets WCAG AA contrast, and no information is carried by colour alone.                                                                                                        |
+| TB-DSN-07 | Cards, stamps and ticket stubs expose text equivalents to screen readers.                                                                                                          |
+| TB-DSN-08 | A clickable prototype of the main screens is approved by the product owner before the full interface is built.                                                                     |
+| TB-DSN-09 | Cards and the closer look are presentable when a place has no photo, price level or rating.                                                                                        |
+| TB-DSN-10 | Few words on a screen are highlighted by italics or the accent colour, and highlighting never becomes a pattern repeated from heading to heading.                                  |
+| TB-DSN-11 | Sample content shown to a visitor or a traveller is labelled as a sample.                                                                                                          |
+| TB-DSN-12 | A new look for a screen is approved by the product owner as a mockup before it is built.                                                                                           |
+
+### The landing page (PRD 15.6)
+
+| ID        | Requirement                                                                                                                                                             |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TB-LND-01 | A signed-out visitor sees what the product does as a story told by scrolling: a sky that goes from morning to night, and a plane that flies the whole page.             |
+| TB-LND-02 | The page never takes over the scrolling. Each scene stays put for longer than a flick of a trackpad, and its movements ease after the scroll.                           |
+| TB-LND-03 | Every scene arrives finished from the server. With reduced motion, without script, in a window too small for the story and on paper, the page is complete and readable. |
+| TB-LND-04 | What moves by itself comes to rest within five seconds of the visitor's last scroll.                                                                                    |
+| TB-LND-05 | Text never lies directly on a photograph, and text over the painted sky meets TB-DSN-06 at every point of the story.                                                    |
+| TB-LND-06 | The main way to sign in stands under the headline, with a smaller one at the top right.                                                                                 |
+| TB-LND-07 | The page claims only what the product does today. What is planned stands under "Features coming soon" and names only what this catalogue plans.                         |
+| TB-LND-08 | Turning or resizing the window, zooming, and switching motion on or off keep the visitor's place.                                                                       |
+| TB-LND-09 | Every photograph names its author and licence.                                                                                                                          |
 
 ## 13. System (PRD 16, 17; [ADR-008](architecture/adr-008-modular-services-in-one-deployment.md))
 

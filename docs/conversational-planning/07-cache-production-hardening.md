@@ -5,6 +5,8 @@ Authority: Evidence-gated cache and production-hardening intent
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [preceding stage](06-interaction-performance.md), [job queue ADR](../architecture/adr-002-postgresql-job-queue.md)
 Last reviewed: 2026-08-09
 
+> Note (2026-12-29): engineering reference only, superseded as a delivery plan on 2026-11-12 ([pack index](README.md)).
+
 ## Goal
 
 Make the prototype resilient in preview and production. Reuse the implemented PostgreSQL queue for durable asynchronous work. Add optional cache-aside behavior only where measurements justify it, then add rate limits, timeouts, failure recovery, observability, and end-to-end release gates.
