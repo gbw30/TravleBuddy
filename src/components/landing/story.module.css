@@ -1,54 +1,76 @@
-/* The landing page's scroll story, from the mockup approved on 2026-12-27.
+/* The landing page's scroll story, from the Keepsake pitch approved on 2026-12-28.
 
    1. The finished page. The server sends every scene finished, and this is
       all there is with reduced motion, in a window too small for a scene, on
       paper, and without the script. Nothing here knows about scrolling.
    2. Room to play. A scene is taller than the window and its stage stays put.
-      Every movement is worked out from two numbers the engine writes on the
-      scene: --p, how far it has played, and --arrived, how far it has come
-      into view. Until the engine runs they say "finished".
+      Every movement is worked out from one number the engine writes on what
+      moves: --p, how far the scene has played. Until the engine runs it says
+      "finished".
    3. Playing. The sky, the plane, and what the engine has yet to switch on. */
 
 /* ---------- 1. The finished page ---------- */
 
 .story {
-  /* One left and right edge for everything, 96rem apart at most. */
-  --margin: max(7vw, 1.25rem, (100vw - 96rem) / 2);
-  --plane: clamp(4.4rem, 6.4vw, 6rem);
+  /* Every scene is drawn in this unit, so it always fits the window: 82 of
+     them across, and 50 or so from top to bottom. */
+  --u: clamp(9px, min(1.111vw, 1.975svh), 24px);
+  --across: 82;
+  --side: max(1.25rem, calc(50% - var(--across) / 2 * var(--u)));
+  --plane: calc(var(--u) * 5.5);
+  /* Type stops shrinking at a size that can be read. */
+  --small: max(calc(var(--u) * 1.08), 0.75rem);
+  --text: max(calc(var(--u) * 1.2), 0.8125rem);
+  --large: max(calc(var(--u) * 1.35), 0.9375rem);
   --fg: var(--color-ink);
-  --accent: var(--color-terracotta);
-  /* Scenes are drawn in em and grow with the window; type stops at a size
-     that can be read. */
-  --small: max(0.76em, 0.75rem);
-  --text: max(0.9em, 0.8125rem);
-  --line: rgb(29 26 22 / 0.14);
+  --navy: #24406b;
+  --plum: #6b3355;
+  --green: #3d6440;
+  --teal: #1f5d66;
+  --wood: rgb(60 34 12 / 0.34);
   --shade:
-    0 0.7em 1.6em -0.7em rgb(29 26 22 / 0.3),
-    0 2.2em 4em -2.2em rgb(29 26 22 / 0.3);
+    0 0.15em 0.2em rgb(60 34 12 / 0.14), 0 1.3em 1.7em -0.7em var(--wood),
+    0 3em 3.5em -2em var(--wood);
   flex: 1;
+  font-size: var(--text);
 }
 .story em {
-  color: var(--accent);
+  color: var(--color-terracotta);
 }
 .story i {
   font-style: normal;
+}
+.title,
+.headline,
+.ask,
+.name,
+.time,
+.what b,
+.why,
+.clash,
+.tag h3,
+.brief,
+.panel h3,
+.passport li {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
 }
 
 .page {
   position: relative;
   overflow-x: clip;
 }
-
 .header {
-  position: absolute;
+  position: relative;
   z-index: 40;
-  inset: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem 1rem;
-  padding: 0.85rem var(--margin);
+  padding: 0.85rem var(--side);
+  background: var(--grain), var(--from);
 }
 .nav {
   display: flex;
@@ -58,7 +80,6 @@
 .nav .navLink {
   color: inherit;
 }
-
 .ghost {
   background: none;
   color: inherit;
@@ -67,6 +88,19 @@
 .primary {
   background: var(--color-terracotta);
   color: var(--color-card);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: calc(var(--u) * 2);
+}
+.actions > a {
+  /* Room for the focus ring where the page scrolls to one. */
+  scroll-margin: 1rem;
+  height: max(calc(var(--u) * 3.3), 3.25rem);
+  padding-inline: 1.6em;
+  font-size: max(calc(var(--u) * 1.05), 0.9375rem);
 }
 @media (hover: hover) {
   .ghost:hover {
@@ -80,312 +114,316 @@
     text-underline-offset: 4px;
   }
   .onSky:hover {
-    color: var(--accent);
+    color: var(--color-terracotta-light);
   }
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
 }
 
 /* One day of travel from top to bottom, each scene taking up the sky where
    the one before it stopped. */
 .scene {
-  --cloud: 0.8;
-  --glow: linear-gradient(transparent, transparent);
   position: relative;
+  background: var(--grain), linear-gradient(var(--from), var(--to));
   color: var(--fg);
-  background:
-    radial-gradient(
-        closest-side,
-        rgb(255 255 255 / var(--cloud)),
-        transparent
-      ) -6%
-      12% / 46vw 9rem no-repeat,
-    radial-gradient(closest-side, rgb(255 255 255 / var(--cloud)), transparent)
-      104% 72% / 54vw 11rem no-repeat,
-    var(--glow),
-    var(--grain),
-    linear-gradient(var(--from), var(--to));
-}
-.opening .stage {
-  padding-top: 7rem;
-}
-.opening {
-  --from: var(--color-paper);
-  --to: color-mix(in srgb, var(--color-paper), var(--color-haze));
-}
-.asks {
-  --from: color-mix(in srgb, var(--color-paper), var(--color-haze));
-  --to: var(--color-haze);
-}
-.places {
-  --from: var(--color-haze);
-  --to: color-mix(in srgb, var(--color-paper) 40%, var(--color-haze));
-}
-.booked {
-  --from: color-mix(in srgb, var(--color-paper) 40%, var(--color-haze));
-  --to: var(--color-paper);
-}
-.days {
-  --from: var(--color-paper);
-  --to: var(--color-paper);
-  --glow: radial-gradient(
-    60% 45% at 74% 32%,
-    rgb(226 160 124 / 0.36),
-    rgb(226 160 124 / 0) 70%
-  );
 }
 /* From the photograph on it is evening: light type on a dark sky. */
-.photo,
 .memory,
 .quick,
 .soon,
 .start {
   --fg: var(--color-paper);
-  --accent: var(--color-terracotta-light);
   --focus: var(--color-terracotta-light);
-  --cloud: 0.05;
 }
-.memory {
-  --from: var(--color-dusk);
-  --to: color-mix(in srgb, var(--color-night) 20%, var(--color-dusk));
-}
-.quick {
-  --from: color-mix(in srgb, var(--color-night) 20%, var(--color-dusk));
-  --to: color-mix(in srgb, var(--color-night) 80%, var(--color-dusk));
-}
-.soon {
-  --from: color-mix(in srgb, var(--color-night) 80%, var(--color-dusk));
-  --to: color-mix(in srgb, var(--color-night) 90%, var(--color-dusk));
-}
-.start {
-  --from: color-mix(in srgb, var(--color-night) 90%, var(--color-dusk));
-  --to: var(--color-night);
-}
-
 .stage {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: clamp(4rem, 11vh, 7rem) var(--margin);
+  display: grid;
+  align-content: safe center;
+  padding: calc(var(--u) * 6) var(--side);
+  overflow: clip;
 }
-.head {
+.opening .stage {
+  padding-top: calc(var(--u) * 3.5);
+}
+.fit {
   position: relative;
-  z-index: 6;
-  max-width: 62rem;
-  margin-inline: auto;
-  text-align: center;
-}
-.head .lead {
-  text-wrap: balance;
+  min-width: 0;
 }
 .title,
-.headline,
-.caption {
+.headline {
   font-variation-settings: "opsz" 144;
   letter-spacing: -0.022em;
+  line-height: 1.02;
   text-wrap: balance;
 }
 .title {
-  font-size: clamp(2.7rem, 6.2vw, 6.25rem);
-  line-height: 0.98;
+  font-size: calc(var(--u) * 7.2);
 }
 .headline {
-  font-size: clamp(2.1rem, 5.4vw, 6rem);
-  line-height: 1.02;
-}
-.word {
-  display: inline-block;
+  font-size: calc(var(--u) * 4.7);
 }
 .lead {
-  max-width: 35rem;
-  margin: 1rem auto 0;
-  font-size: clamp(1rem, 1.3vw, 1.2rem);
-  color: color-mix(in srgb, var(--fg) 80%, transparent);
+  margin-top: calc(var(--u) * 1.5);
+  font-size: var(--large);
+  line-height: 1.48;
   text-wrap: pretty;
 }
-.zone {
-  margin-top: 3rem;
-}
-.rig {
-  position: relative;
-  margin-inline: auto;
-  font-size: clamp(1rem, 1.35vw, 1.25rem);
-}
-.card {
-  --focus: var(--color-terracotta);
-  position: relative;
-  border-radius: 0.6em;
-  background: var(--color-card);
-  color: var(--color-ink);
-  box-shadow:
-    0 1px 0 rgb(29 26 22 / 0.05),
-    var(--shade);
+:is(.asks, .places, .soon) .head {
+  margin-bottom: calc(var(--u) * 4.2);
+  text-align: center;
 }
 
-/* A ticket stub: card stock with one thin band of the accent. */
-.ticket {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 1.2em;
-  padding: 1.05em 1.3em 1.05em 1.7em;
-  border-radius: 0.5em;
-  background: var(--color-card);
+.paper {
+  background: var(--grain), var(--color-card);
+  color: var(--color-ink);
   box-shadow: var(--shade);
 }
-.ticket::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0.34em;
-  border-radius: 0.5em 0 0 0.5em;
-  background: var(--color-terracotta);
+.meta {
+  font-size: var(--text);
+  color: #665b4d;
 }
-.time {
-  font: 500 1.75em/1 var(--font-mono);
-  letter-spacing: -0.02em;
+/* Pressed in ink, a little askew. */
+.stamp,
+.round,
+.passport li {
+  color: var(--ink, var(--color-stamp));
+  border: calc(var(--u) * 0.2) solid;
+  filter: url(#story-ink);
+  rotate: var(--askew, -6deg);
 }
-.what {
-  display: block;
-  font: 400 max(1.3em, 0.8125rem) / 1.15 var(--font-serif);
-  text-wrap: balance;
+.stamp {
+  padding: 0.25em 0.75em;
+  border-radius: 0.4em;
+  font-size: var(--small);
+  font-weight: 640;
+  line-height: 1.15;
 }
-.note {
-  display: block;
-  margin-top: 0.3em;
-  font: 400 var(--small) / 1.4 var(--font-mono);
-  color: var(--color-muted);
-}
-.mark {
-  padding: 0.22em 0.55em;
-  border: 0.16em solid;
-  border-radius: 0.3em;
-  font: 500 var(--small) / 1.3 var(--font-mono);
-  letter-spacing: 0.14em;
-  color: var(--color-stamp);
-  rotate: -6deg;
-}
-.postmark,
-.dayStamp {
+.round {
   display: grid;
   place-content: center;
+  width: calc(var(--u) * 8.8);
+  height: calc(var(--u) * 8.8);
   border-radius: 50%;
-  outline: 1px solid;
-  letter-spacing: 0.12em;
+  outline: calc(var(--u) * 0.12) solid;
+  outline-offset: calc(var(--u) * -0.65);
+  font-size: var(--small);
+  font-weight: 640;
+  line-height: 1.15;
   text-align: center;
-  color: var(--color-stamp);
-}
-.postmark {
-  position: absolute;
-  width: 6.4rem;
-  height: 6.4rem;
-  border: 2px solid;
-  outline-offset: -7px;
-  font: 500 0.8rem/1.25 var(--font-mono);
-  rotate: 12deg;
 }
 
-/* The opening. */
-.hero {
-  display: grid;
-  grid-template-columns: 1fr 1.08fr;
-  align-items: center;
-  gap: clamp(2rem, 5vw, 5rem);
+/* A ticket with a coloured stub and torn edges. */
+.ticket {
+  --stub: calc(var(--u) * 9.6);
+  --tear: calc(var(--u) * 1.23) repeat-y;
+  filter: drop-shadow(0 0.15em 0.15em rgb(60 34 12 / 0.2))
+    drop-shadow(0 1.1em 1em rgb(60 34 12 / 0.24));
 }
-.hero .lead,
-.pair .lead {
-  margin-left: 0;
-}
-.picture {
+.ticket > div {
   position: relative;
+  display: grid;
+  grid-template-columns: var(--stub) 1fr auto auto;
+  align-items: center;
+  min-height: calc(var(--u) * 8.6);
+  background:
+    linear-gradient(
+      90deg,
+      var(--stock, var(--color-terracotta)) var(--stub),
+      transparent 0
+    ),
+    var(--grain), var(--color-card);
+  color: var(--color-ink);
+  mask:
+    radial-gradient(
+        circle calc(var(--u) * 0.42) at 0 50%,
+        transparent 96%,
+        #000
+      )
+      0 0 / 51% var(--tear),
+    radial-gradient(
+        circle calc(var(--u) * 0.42) at 100% 50%,
+        transparent 96%,
+        #000
+      )
+      100% 0 / 51% var(--tear);
 }
-.frame {
-  aspect-ratio: 3 / 2;
-  overflow: hidden;
-  border-radius: 0.6rem;
-  box-shadow:
-    0 1.2rem 2.6rem -1.2rem rgb(29 26 22 / 0.45),
-    0 3rem 5rem -3rem rgb(29 26 22 / 0.4);
+.ticket > div::after {
+  content: "";
+  position: absolute;
+  inset: 0.4em auto 0.4em calc(var(--stub) - 0.1em);
+  border-left: 0.16em dotted var(--color-card);
 }
-.frame img,
-.bleed img {
+.ticket .time {
+  color: var(--color-card);
+  font-size: calc(var(--u) * 2.7);
+  text-align: center;
+}
+.time {
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.what {
+  padding: 0.5em calc(var(--u) * 1.7);
+  color: #665b4d;
+}
+.what b {
+  display: block;
+  font-size: max(calc(var(--u) * 1.9), 1rem);
+  line-height: 1.12;
+  color: var(--color-ink);
+}
+.ticket .stamp {
+  margin-right: calc(var(--u) * 1.5);
+}
+
+/* The opening: a headline, and a pile of prints with a ticket on it. */
+.opening .fit {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 37) calc(var(--u) * 45);
+  align-items: center;
+}
+.greeting {
+  position: relative;
+  z-index: 1;
+}
+.title {
+  width: calc(var(--u) * 39);
+}
+.greeting .lead {
+  width: calc(var(--u) * 31.5);
+}
+.pile {
+  /* The pile's own unit: a low, upright window has a smaller one. */
+  --v: var(--u);
+  position: relative;
+  height: calc(var(--v) * 38);
+}
+.print {
+  position: absolute;
+  top: calc(var(--v) * var(--y));
+  left: calc(var(--v) * var(--x));
+  width: calc(var(--v) * var(--w));
+  height: calc(var(--v) * var(--h));
+  padding: calc(var(--v) * 0.8);
+  border-radius: 0.25em;
+  transform: rotate(var(--lie));
+}
+.print img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.credit {
-  margin-top: 0.6rem;
-  font-size: 0.75rem;
-  text-align: right;
-  color: color-mix(in srgb, var(--fg) 75%, transparent);
+.print:nth-child(1) {
+  --x: 19;
+  --y: -1.5;
+  --w: 25;
+  --h: 19;
+  --lie: 7deg;
 }
-.picture .postmark {
-  top: -2.3rem;
-  right: -1.6rem;
-  background: rgb(244 238 227 / 0.86);
+.print:nth-child(2) {
+  --x: 21;
+  --y: 19;
+  --w: 23;
+  --h: 17.5;
+  --lie: -6deg;
+}
+.print:nth-child(3) {
+  --x: 2;
+  --y: 2.5;
+  --w: 37;
+  --h: 27.5;
+  --lie: -2deg;
+}
+.postmark {
+  --askew: 12deg;
+  position: absolute;
+  top: calc(var(--v) * -0.5);
+  left: calc(var(--v) * 32.5);
+  background: rgb(255 250 238 / 0.9);
 }
 .heroTicket {
   position: absolute;
-  bottom: 3.1rem;
-  left: -2rem;
-  grid-template-columns: auto 1fr auto auto;
-  font-size: clamp(0.78rem, 1.3vw, 0.95rem);
+  top: calc(var(--v) * 25.5);
+  left: calc(var(--u) * -3.5);
+  width: calc(var(--u) * 41);
+  transform: rotate(-1.5deg);
 }
-.pad {
+.heroTicket .ticket > div {
+  min-height: calc(var(--u) * 7.8);
+}
+.stand {
   display: grid;
   place-items: center;
   align-self: stretch;
-  width: 3.6em;
-  margin: -1.05em -1.3em -1.05em 0;
-  border-left: 1.5px dashed rgb(29 26 22 / 0.25);
+  width: calc(var(--u) * 7);
+  border-left: 0.16em dotted rgb(29 26 22 / 0.35);
 }
-/* The angle and size the plane takes off with (GROUNDED in story-engine.ts). */
+/* The angle and size the plane takes off with (PARKED in story-engine.ts). */
 .parked {
   --hull: var(--color-ink);
   --detail: var(--color-paper);
-  width: calc(var(--plane) * 0.52);
-  height: calc(var(--plane) * 0.52);
-  rotate: -14deg;
+  width: calc(var(--plane) * 0.62);
+  height: calc(var(--plane) * 0.62);
+  rotate: -12.5deg;
 }
 
-/* It asks first. */
-.askRig {
+/* It asks first: a pad of questions, and a departures board. */
+.asking {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: min(4.5em, 6.5vw);
+  justify-content: space-between;
+  padding-inline: calc(var(--u) * 3.5);
 }
-.question {
-  width: 26em;
-  padding: 2.1em 1.8em 2.3em;
-  z-index: 2;
+.pad {
+  position: relative;
+  display: grid;
+  width: calc(var(--u) * 32);
+  min-height: calc(var(--u) * 25);
+}
+.pad::before {
+  content: "";
+  position: absolute;
+  z-index: 9;
+  inset: calc(var(--u) * -0.9) calc(var(--u) * 2) auto;
+  height: calc(var(--u) * 1.9);
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--u) * 1),
+    #3a3530 calc(var(--u) * 1) calc(var(--u) * 1.35),
+    transparent calc(var(--u) * 1.35) calc(var(--u) * 2.35)
+  );
+}
+.sheet {
+  grid-area: 1 / 1;
+  padding: calc(var(--u) * 3.2) calc(var(--u) * 2.8);
+  border-radius: 0.35em;
+  rotate: -1.4deg;
 }
 .ask {
-  font: 400 2.2em/1.08 var(--font-serif);
-  letter-spacing: -0.015em;
+  display: block;
+  min-height: calc(var(--u) * 6.6);
+  margin-bottom: calc(var(--u) * 2);
+  font-size: calc(var(--u) * 3.1);
+  line-height: 1.08;
 }
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em;
-  margin-top: 1.5em;
 }
-.chipSpot {
-  position: relative;
+.chip,
+.given {
   display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.2em;
+  border-radius: 99px;
+  font-weight: 560;
+}
+.given {
+  background: var(--color-ink);
+  color: var(--color-paper);
 }
 .chip {
-  min-height: 2.75rem;
-  padding: 0 1em;
-  border-radius: 99px;
-  font-size: var(--text);
-  font-weight: 500;
-  box-shadow: inset 0 0 0 1.5px rgb(29 26 22 / 0.3);
+  box-shadow: inset 0 0 0 1.5px rgb(29 26 22 / 0.35);
   cursor: pointer;
   transition:
     background-color 150ms var(--ease-settle),
@@ -417,29 +455,34 @@
   }
 }
 .board {
+  --flap: calc(var(--u) * 3.15);
+  --flap-tall: calc(var(--u) * 4.5);
   display: grid;
-  gap: 0.45em;
-  padding: 1.3em;
-  border-radius: 0.7em;
-  font-size: min(1em, 1.45vw);
-  background: var(--color-ink);
+  gap: calc(var(--u) * 0.75);
+  padding: calc(var(--u) * 1.7);
+  border-radius: calc(var(--u) * 1);
+  background: linear-gradient(#26221e, #171411);
   box-shadow:
-    0 1.2em 2.6em -1em rgb(29 26 22 / 0.5),
-    0 3em 5em -3em rgb(29 26 22 / 0.45);
+    0 0 0 calc(var(--u) * 0.25) #3b352e,
+    0 calc(var(--u) * 2.5) calc(var(--u) * 3.5) calc(var(--u) * -1.2)
+      rgb(40 24 8 / 0.65);
 }
 .flaps {
   display: flex;
-  gap: 0.22em;
+  gap: calc(var(--flap) * 0.095);
 }
 /* A flap is four halves of a letter: two that lie flat, and two that turn
    over them, the old one falling away and the new one dropping into place. */
 .flap {
   position: relative;
-  width: 1.2em;
-  height: 1.68em;
-  font: 500 1.8em/1 var(--font-mono);
+  width: var(--flap);
+  height: var(--flap-tall);
+  font: 560 calc(var(--flap-tall) * 0.62) / 1 var(--font-mono);
   color: var(--color-paper);
   perspective: 6em;
+}
+.board > :first-child .flap {
+  color: #ffc46b;
 }
 .flap::after {
   content: "";
@@ -456,7 +499,7 @@
   inset-inline: 0;
   height: 50%;
   overflow: hidden;
-  background: #2b2723;
+  background: #35302a;
 }
 .top,
 .fold {
@@ -468,7 +511,7 @@
 .drop {
   bottom: 0;
   border-radius: 0 0 0.12em 0.12em;
-  background: #25211e;
+  background: #2b2722;
   transform-origin: 50% 0;
 }
 .fold,
@@ -481,335 +524,394 @@
   display: grid;
   place-items: center;
   height: 200%;
-  font-weight: 500;
+  font-weight: 560;
 }
 .bottom b,
 .drop b {
   top: -100%;
 }
 
-/* Up to three places. */
-.placesRig {
-  max-width: 58em;
-}
+/* Up to three places: postcards, with the reason written on the back. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2em;
+  grid-template-columns: repeat(3, calc(var(--u) * 25.2));
+  justify-content: space-between;
+}
+.dealt {
+  position: relative;
 }
 .postcard,
-.flip,
-.fly {
+.flip {
   display: block;
   width: 100%;
   height: 100%;
 }
 .flip {
-  border-radius: 0.6em;
+  min-height: calc(var(--u) * 24.5);
   text-align: left;
   cursor: pointer;
-  perspective: 60em;
+  perspective: calc(var(--u) * 110);
 }
 .flipper {
   display: grid;
   height: 100%;
+  min-height: inherit;
   transform-style: preserve-3d;
 }
 .flip[aria-pressed="true"] .flipper {
   transform: rotateY(180deg);
 }
-.face,
-.faceBack {
+.front,
+.back {
   grid-area: 1 / 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 0.6em;
-  background: var(--color-card);
-  box-shadow: var(--shade);
+  position: relative;
+  border-radius: 0.25em;
   backface-visibility: hidden;
 }
 /* The far side is hidden outright: not every browser hides a turned back. */
-.flip[aria-pressed="false"] .faceBack,
-.flip[aria-pressed="true"] .face {
+.flip[aria-pressed="false"] .back,
+.flip[aria-pressed="true"] .front {
   visibility: hidden;
 }
-.faceBack {
-  gap: 0.9em;
-  padding: 1.5em 1.4em;
-  border-top: 0.34em solid var(--color-terracotta);
-  transform: rotateY(180deg);
-}
-.facePhoto {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-}
-.faceText {
-  flex: 1;
+.front {
   display: flex;
   flex-direction: column;
-  padding: 0.95em 1.1em 1em;
+  padding: calc(var(--u) * 0.9);
+}
+.front img {
+  width: 100%;
+  height: calc(var(--u) * 16.2);
+  object-fit: cover;
 }
 .name {
-  font: 400 1.45em/1.1 var(--font-serif);
-  letter-spacing: -0.01em;
+  font-size: max(calc(var(--u) * 2), 1.05rem);
+  line-height: 1.1;
 }
-.meta {
-  margin-top: 0.4em;
+.front .name {
+  margin: 0.5em 0.2em 0.1em;
+}
+.front .meta {
+  margin-inline: 0.4em;
+}
+.back {
+  display: grid;
+  grid-template: auto 1fr / 1fr auto;
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6);
+  transform: rotateY(180deg);
+}
+.to {
+  font-weight: 560;
+  line-height: 1.3;
+}
+.to .meta {
+  display: block;
   font-size: var(--small);
-  line-height: 1.4;
-  color: var(--color-muted);
+  font-weight: 400;
 }
-.blurb {
-  margin-top: 0.5em;
-  font-size: var(--text);
-  line-height: 1.4;
-  text-wrap: balance;
+.postage {
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 8.2);
+  padding: calc(var(--u) * 0.55);
+  background: #fff;
+  /* A stamp's teeth: holes along the edge, and a whole middle. */
+  mask:
+    linear-gradient(#000 0 0) 50% / calc(100% - var(--u) * 0.8)
+      calc(100% - var(--u) * 0.8) no-repeat,
+    radial-gradient(circle calc(var(--u) * 0.22), transparent 96%, #000)
+      calc(var(--u) * -0.35) calc(var(--u) * -0.35) / calc(var(--u) * 0.7)
+      calc(var(--u) * 0.7);
 }
-.hint,
-.label,
-.slotDay {
-  font: 500 var(--small) / 1.4 var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-terracotta-deep);
+.postage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.faceText .hint {
-  margin-top: auto;
-  padding-top: 0.6em;
+.cancelled {
+  --ink: #33302c;
+  --askew: -14deg;
+  position: absolute;
+  top: calc(var(--u) * 6);
+  right: calc(var(--u) * 6.8);
+  width: calc(var(--u) * 6.8);
+  height: calc(var(--u) * 6.8);
+  outline-offset: calc(var(--u) * -0.5);
+  font-size: max(calc(var(--u) * 0.95), 0.75rem);
 }
 .why {
-  font: 400 1.38em/1.28 var(--font-serif);
+  grid-column: 1 / -1;
+  align-self: end;
+  padding-top: calc(var(--u) * 1.1);
+  border-top: 0.1em solid rgb(29 26 22 / 0.18);
+  font-size: max(calc(var(--u) * 1.72), 0.875rem);
+  line-height: 1.26;
+  text-wrap: pretty;
 }
-.faceBack .meta {
-  margin-top: auto;
+.fly {
+  display: none;
 }
 .slot {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto calc(var(--u) * 5.5) 1fr;
   align-items: center;
-  gap: 1.2em;
-  width: fit-content;
-  min-width: min(100%, 32em);
-  min-height: 3.5em;
-  margin: 1.6em auto 0;
-  padding: 0.4em 1.3em;
+  gap: calc(var(--u) * 1.5);
+  width: calc(var(--u) * 52);
+  min-height: calc(var(--u) * 6);
+  margin: calc(var(--u) * 1.5) auto 0;
+  padding: 0.4em calc(var(--u) * 1.8);
+  border-radius: 0.35em;
 }
-.slotDay {
-  color: var(--color-muted);
+.slot .time {
+  font-size: max(calc(var(--u) * 2.2), 1.1rem);
 }
-.slotTime {
-  font: 500 1.3em/1 var(--font-mono);
+.hole {
+  height: calc(var(--u) * 4.3);
+  border: 0.12em dashed rgb(29 26 22 / 0.35);
+  border-radius: 0.2em;
 }
-.slotPhoto {
-  flex: none;
-  width: 2.2em;
-  height: 2.7em;
-  border: 1px dashed rgb(29 26 22 / 0.4);
-  border-radius: 0.25em;
+.hole img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.slotName {
-  position: relative;
-  font: 400 1.3em/1.2 var(--font-serif);
-  white-space: nowrap;
+.slot .name {
+  display: grid;
+  align-items: center;
 }
-.open {
-  color: var(--color-muted);
+.slot .name > * {
+  grid-area: 1 / 1;
+}
+.choosing {
+  visibility: hidden;
 }
 
 /* It plans around what you have booked. */
-.bookedRig {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3.2em;
+.booked .fit {
+  display: grid;
+  grid-template:
+    "head tickets" auto "clash tickets" 1fr / calc(var(--u) * 31)
+    calc(var(--u) * 46);
+  justify-content: space-between;
+  align-items: start;
+  row-gap: calc(var(--u) * 3);
 }
 .tickets {
-  position: relative;
+  grid-area: tickets;
   display: grid;
-  gap: 1.1em;
-  width: 33em;
+  align-self: center;
+  gap: calc(var(--u) * 1.7);
+}
+.tickets > li {
+  --stock: var(--navy);
+  rotate: -1deg;
 }
 .tickets > :nth-child(2) {
-  rotate: -1.2deg;
+  --stock: var(--plum);
+  --askew: 5deg;
+  rotate: 0.8deg;
 }
 .tickets > :nth-child(3) {
-  rotate: 1.2deg;
-}
-.brace {
-  position: absolute;
-  grid-row: 2 / 4;
-  top: 0.5em;
-  right: -1.5em;
-  bottom: 0.5em;
-  width: 0.9em;
-  border: 2px solid var(--color-terracotta);
-  border-left: 0;
-  border-radius: 0 0.5em 0.5em 0;
+  --stock: var(--green);
+  rotate: -0.8deg;
 }
 .clash {
-  display: flex;
-  gap: 1.1em;
-  width: 21em;
-  padding: 1.4em 1.5em 1.4em 1.2em;
-  border-left: 0.34em solid var(--color-terracotta);
-  font-size: max(1em, 0.875rem);
-  line-height: 1.45;
-}
-.clash i {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 1.6em;
-  height: 1.6em;
-  border-radius: 50%;
-  background: var(--color-terracotta);
-  color: var(--color-card);
-  font: 600 0.95em var(--font-mono);
-}
-
-/* Days you can follow. */
-.dayRig {
-  max-width: 36rem;
-}
-.track {
-  position: relative;
-  display: grid;
-  gap: 0.8rem;
-}
-.dayStamp {
-  width: 8.6em;
-  height: 8.6em;
-  margin: 0 auto 0.8rem;
-  border: 0.18em solid;
-  outline-offset: -0.55em;
-  font: 500 max(1em, 0.75rem) / 1.3 var(--font-mono);
-  rotate: -8deg;
-}
-.stop {
-  display: grid;
-  grid-template-columns: 5.6em 1fr auto;
-  align-items: center;
-  min-height: 4.6em;
-  padding: 0.8em 1.3em;
-  overflow: hidden;
-}
-.stop .time {
-  font-size: 1.4em;
-}
-.stop .what {
-  font-size: 1.3em;
-}
-.stopPhoto {
-  order: 1;
-  width: 7em;
-  height: 4.6em;
-  max-width: none;
-  margin: -0.8em -1.3em -0.8em 1em;
-  object-fit: cover;
-}
-.unchosen {
-  border: 1.5px dashed rgb(29 26 22 / 0.42);
-  background: none;
-  box-shadow: none;
-  color: color-mix(in srgb, var(--color-ink) 80%, transparent);
-}
-.ticketed {
-  border-left: 0.34em solid var(--color-terracotta);
-  padding-left: 0.96em;
-}
-.walk {
-  padding-left: 6.9em;
-  font: 400 var(--small) / 1.45 var(--font-mono);
-  color: color-mix(in srgb, var(--color-ink) 80%, transparent);
-  text-wrap: balance;
-}
-
-/* The photograph. */
-.photo .stage {
-  padding: 0;
-}
-.bleed {
-  position: relative;
-  overflow: hidden;
-  height: 86svh;
-  min-height: 24rem;
-}
-.scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    rgb(20 32 46 / 0.4),
-    rgb(20 32 46 / 0) 28%,
-    rgb(20 32 46 / 0) 42%,
-    rgb(20 32 46 / 0.82)
-  );
-}
-.coordinates {
-  position: absolute;
-  right: var(--margin);
-  bottom: 11%;
-  font: 500 0.8rem/1.5 var(--font-mono);
-  letter-spacing: 0.14em;
-}
-.caption {
-  position: absolute;
-  right: var(--margin);
-  bottom: 11%;
-  left: var(--margin);
-  max-width: 17em;
-  font-size: clamp(1.9rem, 4.6vw, 4.8rem);
-  line-height: 1.04;
-  text-wrap: wrap;
-}
-
-/* It remembers. */
-.entries {
-  display: flex;
-  justify-content: center;
-  gap: 2.6em;
-}
-.entry {
-  width: 25em;
-  padding: 1.8em 2em 1.7em;
+  grid-area: clash;
+  padding: 0.9em 1.1em;
+  border-radius: 0.2em;
+  background: var(--grain), #a4431f;
+  box-shadow: var(--shade);
+  color: #fff6e6;
+  font-size: max(calc(var(--u) * 1.65), 1rem);
+  line-height: 1.3;
   rotate: -1.5deg;
 }
-.entry:nth-child(2) {
-  margin-top: 1.6em;
-  rotate: 1.2deg;
-}
-.value {
-  margin: 0.2em 0 0.3em;
-  font-size: 3em;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
-}
-.entry .label {
-  color: var(--color-muted);
-}
-.source {
+
+/* Days you can follow: prints on a string. */
+.track {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6em;
-  font-size: var(--text);
-  color: color-mix(in srgb, var(--color-ink) 80%, transparent);
+  justify-content: center;
+  gap: calc(var(--u) * 2.4) calc(var(--u) * 1.8);
+  margin-top: calc(var(--u) * 4);
 }
-.sure {
-  padding: 0.2em 0.7em;
-  border-radius: 99px;
-  background: rgb(164 80 44 / 0.13);
-  font: 500 max(0.86em, 0.75rem) / 1.5 var(--font-mono);
-  color: var(--color-terracotta-deep);
+.stop {
+  position: relative;
+  width: calc(var(--u) * 19);
 }
-.remove {
+.stop > div {
+  position: relative;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 0.8) calc(var(--u) * 1.4);
+  border-radius: 0.25em;
+}
+.picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: calc(var(--u) * 12.5);
+  object-fit: cover;
+  color: var(--color-card);
+}
+.picture svg {
+  width: calc(var(--u) * 7.5);
+  height: calc(var(--u) * 7.5);
+}
+.coffee {
+  background: linear-gradient(160deg, #f2b24b, #d97b2b);
+}
+.star {
+  background:
+    radial-gradient(circle at 22% 30%, #ff8cc0, transparent 42%),
+    radial-gradient(circle at 78% 22%, #6fd3ff, transparent 44%),
+    radial-gradient(circle at 62% 84%, #ffb84a, transparent 42%), #5a2f93;
+}
+.leaf {
+  background: linear-gradient(160deg, #6d9a62, #2f5a3c);
+}
+.stop .time {
+  display: block;
+  margin: 0.36em 0.2em 0;
+  font-size: calc(var(--u) * 3);
+}
+.stop .name {
+  display: block;
+  margin: 0.05em 0.35em 0;
+  font-size: max(calc(var(--u) * 1.7), 1rem);
+  line-height: 1.2;
+}
+/* Nothing chosen yet: a place on the string, and no print. */
+.stop > div:has(.cutlery) {
+  outline: 0.16em dashed rgb(29 26 22 / 0.5);
+  outline-offset: -0.16em;
+  background: none;
+  box-shadow: none;
+}
+.cutlery {
+  color: rgb(29 26 22 / 0.6);
+}
+.stop .stamp {
+  --askew: -9deg;
   position: absolute;
-  top: 1.1em;
-  right: 1.6em;
+  right: calc(var(--u) * 1.2);
+  bottom: calc(var(--u) * 3.6);
+}
+.onward {
+  width: calc(var(--u) * 9);
+  font-size: max(calc(var(--u) * 1.25), 0.8125rem);
+  font-weight: 560;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+.onward svg {
+  width: calc(var(--u) * 1.9);
+  height: calc(var(--u) * 1.9);
+  margin: 0 auto 0.25em;
+}
+.string {
+  display: none;
+}
+
+/* The photograph, and a card on it. */
+.photo .stage {
+  min-height: 86svh;
+  align-content: end;
+  padding-block: calc(var(--u) * 3.7);
+}
+.shot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.shot img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.caption {
+  width: calc(var(--u) * 45);
+  padding: calc(var(--u) * 2.2) calc(var(--u) * 2.5) calc(var(--u) * 2.5);
+  border-radius: 0.25em;
+  rotate: -1.2deg;
+}
+.caption .headline {
+  font-size: calc(var(--u) * 4.2);
+}
+
+/* It remembers: luggage labels, hung from above. */
+.memory .fit {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 29) auto;
+  align-items: center;
+  justify-content: space-between;
+}
+.labels ul {
+  display: flex;
+  gap: calc(var(--u) * 3);
+}
+.tag {
+  position: relative;
+  width: calc(var(--u) * 22);
+  transform-origin: 50% calc(var(--u) * -6);
+}
+.tag[hidden] {
+  display: none;
+}
+.tag:nth-child(2) {
+  margin-top: calc(var(--u) * 5);
+}
+.tag::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - var(--u) * 2.2);
+  left: 50%;
+  width: calc(var(--u) * 0.22);
+  height: calc(var(--u) * 50);
+  margin-left: calc(var(--u) * -0.11);
+  background: linear-gradient(90deg, #f4dcae, #b98f4d);
+}
+.tag > div {
+  min-height: calc(var(--u) * 28);
+  padding: calc(var(--u) * 7.6) calc(var(--u) * 2) calc(var(--u) * 1.6);
+  background:
+    radial-gradient(
+      circle at 50% calc(var(--u) * 3.1),
+      transparent calc(var(--u) * 1),
+      #a8763b calc(var(--u) * 1.05) calc(var(--u) * 1.9),
+      transparent calc(var(--u) * 1.95)
+    ),
+    var(--grain), var(--board, #eec487);
+  clip-path: polygon(22% 0, 78% 0, 100% 15%, 100% 100%, 0 100%, 0 15%);
+  color: var(--color-ink);
+  --focus: var(--color-ink);
+}
+.tag:nth-child(2) > div {
+  --board: #e8a48b;
+}
+.tag h3 {
+  overflow-wrap: anywhere;
+  font-size: calc(var(--u) * 3.3);
+  line-height: 1.05;
+}
+.tag p {
+  margin: 0.75em 0 1em;
+  font-size: max(calc(var(--u) * 1.3), 0.875rem);
+  line-height: 1.4;
+}
+.tag:first-child p span {
+  display: block;
+}
+.tag button {
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
 }
 .putBack {
   min-height: 2rem;
-  margin-top: 1.4em;
+  margin-top: calc(var(--u) * 1.2);
   text-align: center;
 }
 .onSky {
@@ -817,122 +919,250 @@
   text-decoration-color: currentColor;
 }
 
-/* In a hurry, and what is coming. */
-.pair {
+/* In a hurry: a short brief, and a letter that comes back. */
+.quick .fit {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: clamp(2rem, 6vw, 6rem);
-}
-.pair .headline {
-  font-size: clamp(2.1rem, 4.6vw, 4.8rem);
-}
-.soon .pair {
+  grid-template:
+    "head letter" auto "brief letter" 1fr / calc(var(--u) * 34)
+    calc(var(--u) * 41);
+  justify-content: space-between;
   align-items: start;
+  row-gap: calc(var(--u) * 2.2);
 }
-.report {
-  padding: 2rem 2.2rem 1.2rem;
+.brief {
+  grid-area: brief;
+  max-width: calc(var(--u) * 31);
+  min-height: calc(var(--u) * 7.4);
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 1.6);
+  border-radius: 0.25em;
+  font-size: max(calc(var(--u) * 1.7), 1rem);
+  line-height: 1.3;
 }
-.report h3 {
-  margin-bottom: 1rem;
-  font-size: 1.8rem;
-  line-height: 1.1;
+.letter {
+  grid-area: letter;
+  perspective: calc(var(--u) * 130);
 }
-.report dl > div {
-  padding: 0.85rem 0;
-  border-top: 1px solid var(--line);
+.panel {
+  display: grid;
+  align-content: center;
+  min-height: calc(var(--u) * 13);
+  padding: calc(var(--u) * 1) calc(var(--u) * 2.7);
+  background:
+    linear-gradient(
+      rgb(60 34 12 / 0.09),
+      transparent 14% 86%,
+      rgb(60 34 12 / 0.07)
+    ),
+    var(--grain), var(--color-card);
+  box-shadow: 0 2em 2.5em -1.5em rgb(0 0 0 / 0.5);
+  color: var(--color-ink);
+  transform-origin: 50% 0;
 }
-.limits li {
-  padding: 1.1rem 0;
-  border-top: 1px solid rgb(244 238 227 / 0.24);
-  font-size: clamp(1.05rem, 1.5vw, 1.35rem);
+.panel h3 {
+  font-size: max(calc(var(--u) * 1.7), 1.05rem);
+  line-height: 1.2;
+}
+.panel p {
+  margin-top: 0.15em;
+  color: #453d33;
+  line-height: 1.42;
+}
+.panel p + h3 {
+  margin-top: 0.5em;
+}
+
+/* Features coming soon: visas in a passport. */
+.passport {
+  position: relative;
+  width: calc(var(--u) * 74);
+  min-height: calc(var(--u) * 33);
+  margin-inline: auto;
+  padding: calc(var(--u) * 2.2) 0 calc(var(--u) * 1);
+  border-radius: calc(var(--u) * 1.2);
+  background:
+    linear-gradient(
+      90deg,
+      transparent 42%,
+      rgb(80 50 20 / 0.32) 50%,
+      transparent 58%
+    ),
+    repeating-radial-gradient(
+      circle at 25% 120%,
+      transparent 0 calc(var(--u) * 0.85),
+      rgb(31 93 102 / 0.1) calc(var(--u) * 0.85) calc(var(--u) * 0.95)
+    ),
+    var(--grain), #f3ead6;
+  box-shadow: 0 3em 4em -1.5em rgb(0 0 0 / 0.6);
+  color: var(--color-ink);
+}
+/* A stamp grows with its words, and the page with its stamps. */
+.passport ul {
+  display: grid;
+  grid-template:
+    "one three three" auto "two four five" auto / calc(var(--u) * 37)
+    calc(var(--u) * 17.5) calc(var(--u) * 19.5);
+  place-items: center;
+  row-gap: calc(var(--u) * 2.8);
+}
+.passport li {
+  grid-area: var(--at);
+  display: grid;
+  place-content: center;
+  width: calc(var(--u) * var(--w));
+  min-height: calc(var(--u) * var(--h));
+  translate: calc(var(--u) * var(--off, 0));
+  padding: 0.4em 0.7em;
+  border-width: calc(var(--u) * 0.28);
+  border-radius: calc(var(--u) * 1);
+  font-size: calc(var(--u) * 2.15);
+  /* One width at every size, so the words always fit their stamp. */
+  font-variation-settings: "opsz" 34;
+  font-weight: 560;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-align: center;
   text-wrap: balance;
+}
+.passport li:nth-child(1) {
+  --at: one;
+  --off: -1.5;
+  --w: 27;
+  --h: 8.5;
+  --ink: #a4401c;
+  --askew: -5deg;
+}
+.passport li:nth-child(2) {
+  --at: two;
+  --off: 2;
+  --w: 25;
+  --h: 13.5;
+  --ink: var(--teal);
+  --askew: 4deg;
+  border-radius: 50%;
+}
+.passport li:nth-child(3) {
+  --at: three;
+  --off: -1.5;
+  --w: 26;
+  --h: 9.5;
+  --ink: var(--plum);
+  --askew: 3deg;
+  border-radius: 0;
+  outline: calc(var(--u) * 0.12) solid;
+  outline-offset: calc(var(--u) * -0.7);
+}
+.passport li:nth-child(4) {
+  --at: four;
+  --w: 12.5;
+  --h: 12.5;
+  --ink: var(--navy);
+  --askew: -9deg;
+  border-radius: 50%;
+  outline: calc(var(--u) * 0.12) solid;
+  outline-offset: calc(var(--u) * -0.8);
+}
+.passport li:nth-child(5) {
+  --at: five;
+  --w: 15.5;
+  --h: 10;
+  --ink: var(--green);
+  --askew: 5deg;
+}
+.passport > p {
+  width: calc(var(--u) * 32);
+  margin: calc(var(--u) * 1) calc(var(--u) * 2.4) 0 auto;
+  font-size: var(--small);
+  line-height: 1.35;
+  color: #54493c;
 }
 
 /* The end: night, and a runway. */
-.arrival {
-  position: relative;
+.start .fit {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: calc(var(--u) * 22) calc(var(--u) * 36);
   align-items: center;
-  gap: clamp(2rem, 5vw, 5rem);
-  padding-right: 15vw;
+  gap: calc(var(--u) * 5);
+}
+.start .headline {
+  font-size: calc(var(--u) * 5.8);
 }
 .memento {
-  width: clamp(14rem, 25vw, 22rem);
-  padding: 0.7rem 0.7rem 1.2rem;
+  position: relative;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 0.8) calc(var(--u) * 1.4);
+  border-radius: 0.25em;
   rotate: -4deg;
 }
 .memento img {
   width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: 0.35rem;
+  height: calc(var(--u) * 19.5);
   object-fit: cover;
 }
-.memento .what {
-  margin: 0.8rem 0.3rem 0;
-  font-size: 2rem;
+.memento .name {
+  margin: 0.45em 0.2em 0;
+  font-size: calc(var(--u) * 2.4);
 }
-.memento .note {
-  margin: 0.25rem 5rem 0 0.3rem;
-  font-size: 0.75rem;
+.memento .meta {
+  margin: 0.1em calc(var(--u) * 7) 0 0.4em;
+  font-size: var(--small);
 }
-.memento .postmark {
-  right: 0.7rem;
-  bottom: 0.7rem;
-  width: 4.6rem;
-  height: 4.6rem;
-  outline-offset: -5px;
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
+.memento .round {
+  --askew: -12deg;
+  position: absolute;
+  right: calc(var(--u) * 0.8);
+  bottom: calc(var(--u) * 0.8);
+  width: calc(var(--u) * 6.6);
+  height: calc(var(--u) * 6.6);
+  outline-offset: calc(var(--u) * -0.5);
 }
 .runway {
   position: absolute;
-  top: -2rem;
-  right: 0;
-  bottom: -2rem;
-  width: clamp(3.4rem, 6.5vw, 6rem);
-  border-radius: 0.3rem;
+  top: 0;
+  right: calc(50% - var(--u) * 38);
+  bottom: 0;
+  width: calc(var(--u) * 11);
   background:
     repeating-linear-gradient(
-        rgb(244 238 227 / 0.5) 0 1.1rem,
-        transparent 1.1rem 2.3rem
-      )
-      50% 100% / 2px 84% no-repeat,
-    repeating-linear-gradient(
         90deg,
-        rgb(244 238 227 / 0.6) 0 12%,
-        transparent 12% 22%
+        var(--color-paper) 0 calc(var(--u) * 0.8),
+        transparent 0 calc(var(--u) * 1.55)
       )
-      50% 3% / 72% 5% no-repeat,
-    linear-gradient(#1e2d40, #1a2838);
+      50% calc(100% - var(--u) * 2) / calc(var(--u) * 8.55) calc(var(--u) * 4)
+      no-repeat,
+    linear-gradient(90deg, #2b3648, #34415a 50%, #2b3648);
 }
-.light {
+.runway::before {
+  content: "";
   position: absolute;
-  top: calc(var(--i) * 8.2% + 3%);
-  left: -0.9rem;
-  width: 0.42rem;
-  height: 0.42rem;
+  inset: 0 auto calc(var(--u) * 8) 50%;
+  width: calc(var(--u) * 0.35);
+  margin-left: calc(var(--u) * -0.175);
+  background: repeating-linear-gradient(
+    var(--color-paper) 0 calc(var(--u) * 2.6),
+    transparent 0 calc(var(--u) * 5.2)
+  );
+}
+.runway i {
+  position: absolute;
+  bottom: calc((var(--i) * 4.7 + 1.5) * var(--u));
+  left: calc(var(--u) * -1.7);
+  width: calc(var(--u) * 0.8);
+  height: calc(var(--u) * 0.8);
   border-radius: 50%;
-  background: var(--color-terracotta-light);
-  box-shadow: 0 0 0.7rem 0.18rem rgb(226 160 124 / 0.5);
+  background: #ffd08a;
+  box-shadow: 0 0 calc(var(--u) * 1.2) calc(var(--u) * 0.5)
+    rgb(255 176 92 / 0.65);
 }
-.light:nth-child(even) {
+.runway i:nth-child(even) {
+  right: calc(var(--u) * -1.7);
   left: auto;
-  right: -0.9rem;
-}
-.stopMark {
-  position: absolute;
-  top: 64%;
-  left: 50%;
 }
 
 .footer {
-  padding: 1.5rem var(--margin) 2rem;
-  background: var(--color-night);
+  padding: 1.5rem var(--side) 2rem;
+  background: #0d1730;
   font-size: 0.8125rem;
   line-height: 1.6;
-  color: color-mix(in srgb, var(--color-paper) 72%, transparent);
+  color: color-mix(in srgb, var(--color-paper) 78%, transparent);
 }
 .footer ul {
   display: flex;
@@ -941,25 +1171,20 @@
   margin-top: 0.4rem;
 }
 
-/* Drawn only by the story as it plays. */
+/* Drawn only by the story. */
 .sky,
-.route,
 .plane,
 .shadow,
-.rail,
-.cue,
-.cloudBank,
-.tap,
-.slip,
-.arc,
-.filled {
+.torn {
   display: none;
 }
 
 /* Upright windows: a phone, or a tablet held up. */
 @media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
   .story {
-    --plane: 2.6rem;
+    --u: clamp(9px, min((100vw - 2.5rem) / 28.5, 2svh), 20px);
+    --across: 28.5;
+    --plane: calc(var(--u) * 3.4);
   }
   .header {
     gap: 0.25rem 0.6rem;
@@ -976,138 +1201,410 @@
   .pill {
     padding-inline: 0.8rem;
   }
-  .hero,
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.5rem;
-  }
   .title {
-    font-size: clamp(2.6rem, 11.5vw, 5rem);
+    width: auto;
+    font-size: calc(var(--u) * 4.5);
   }
   .headline,
-  .pair .headline {
-    font-size: clamp(1.9rem, 8.2vw, 3.6rem);
+  .start .headline {
+    font-size: calc(var(--u) * 3);
   }
-  .picture {
-    margin: 0 0 0 1rem;
+  .lead {
+    margin-top: calc(var(--u) * 0.8);
+    font-size: max(calc(var(--u) * 1.25), 0.9375rem);
+    line-height: 1.4;
   }
-  .picture .postmark {
-    top: -1.6rem;
-    right: -0.8rem;
-    width: 4.8rem;
-    height: 4.8rem;
-    outline-offset: -5px;
-    font-size: 0.75rem;
-    letter-spacing: 0.06em;
+  .head {
+    text-align: center;
+  }
+  :is(.asks, .places, .soon) .head {
+    margin-bottom: calc(var(--u) * 1.6);
+  }
+  .opening .stage {
+    padding-top: 1rem;
+  }
+  :is(.opening, .booked, .memory, .quick, .start) .fit {
+    grid-template: none;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+  }
+  :is(.booked, .quick) .fit > * {
+    grid-area: auto;
+  }
+
+  .greeting .lead {
+    width: auto;
+  }
+  .pile {
+    --v: clamp(
+      var(--u) * 0.55,
+      (100svh - 5rem - var(--u) * 24.5) / 27,
+      var(--u) * 0.8
+    );
+    width: calc(var(--v) * 34);
+    height: calc(var(--v) * 25);
+    margin: calc(var(--u) * 2.2) auto 0;
+  }
+  .print:nth-child(1) {
+    --x: 14;
+    --y: -0.5;
+    --w: 21;
+    --h: 14;
+  }
+  .print:nth-child(2) {
+    --x: 16;
+    --y: 11;
+    --w: 18;
+    --h: 13;
+  }
+  .print:nth-child(3) {
+    --x: -1;
+    --y: 1;
+    --w: 29;
+    --h: 19;
+  }
+  .postmark {
+    left: auto;
+    right: calc(var(--v) * -1);
+    width: calc(var(--u) * 5.8);
+    height: calc(var(--u) * 5.8);
+    outline-offset: calc(var(--u) * -0.5);
   }
   .heroTicket {
-    right: 0;
-    bottom: 2.6rem;
-    left: -1.6rem;
-    font-size: clamp(0.8rem, 2vw, 1.05rem);
-  }
-  .askRig,
-  .bookedRig {
-    flex-direction: column;
-    gap: 1.5em;
-  }
-  .question,
-  .tickets,
-  .clash {
-    width: 100%;
-    max-width: 30rem;
-  }
-  .question {
-    padding: 1.4em 1.5em 1.6em;
-  }
-  .ask {
-    font-size: 1.7em;
-  }
-  .board {
-    padding: 1em;
-    font-size: clamp(0.72rem, 3.3vw, 1rem);
-  }
-  .cards {
-    grid-template-columns: minmax(0, 23rem);
-    justify-content: center;
-  }
-  .slot {
-    gap: 0.9em;
-  }
-  .slotDay {
-    display: none;
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    width: calc(var(--u) * 28.5);
+    margin-left: calc(var(--u) * -14.25);
   }
   .ticket {
-    gap: 0.9em;
-    padding: 1em 1em 1em 1.4em;
+    --stub: calc(var(--u) * 6.4);
   }
-  .kind {
-    display: none;
+  .ticket > div,
+  .heroTicket .ticket > div {
+    min-height: calc(var(--u) * 6);
   }
-  .time {
-    font-size: 1.4em;
+  .ticket .time {
+    font-size: calc(var(--u) * 2);
   }
   .what {
-    font-size: max(1.2em, 0.8125rem);
+    padding-inline: calc(var(--u) * 1);
+    font-size: var(--small);
   }
-  .brace {
-    display: none;
+  .what b {
+    font-size: max(calc(var(--u) * 1.45), 1rem);
   }
-  .walk {
-    padding-left: 1.4em;
+  .ticket .stamp {
+    margin-right: calc(var(--u) * 1);
   }
-  .stop {
-    grid-template-columns: 4.6em 1fr auto;
+  .stand {
+    width: calc(var(--u) * 4.4);
   }
-  .stopPhoto {
-    width: 5.4em;
-  }
-  .caption {
-    font-size: clamp(1.9rem, 8vw, 3.4rem);
-    bottom: 9%;
-    text-wrap: balance;
-  }
-  .coordinates {
-    display: none;
-  }
-  .entries {
+
+  .asking {
     flex-direction: column;
-    align-items: center;
-    gap: 1.4em;
+    gap: calc(var(--u) * 2);
+    padding: 0;
   }
-  .entry,
-  .entry:nth-child(2) {
+  .pad {
     width: 100%;
-    max-width: 26rem;
-    margin: 0;
+    min-height: calc(var(--u) * 15);
   }
-  .value {
-    font-size: min(3em, 13vw);
+  .sheet {
+    padding: calc(var(--u) * 2.4) calc(var(--u) * 2) calc(var(--u) * 1.6);
   }
-  .report {
-    padding: 1.5rem 1.4rem 1rem;
+  .ask {
+    min-height: calc(var(--u) * 5.4);
+    margin-bottom: calc(var(--u) * 1.2);
+    font-size: calc(var(--u) * 2.5);
   }
-  .arrival {
+  .chip,
+  .given {
+    padding-inline: 1em;
+  }
+  .board {
+    --flap: calc(var(--u) * 2.32);
+    --flap-tall: calc(var(--u) * 3.2);
+    gap: calc(var(--u) * 0.5);
+    padding: calc(var(--u) * 1.1);
+  }
+
+  .cards {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.8rem;
-    padding-right: 5rem;
+    gap: calc(var(--u) * 0.7);
+  }
+  .flip {
+    min-height: calc(var(--u) * 9.6);
+  }
+  .front {
+    display: grid;
+    grid-template: 1fr 1fr / calc(var(--u) * 12) 1fr;
+    column-gap: calc(var(--u) * 1);
+    padding: calc(var(--u) * 0.7);
+  }
+  .front img {
+    grid-row: 1 / 3;
+    height: 100%;
+    min-height: 0;
+  }
+  .front .name {
+    align-self: end;
+    margin: 0;
+    font-size: max(calc(var(--u) * 1.4), 1rem);
+  }
+  .front .meta {
+    margin: 0.2em 0 0;
+  }
+  .back {
+    grid-template: auto 1fr / 1fr auto;
+    gap: calc(var(--u) * 0.4) calc(var(--u) * 1);
+    padding: calc(var(--u) * 0.8) calc(var(--u) * 0.9) calc(var(--u) * 0.8)
+      calc(var(--u) * 1.2);
+  }
+  .to .meta,
+  .cancelled {
+    display: none;
+  }
+  .postage {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+  }
+  .why {
+    grid-column: 1;
+    align-self: start;
+    padding: 0;
+    border: 0;
+    font-size: max(calc(var(--u) * 1.3), 0.875rem);
+  }
+  .slot {
+    grid-template-columns: auto calc(var(--u) * 4.6) 1fr;
+    gap: calc(var(--u) * 1);
+    width: 100%;
+    min-height: calc(var(--u) * 4.5);
+    margin-top: calc(var(--u) * 0.8);
+    padding: 0.3em calc(var(--u) * 1.2);
+  }
+  .slot > :first-child {
+    display: none;
+  }
+  .slot .time {
+    font-size: calc(var(--u) * 1.8);
+  }
+  .slot .name {
+    font-size: max(calc(var(--u) * 1.4), 0.9375rem);
+  }
+  .hole {
+    height: calc(var(--u) * 3.6);
+  }
+
+  .booked .fit {
+    row-gap: calc(var(--u) * 2);
+  }
+  .tickets {
+    align-self: auto;
+    gap: calc(var(--u) * 1.1);
+  }
+  .clash {
+    font-size: max(calc(var(--u) * 1.4), 1rem);
+  }
+
+  .days .head {
+    text-align: center;
+  }
+  .stop .time {
+    font-size: calc(var(--u) * 2.6);
+  }
+
+  .caption {
+    width: 100%;
+    padding: calc(var(--u) * 1.6) calc(var(--u) * 1.8);
+  }
+  .caption .headline {
+    font-size: calc(var(--u) * 2.9);
+  }
+
+  .memory .fit {
+    row-gap: calc(var(--u) * 2.4);
+  }
+  /* The labels hang from the top, so the words go under them. */
+  .memory .head {
+    order: 1;
+  }
+  .labels ul {
+    gap: calc(var(--u) * 1.3);
+  }
+  .tag {
+    width: calc(var(--u) * 13.6);
+  }
+  .tag:nth-child(2) {
+    margin-top: calc(var(--u) * 2.6);
+  }
+  .tag > div {
+    min-height: calc(var(--u) * 21);
+    padding: calc(var(--u) * 6) calc(var(--u) * 1.2) calc(var(--u) * 0.8);
+  }
+  .tag h3 {
+    font-size: calc(var(--u) * 2.2);
+  }
+
+  .quick .fit {
+    row-gap: calc(var(--u) * 1);
+  }
+  .brief {
+    width: 100%;
+    max-width: none;
+    min-height: calc(var(--u) * 5);
+    padding: calc(var(--u) * 0.8) calc(var(--u) * 1.3);
+    font-size: max(calc(var(--u) * 1.4), 1rem);
+  }
+  .panel {
+    min-height: calc(var(--u) * 7.4);
+    padding: calc(var(--u) * 0.5) calc(var(--u) * 1.4);
+  }
+  .panel h3 {
+    font-size: max(calc(var(--u) * 1.4), 1rem);
+  }
+  .panel p {
+    line-height: 1.36;
+  }
+
+  /* Opened the other way: one page above the other. */
+  .passport {
+    width: 100%;
+    min-height: calc(var(--u) * 38.6);
+    padding: calc(var(--u) * 1.6) 0 calc(var(--u) * 0.6);
+    background:
+      linear-gradient(
+        transparent 45%,
+        rgb(80 50 20 / 0.32) 50%,
+        transparent 55%
+      ),
+      repeating-radial-gradient(
+        circle at 50% 110%,
+        transparent 0 calc(var(--u) * 0.85),
+        rgb(31 93 102 / 0.1) calc(var(--u) * 0.85) calc(var(--u) * 0.95)
+      ),
+      var(--grain), #f3ead6;
+  }
+  .passport ul {
+    grid-template:
+      "one one" auto "two two" auto "three three" auto "four five" auto / calc(
+        var(--u) * 10.6
+      )
+      calc(var(--u) * 17.9);
+    row-gap: calc(var(--u) * 1.4);
+  }
+  .passport li {
+    font-size: calc(var(--u) * 1.55);
+  }
+  .passport li:nth-child(1) {
+    --off: -1.6;
+    --w: 23;
+    --h: 5.6;
+  }
+  .passport li:nth-child(2) {
+    --off: 2.2;
+    --w: 20.5;
+    --h: 8.4;
+  }
+  .passport li:nth-child(3) {
+    --off: -2.6;
+    --w: 20;
+    --h: 6.4;
+  }
+  .passport li:nth-child(4) {
+    --off: 0;
+    --w: 8.2;
+    --h: 8.2;
+    padding: 0;
+    outline-offset: calc(var(--u) * -0.7);
+  }
+  .passport li:nth-child(5) {
+    --off: 0;
+    --w: 14.5;
+    --h: 5;
+  }
+  .passport > p {
+    width: auto;
+    margin: calc(var(--u) * 0.8) calc(var(--u) * 1.6) 0;
+  }
+
+  .start .fit {
+    width: calc(var(--u) * 20);
+    gap: calc(var(--u) * 2.4);
   }
   .memento {
-    width: min(13.5rem, 100%);
+    width: calc(var(--u) * 16);
   }
-  .memento .note {
-    margin-right: 4.6rem;
+  .memento img {
+    height: calc(var(--u) * 14);
+  }
+  .memento .meta {
+    margin-right: calc(var(--u) * 5.2);
+  }
+  .memento .round {
+    right: calc(var(--u) * 0.4);
+    bottom: calc(var(--u) * 0.7);
+    width: calc(var(--u) * 4.8);
+    height: calc(var(--u) * 4.8);
+    outline-offset: calc(var(--u) * -0.4);
   }
   .runway {
-    right: 0.4rem;
-    width: 2.6rem;
+    right: calc(50% - var(--u) * 13);
+    width: calc(var(--u) * 5);
+  }
+  .runway,
+  .runway i {
+    background-size:
+      calc(var(--u) * 3.9) calc(var(--u) * 2.4),
+      auto;
+  }
+  .runway i {
+    left: calc(var(--u) * -1.1);
+    background-size: auto;
+  }
+  .runway i:nth-child(even) {
+    right: calc(var(--u) * -1.1);
+  }
+}
+
+/* A window too low for the story is mostly one zoomed in: type then grows
+   along, instead of shrinking to fit. */
+@media (max-height: 37.49em) {
+  .story {
+    --u: clamp(9px, min(1.111vw, 4svh), 24px);
+  }
+}
+@media (max-height: 37.49em) and (max-width: 47.99em),
+  (max-height: 37.49em) and (max-aspect-ratio: 1/1) {
+  .story {
+    --u: clamp(9px, min((100vw - 2.5rem) / 28.5, 4svh), 20px);
+  }
+}
+
+/* On paper there is no sky, so all type is dark. */
+@media print {
+  .page {
+    print-color-adjust: exact;
+  }
+  .story :is(.header, .scene, .footer) {
+    --fg: var(--color-ink);
+    background: none;
+    color: var(--color-ink);
   }
 }
 
 /* ---------- 2. Room to play ---------- */
 
-/* A scene is restyled on every scrolled frame, so --t and --e are kept as plain
-   numbers and from everything below the element that moves. */
+/* The engine writes --p on every element that moves, on every scrolled frame.
+   These are plain numbers, and stay on the element: handed down, they would
+   have the browser restyle everything inside it as well. */
+@property --p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
 @property --t {
   syntax: "<number>";
   inherits: false;
@@ -1118,41 +1615,44 @@
   inherits: false;
   initial-value: 1;
 }
+@property --sway {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 
 @media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-width: 22em) and (min-height: 37.5em) {
-  /* How long each scene stays put, in hundredths of a window. Together with the
-     window it takes to scroll in, that is more than a flick of a trackpad. */
+  /* How long each scene stays put, in hundredths of a window. That is more than
+     a flick of a trackpad. */
   .scene {
-    --p: 1;
-    --arrived: 1;
     --pace: 1;
+    height: calc((100 + var(--travel) * var(--pace)) * 1svh + var(--over, 0px));
   }
   .opening {
-    --p: 0;
-    --travel: 70;
-    --cloud: 0;
-    --from: var(--color-paper);
-    --to: var(--color-paper);
+    --travel: 125;
   }
   .asks {
-    --travel: 150;
+    --travel: 210;
   }
   .places {
-    /* Dealt, with one card turned over. */
-    --p: 0.63;
-    --travel: 170;
+    --travel: 270;
   }
   .booked {
-    --travel: 130;
+    --travel: 170;
   }
   .days {
+    --travel: 320;
+  }
+  .photo,
+  .memory,
+  .start {
+    --travel: 150;
+  }
+  .quick {
     --travel: 160;
   }
-  .photo {
-    --travel: 120;
-  }
-  .memory {
-    --travel: 90;
+  .soon {
+    --travel: 170;
   }
 
   /* An element moves while its scene plays from --a to --b: --t goes from 0 to
@@ -1161,755 +1661,453 @@
     --t: clamp(0, (var(--p) - var(--a, 0)) / (var(--b, 1) - var(--a, 0)), 1);
     --e: calc(var(--t) * var(--t) * (3 - 2 * var(--t)));
   }
-  /* These move with the element around them. */
-  .arc,
-  .arm,
-  .track,
-  .scrim,
-  .coordinates {
-    --t: inherit;
-    --e: inherit;
+  /* Where a scene waits until the engine runs, if not at its end: the opening
+     has yet to play, and the places are turned over with none picked. */
+  .opening [data-scrub] {
+    --p: 0;
   }
-  /* And nothing in these follows the scroll. */
-  .flaps,
-  .postcard,
-  .ticket,
-  .stop,
-  .entry {
-    --p: initial;
-    --arrived: initial;
+  .places [data-scrub] {
+    --p: 0.6;
+  }
+
+  .header {
+    position: absolute;
+    inset: 0 0 auto;
+    background: none;
   }
 
   /* A drawing that does not fit has the stage grow by --over, which scrolls by
      before the stage stays put. */
-  .pinned {
-    height: calc((100 + var(--travel) * var(--pace)) * 1svh + var(--over, 0px));
-  }
-  .pinned .stage {
+  .stage,
+  .opening .stage {
     position: sticky;
     top: calc(var(--over, 0px) * -1);
     height: calc(100svh + var(--over, 0px));
+    padding-block: calc(var(--u) * 6.4) calc(var(--u) * 1.5);
     /* clip, not hidden: nothing may scroll a stage from the inside. A little
        outside its edge, or a card's shadow would end on a straight line. */
-    overflow: clip;
     overflow-clip-margin: 4rem;
-    padding: 5.25rem var(--margin) 1.5rem;
-  }
-  @supports not (overflow-clip-margin: 4rem) {
-    .pinned .stage {
-      overflow: clip visible;
-    }
-  }
-  .opening .stage {
-    height: auto;
-    min-height: 100svh;
-  }
-  .passing .stage {
-    padding-block: clamp(4rem, 12vh, 8rem);
-  }
-  .headline {
-    font-size: clamp(2.1rem, min(5.4vw, 9svh), 6rem);
   }
 
-  /* A scene's drawing fills what its headline leaves: --w by --h em. */
-  .pinned .zone {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    margin: 0;
-    padding-top: 1rem;
-    container-type: size;
+  .rise {
+    opacity: var(--e);
+    translate: 0 calc((1 - var(--e)) * var(--u) * 3.5);
   }
-  .pinned .rig {
-    --w: 60;
-    --h: 25;
-    width: calc(var(--w) * 1em);
-    max-width: none;
-    font-size: min(
-      100cqw / var(--w),
-      (100cqh - var(--over, 0px)) / var(--h),
-      1.625rem
-    );
+  .head {
+    --b: 0.14;
   }
 
-  /* Headlines rise word by word, then the line under them follows. */
-  .word {
-    --shown: clamp(
-      0,
-      (var(--arrived) - var(--first, 0.04) - var(--i) * var(--each, 0.024)) /
-        0.1,
-      1
-    );
-    opacity: var(--shown);
-    translate: 0 calc((1 - var(--shown)) * 0.5em);
-  }
-  .passing {
-    --first: 0.28;
-    --each: 0.042;
-    --lead: 0.55;
-  }
-  .scene .lead {
-    opacity: clamp(0, (var(--arrived) - var(--lead, 0.4)) / 0.24, 1);
-  }
-
-  /* The opening arrives by itself. Then the photograph drifts off, and the
+  /* The opening drops into place by itself. Then the prints fly apart, and the
      plane leaves from the ticket. */
-  .hero {
-    flex: 1;
-  }
-  .title .word {
-    animation: rise 800ms var(--ease-settle) calc(var(--i) * 70ms + 100ms) both;
-  }
-  .greeting .lead {
-    animation: rise 800ms var(--ease-settle) 650ms both;
-  }
-  .greeting .actions {
-    animation: rise 800ms var(--ease-settle) 850ms both;
+  .opening {
+    --a: 0.42;
   }
   .greeting {
-    translate: 0 calc(var(--e) * -1rem);
+    opacity: calc(1 - var(--e));
+    transform: translateY(calc(var(--e) * var(--u) * -9));
   }
-  .frame {
-    translate: 0 calc(var(--e) * -1rem);
-    animation: rise 900ms var(--ease-settle) 100ms both;
+  .print {
+    transform: translate(
+        calc(var(--e) * var(--v) * var(--dx)),
+        calc(var(--e) * var(--v) * var(--dy))
+      )
+      rotate(calc(var(--lie) + var(--e) * var(--spin)));
   }
-  .picture .postmark {
-    animation: thump 320ms var(--ease-settle) 1000ms both;
+  .print:nth-child(1) {
+    --dx: 26;
+    --dy: -20;
+    --spin: 16deg;
+  }
+  .print:nth-child(2) {
+    --dx: 28;
+    --dy: 16;
+    --spin: -18deg;
+  }
+  .print:nth-child(3) {
+    --dx: -4;
+    --dy: -34;
+    --spin: -8deg;
+  }
+  .postmark {
+    transform: translate(
+      calc(var(--e) * var(--v) * 30),
+      calc(var(--e) * var(--v) * -20)
+    );
   }
   .heroTicket {
-    animation: slide-in 800ms var(--ease-settle) 500ms both;
+    transform: translateY(calc(var(--e) * var(--u) * -24))
+      rotate(calc(-1.5deg + var(--e) * -6deg));
+  }
+  .print,
+  .heroTicket,
+  .postmark {
+    animation: drop-in 900ms calc(var(--i) * 160ms)
+      cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  }
+  .heroTicket {
+    --i: 3;
+  }
+  .postmark {
+    --i: 3.5;
   }
 
-  /* It asks first: the answer flies off the question and onto the board. */
-  .question {
-    --a: 0.16;
-    --b: 0.32;
-    opacity: min(1, var(--t) * 3);
-    translate: 0 calc((1 - var(--e)) * 4em);
-  }
+  /* It asks first: every question tears off once it has its answer. */
+  .pad,
   .board {
-    --a: 0.2;
-    --b: 0.36;
-    opacity: min(1, var(--t) * 3);
-    translate: 0 calc((1 - var(--e)) * 4em);
+    --a: 0.06;
+    --b: 0.2;
   }
-  .tap {
-    --a: 0.57;
-    --b: 0.64;
-    --gone: clamp(0, (var(--p) - 0.64) / 0.04, 1);
-    position: absolute;
-    inset: calc(50% - 1.5em) auto auto calc(50% - 1.5em);
-    width: 3em;
-    height: 3em;
-    border-radius: 50%;
-    background: rgb(164 80 44 / 0.25);
-    box-shadow: 0 0 0 2px rgb(164 80 44 / 0.55);
-    opacity: calc(var(--e) * (1 - var(--gone)));
-    scale: calc(1.7 - var(--e) * 0.9);
-    pointer-events: none;
+  .torn {
+    --a: calc(0.29 + var(--i) * 0.11);
+    --b: calc(0.39 + var(--i) * 0.11);
+    display: block;
+    z-index: calc(5 - var(--i));
+    rotate: none;
+    transform: translate(
+        calc(var(--e) * (-50vw - var(--u) * var(--past, 8))),
+        calc(var(--e) * var(--u) * 7)
+      )
+      rotate(calc(var(--e) * -38deg + var(--lie, 0deg)));
+    transform-origin: 20% 0;
   }
-  .slip {
-    --a: 0.68;
-    --b: 0.8;
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    place-items: center;
-    border-radius: 99px;
-    background: var(--color-terracotta);
-    color: var(--color-card);
-    font-size: var(--text);
-    font-weight: 500;
-    opacity: min(1, var(--t) * 12, (1 - var(--t)) * 7);
-    translate: calc(var(--e) * var(--fly-x, 0px))
-      calc(var(--e) * var(--fly-y, 0px) + var(--e) * (1 - var(--e)) * -9em);
-    pointer-events: none;
+  .torn:nth-child(3) {
+    --lie: 1.4deg;
   }
-  /* Clouds that part as the plane climbs through them. */
-  .cloudBank {
-    --a: 0.1;
-    --b: 0.5;
-    position: absolute;
-    z-index: 5;
-    top: 34%;
-    left: -14vw;
-    width: 74vw;
-    height: 52vh;
-    background:
-      radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)) 20% 60% / 70%
-        80% no-repeat,
-      radial-gradient(
-          closest-side,
-          rgb(255 255 255 / 0.96),
-          rgb(255 255 255 / 0)
-        )
-        70% 30% / 64% 76% no-repeat,
-      radial-gradient(
-          closest-side,
-          rgb(255 255 255 / 0.92),
-          rgb(255 255 255 / 0)
-        )
-        86% 84% / 56% 60% no-repeat;
-    opacity: calc(1 - var(--e));
-    translate: calc(var(--e) * -60vw);
-    pointer-events: none;
+  .torn:nth-child(4) {
+    --lie: -0.7deg;
   }
-  .rightBank {
-    right: -14vw;
-    left: auto;
-    translate: calc(var(--e) * 60vw);
+  .torn:nth-child(5) {
+    --lie: 1deg;
   }
 
-  /* Up to three places: dealt out, one turned over, then picked. */
-  .cards {
-    grid-template: minmax(20.5em, auto) / repeat(3, 17.5em);
-    justify-content: center;
-    gap: 3em;
-  }
+  /* Up to three places: dealt, turned over, one picked, and the others drop out. */
   .dealt {
-    --a: 0.1;
-    --b: 0.28;
-    --from-x: 19em;
-    --fan: -14deg;
-    opacity: min(1, var(--t) * 5);
-    rotate: calc(var(--lie, 0deg) + (1 - var(--e)) * var(--fan));
-    translate: calc((1 - var(--e)) * var(--from-x)) calc((1 - var(--e)) * 24em);
-    transform: perspective(48em) rotateX(calc((1 - var(--e)) * 52deg));
-    transform-origin: 50% 100%;
+    --a: calc(0.08 + var(--i) * 0.04);
+    --b: calc(0.24 + var(--i) * 0.04);
+    --out: clamp(0, (var(--p) - 0.84 - var(--i) * 0.03) / 0.11, 1);
+    transform: translate(
+        calc((1 - var(--e)) * (1 - var(--i)) * var(--u) * 22),
+        calc(
+          ((1 - var(--e)) * 44 + var(--out) * var(--out) * var(--drop, 46)) *
+            var(--u)
+        )
+      )
+      rotate(
+        calc(
+          (1 - var(--e)) * (var(--i) - 1) * 22deg + var(--out) *
+            (var(--i) * 32deg - 18deg)
+        )
+      );
   }
-  .dealt:nth-child(2) {
-    --a: 0.16;
-    --b: 0.34;
-    --from-x: 0em;
-    --fan: 6deg;
-  }
-  .dealt:nth-child(3) {
-    --a: 0.22;
-    --b: 0.4;
-    --from-x: -19em;
-    --fan: 14deg;
+  .dealt:last-child {
+    --out: 0;
     z-index: 1;
-  }
-  .fly {
-    --a: 0.76;
-    --b: 0.88;
-    translate: calc(var(--e) * var(--fly-x, 0px))
-      calc(var(--e) * var(--fly-y, 0px));
-    scale: calc(1 - var(--e) * (1 - var(--fly-size, 1)));
-  }
-  /* Once picked, neither the card nor the place it left takes a tap. */
-  .dealt:has(> .fly[data-lit]) {
-    pointer-events: none;
   }
   .flipper {
     transition: transform 700ms var(--ease-settle);
   }
   /* The sides change over when the card is edge-on. */
-  .face,
-  .faceBack {
+  .front,
+  .back {
     transition: visibility 0s 140ms;
   }
-  .name {
-    font-size: 1.35em;
-  }
-  /* The photo gives way to text that needs more of its card. */
-  .facePhoto {
-    flex: 100 0 4em;
-    min-height: 0;
-    max-height: 8.8em;
-    aspect-ratio: auto;
-  }
   .slot {
-    --a: 0.3;
-    --b: 0.42;
-    width: 36em;
-    margin-top: 1em;
-    opacity: min(1, var(--t) * 3);
-    translate: 0 calc((1 - var(--e)) * 2em);
+    --a: 0.26;
+    --b: 0.36;
   }
-
-  /* It plans around what you have booked: tickets from both sides, and the two
-     that clash lean apart. */
-  .tickets > li {
-    --a: calc(0.2 + var(--i) * 0.1);
-    --b: calc(0.4 + var(--i) * 0.1);
-    --clash: clamp(0, (var(--p) - 0.66) / 0.1, 1);
-    --from-x: -46em;
-    opacity: min(1, var(--t) * 3);
-    translate: calc((1 - var(--e)) * var(--from-x));
+  .story[data-running] .hole img {
+    display: none;
   }
-  .tickets > :nth-child(2) {
-    --from-x: 46em;
-    rotate: calc(var(--clash) * -1.2deg);
-  }
-  .tickets > :nth-child(3) {
-    rotate: calc(var(--clash) * 1.2deg);
-  }
-  .tickets > .brace {
-    --a: 0.66;
-    --b: 0.76;
-    translate: none;
-    scale: 1 var(--e);
-  }
-  .clash {
-    --a: 0.7;
-    --b: 0.84;
-    opacity: min(1, var(--t) * 3);
-    translate: calc((1 - var(--e)) * 8em);
-  }
-
-  /* Days you can follow: the day goes by under the sun. */
-  .days .stage::before {
-    --t: clamp(0, (var(--p) - 0.32) / 0.58, 1);
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      55% 70% at 50% 0%,
-      rgb(226 160 124 / 0.36),
-      rgb(226 160 124 / 0) 70%
-    );
-    opacity: min(1, var(--t) * 4);
-    translate: calc(var(--t) * 56% - 28%);
-    pointer-events: none;
-  }
-  .pinned .dayRig {
-    width: 100cqw;
-  }
-  .dayRig {
-    --a: 0.32;
-    --b: 0.9;
-    --radius: 46em;
-    --swing: 30deg;
-    --in: 30em;
-    height: calc(var(--h) * 1em);
-  }
-  .arc {
+  /* Its picture peels off the card and lands in the morning. */
+  .fly {
+    --a: 0.68;
+    --b: 0.8;
+    --lift: calc(var(--e) * (1 - var(--e)));
     display: block;
     position: absolute;
-    top: 1.6em;
-    left: 50%;
+    top: calc(var(--u) * 3);
+    right: calc(var(--u) * 1.9);
+    width: calc(var(--u) * 6.4);
+    height: calc(var(--u) * 5);
+    border: calc(var(--u) * 0.35) solid var(--color-card);
+    box-shadow: var(--shade);
+    object-fit: cover;
+    opacity: min(1, var(--t) * 30);
+    translate: calc(var(--e) * var(--fly-x, 0px) - var(--lift) * var(--u) * 12)
+      calc(var(--e) * var(--fly-y, 0px) - var(--lift) * var(--u) * 12);
+    scale: calc(1 + var(--e) * (var(--fly-size, 1) - 1) + var(--lift) * 5);
+    rotate: calc(var(--lift) * -36deg);
+    pointer-events: none;
   }
-  .path {
-    position: absolute;
-    left: calc(var(--radius) * -1);
-    width: calc(var(--radius) * 2);
-    height: calc(var(--radius) * 2);
-    border: 1px dashed rgb(29 26 22 / 0.24);
-    border-radius: 50%;
-    mask: linear-gradient(#000 5em, transparent 8.5em);
+
+  /* It plans around what you have booked: tickets slide in, and two clash. */
+  .tickets > li {
+    --a: 0.08;
+    --b: 0.24;
+    --clash: 0;
+    transform: translate(
+        calc((1 - var(--e)) * var(--u) * 62),
+        calc(var(--clash) * var(--u) * -1.7)
+      )
+      rotate(calc((1 - var(--e)) * 9deg));
   }
-  .arm {
-    position: absolute;
-    height: var(--radius);
-    transform-origin: 50% 100%;
-    rotate: calc((var(--t) * 2 - 1) * var(--swing));
+  .tickets > :nth-child(2) {
+    --a: 0.14;
+    --b: 0.3;
   }
-  .sun {
-    position: absolute;
-    inset: -1.3em auto auto -1.3em;
-    width: 2.6em;
-    height: 2.6em;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle at 40% 35%,
-      #f0c0a0,
-      var(--color-terracotta-light) 62%,
-      #d68e68
-    );
+  .tickets > :nth-child(3) {
+    --a: 0.42;
+    --b: 0.56;
+    --clash: clamp(0, (var(--p) - 0.6) / 0.06, 1);
   }
-  .sun::before {
-    content: "";
-    position: absolute;
-    inset: -5.5em;
-    border-radius: 50%;
-    background: radial-gradient(
-      closest-side,
-      rgb(226 160 124 / 0.5),
-      rgb(226 160 124 / 0)
-    );
+  .clash {
+    --a: 0.68;
+    --b: 0.8;
+  }
+
+  /* Days you can follow: the string goes by under the sun. */
+  .days .stage {
+    padding-inline: 0;
+  }
+  .days .head {
+    margin-inline: var(--side);
+  }
+  .strip {
+    height: calc(var(--u) * 31);
+    margin-top: calc(var(--u) * 4.5);
   }
   .track {
-    position: absolute;
-    top: 10.4em;
-    display: flex;
-    gap: 2.2em;
-    width: max-content;
-    height: 13.6em;
-    translate: calc(var(--in) + var(--t) * (100cqw - 100% - 2em - var(--in)));
-  }
-  .track::before {
-    content: "";
-    position: absolute;
-    inset: -1.2em -200em auto;
-    height: 1px;
-    background: rgb(29 26 22 / 0.24);
+    --a: 0.14;
+    --b: 0.94;
+    display: block;
+    position: relative;
+    width: calc(var(--u) * 206);
+    height: 100%;
+    margin: 0;
+    translate: calc((var(--from-x, 0) - var(--t) * var(--by, 116)) * var(--u));
   }
   /* Until the engine runs, or if it never does, the day scrolls by hand. */
-  .story:not([data-running]) .dayRig {
+  .story:not([data-running]) .strip {
     overflow: auto clip;
   }
   .story:not([data-running]) .track {
     translate: none;
   }
-  .story:not([data-running]) .track::before {
-    right: 0;
-  }
-  .dayStamp {
-    align-self: center;
-    margin: 0;
-  }
   .stop {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: flex-start;
-    width: 18em;
-    padding: 1.3em;
-    overflow: visible;
+    --heavy: 1;
+    position: absolute;
+    top: calc(var(--u) * var(--sag, 2.6));
+    left: calc((5.5 + var(--i) * 38) * var(--u));
+    width: calc(var(--u) * 25);
+    rotate: calc(var(--sway) * var(--heavy) * 1deg);
+    transform-origin: 50% 0;
   }
+  .stop:nth-of-type(3) {
+    --sag: 3.4;
+    --heavy: 0.8;
+  }
+  .stop:nth-of-type(5) {
+    --sag: 3.2;
+    --heavy: 1.25;
+  }
+  .stop:nth-of-type(7) {
+    --sag: 3.4;
+    --heavy: 0.9;
+  }
+  .stop:nth-of-type(9) {
+    --heavy: 1.1;
+  }
+  /* The peg. */
   .stop::before {
     content: "";
     position: absolute;
-    top: -1.5em;
-    left: 1.3em;
-    width: 0.6em;
-    height: 0.6em;
-    border-radius: 50%;
-    background: var(--color-ink);
+    z-index: 2;
+    top: calc(var(--u) * -1.5);
+    left: 50%;
+    width: calc(var(--u) * 1.25);
+    height: calc(var(--u) * 3.9);
+    margin-left: calc(var(--u) * -0.625);
+    border-radius: calc(var(--u) * 0.3);
+    background: linear-gradient(
+      90deg,
+      #a9743a 0 42%,
+      #6e4519 42% 54%,
+      #c38a4b 54%
+    );
+    box-shadow: 0 0.35em 0.4em -0.1em rgb(60 34 12 / 0.5);
   }
-  .stop .time {
-    font-size: 1.9em;
+  .picture {
+    height: calc(var(--u) * 16.5);
   }
-  .stop .what {
-    margin-top: 0.35em;
-    font-size: 1.45em;
-  }
-  .ticketed {
-    width: 20em;
-  }
-  .stop:has(.stopPhoto) {
-    width: 23em;
-    justify-content: flex-start;
-  }
-  .stopPhoto {
-    order: -1;
-    width: calc(100% + 2.6em);
-    height: 6.2em;
-    margin: -1.3em -1.3em 1em;
-    border-radius: 0.6em 0.6em 0 0;
-  }
-  .stop .mark {
+  .onward {
     position: absolute;
-    top: 1.2em;
-    right: 1.2em;
+    top: calc(var(--u) * 10);
+    left: calc((31.5 + var(--i) * 38) * var(--u));
+    width: calc(var(--u) * 11);
   }
-  .walk {
-    align-self: center;
-    width: max(11.5em, 9.5rem);
-    padding: 0.9em 0 0;
-    border-top: 2px dotted currentColor;
+  .string {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+  }
+  .string svg {
+    width: 100%;
+    height: calc(var(--u) * 8);
+    overflow: visible;
+  }
+  .string path {
+    fill: none;
+    stroke: #8a5f2c;
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
   }
 
   /* The photograph grows from a print to the whole window. */
-  .bleed {
-    --a: 0.36;
-    --b: 0.62;
-    --side: 25%;
-    --above: 19%;
-    --below: 19%;
+  .photo .stage {
+    align-content: end;
+    padding-bottom: calc(var(--u) * 3.7);
+  }
+  .shot {
+    --a: 0.12;
+    --b: 0.5;
+    inset: 50% auto auto 50%;
+    width: calc(
+      (1 - var(--e)) * var(--u) * var(--print-w, 40) + var(--e) * 100%
+    );
+    height: calc(
+      (1 - var(--e)) * var(--u) * var(--print-h, 29) + var(--e) * 100%
+    );
+    border: calc((1 - var(--e)) * var(--u) * 0.9) solid var(--color-card);
+    box-shadow: var(--shade);
+    translate: -50% -50%;
+    rotate: calc((1 - var(--e)) * -4deg);
+  }
+  .shot img {
     position: absolute;
-    inset: 0;
-    height: auto;
-    clip-path: inset(
-      calc((1 - var(--e)) * var(--above)) calc((1 - var(--e)) * var(--side))
-        calc((1 - var(--e)) * var(--below)) round calc((1 - var(--e)) * 0.6rem)
+    top: 50%;
+    left: 50%;
+    width: 112vw;
+    height: 112lvh;
+    translate: -50% -50%;
+    scale: calc(0.62 + var(--e) * 0.38);
+  }
+  .caption {
+    --a: 0.5;
+    --b: 0.66;
+  }
+
+  /* It remembers: the labels come down on their strings. */
+  .tag {
+    --a: calc(0.12 + var(--i) * 0.1);
+    --b: calc(0.4 + var(--i) * 0.1);
+    transform: translateY(calc((1 - var(--e)) * var(--u) * -48));
+    rotate: calc(
+      var(--sway) * -1.6deg + (1 - var(--e)) * (var(--i) * 50deg - 26deg)
     );
   }
-  .bleed img {
-    scale: calc(1.24 - clamp(0, (var(--p) - 0.3) / 0.7, 1) * 0.16);
+
+  /* In a hurry: the brief is typed, and the answer unfolds. */
+  .brief {
+    --b: 0.16;
   }
-  .scrim {
-    opacity: var(--e);
+  .letter {
+    --a: 0.3;
+    --b: 0.44;
   }
-  /* Only once the photograph is wide enough to hold them. */
-  .coordinates {
-    opacity: calc(var(--e) * 5 - 4);
+  .panel + .panel {
+    --a: 0.44;
+    --b: 0.6;
+    opacity: min(1, var(--e) * 6);
+    transform: rotateX(calc((1 - var(--e)) * -90deg));
   }
-  .caption .word {
-    --shown: clamp(0, (var(--p) - 0.62 - var(--i) * 0.014) / 0.1, 1);
+  .panel + .panel + .panel {
+    --a: 0.58;
+    --b: 0.74;
   }
 
-  /* It remembers. */
-  .pinned .memoryRig {
-    --w: 53;
-    --h: 20;
+  .passport {
+    --a: 0.06;
+    --b: 0.28;
+    transform: perspective(calc(var(--u) * 160))
+      rotateX(calc((1 - var(--e)) * 50deg))
+      translateY(calc((1 - var(--e)) * var(--u) * 30));
   }
 
-  /* In a hurry, and what is coming. */
-  .quick .pair {
-    min-height: 56svh;
+  .memento {
+    --a: 0.06;
+    --b: 0.24;
   }
-  /* Each waits mid-window for a while, or a flick would carry past it. */
-  .pair {
-    position: sticky;
-    top: 22svh;
+  .memento + div {
+    --a: 0.14;
+    --b: 0.34;
   }
-  /* Open sky between the two, for the plane to cross. */
-  .quick .stage {
-    min-height: 160svh;
-    padding-bottom: 22svh;
-  }
-  .soon .stage {
-    min-height: 160svh;
-    padding-top: 20svh;
-  }
-  /* Below the plane, which waits beside it. */
-  .soon .pair {
-    top: 34svh;
-  }
-  .report dl > div {
-    --a: calc(0.4 + var(--i) * 0.08);
-    --b: calc(0.52 + var(--i) * 0.08);
-    opacity: var(--e);
-    translate: 0 calc((1 - var(--e)) * 1.4rem);
-  }
-  .limits li {
-    --a: calc(0.36 + var(--i) * 0.06);
-    --b: calc(0.5 + var(--i) * 0.06);
-    opacity: var(--e);
-    translate: calc((1 - var(--e)) * 2.5rem);
-  }
-
-  /* The end. */
-  .start .stage {
-    min-height: 100svh;
-    padding-block: 6rem 3rem;
-  }
-  .arrival {
-    flex: 1;
-  }
-  .keep {
-    --a: 0.25;
-    --b: 0.7;
-    opacity: min(1, var(--t) * 3);
-    rotate: calc((1 - var(--e)) * -9deg);
-    translate: 0 calc((1 - var(--e)) * 6rem);
-  }
-  .runway {
-    top: 0;
-    bottom: 0;
-  }
-
-  .story [data-tilt] {
-    transition: transform 350ms var(--ease-settle);
+  /* The lights come on towards the end of the runway. */
+  .runway i {
+    --a: calc(0.12 + var(--i) * 0.03);
+    --b: calc(0.14 + var(--i) * 0.03);
+    opacity: max(0.12, var(--t));
   }
 
   @media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
     .scene {
       --pace: 0.8;
     }
-    .pinned .stage {
-      padding: 6.4rem var(--margin) 0.75rem;
-    }
-    .opening .stage {
-      padding-top: 4.5rem;
-    }
-    .passing .stage {
-      padding-block: 4.5rem;
-    }
-    .headline {
-      font-size: clamp(1.9rem, min(8.2vw, 6svh), 3.6rem);
-    }
-    .lead {
-      margin-top: 0.75rem;
-    }
-    .pinned .zone {
-      padding-top: 0.75rem;
-    }
-    .pinned .rig {
-      --w: 28.5;
-      --h: 34;
-    }
     /* The header stays put here, so it may not grow a second line. */
     .header {
       flex-wrap: nowrap;
     }
-
-    .hero {
-      align-content: center;
-      gap: 2rem;
+    .stage {
+      /* A lane for the plane, between the header and the headline. */
+      padding-block: calc(3.6rem + var(--plane)) 0.75rem;
     }
-    .greeting .actions {
-      margin-top: 1.2rem;
+    .opening .stage {
+      padding-block: 4.5rem 0.75rem;
     }
-    .frame {
-      translate: none;
-      aspect-ratio: auto;
-      height: clamp(
-        9rem,
-        100svh - 28rem,
-        (100vw - 2 * var(--margin) - 1.4rem) * 2 / 3
-      );
+    /* Room for the plane to go round the sun above the headline. */
+    .days .stage {
+      align-content: safe end;
     }
-
-    .question,
-    .tickets,
-    .clash {
-      max-width: none;
-    }
-    .board {
-      font-size: 1em;
-    }
-    .board .flap {
-      height: 1.6em;
-      font-size: 2em;
-    }
-
-    /* One on top of the other, in turn, so each can be read. */
-    .cards {
-      grid-template: minmax(28.4em, auto) / 28.5em;
+    .torn {
+      --past: 26;
     }
     .dealt {
-      --a: 0.04;
-      --b: 0.14;
-      --lie: -4deg;
-      --from-x: 6em;
-      grid-area: 1 / 1;
-      width: 21em;
-      margin-bottom: 4.4em;
+      --drop: 72;
     }
-    .dealt:nth-child(2) {
-      --a: 0.2;
-      --b: 0.3;
-      --lie: 3deg;
-      justify-self: end;
-      margin-block: 1em 3.4em;
+    .fly {
+      top: calc(var(--u) * 2.5);
+      right: calc(var(--u) * 1.2);
     }
-    .dealt:nth-child(3) {
-      --a: 0.38;
-      --b: 0.48;
-      --lie: 0deg;
-      --from-x: -3em;
-      justify-self: center;
-      margin-block: 4.4em 0;
-    }
-    .dealt[data-front] {
-      z-index: 2;
-    }
-    .name {
-      font-size: 1.6em;
-    }
-    .facePhoto {
-      max-height: 10.3em;
-    }
-    .slot {
-      width: 28.5em;
-      height: 4.4em;
-      margin-top: 1.2em;
-    }
-    .slotPhoto {
-      width: 2.9em;
-      height: 3.4em;
-    }
-
-    .brace {
-      display: block;
-    }
-    .tickets {
-      width: 27em;
-      margin-right: 1.5em;
-    }
-    .clash {
-      translate: 0 calc((1 - var(--e)) * 5em);
-    }
-    @container (max-height: 22rem) {
-      .clash {
-        gap: 0.8em;
-        padding-block: 1em;
-        font-size: 0.8125rem;
-      }
-    }
-
-    .dayRig {
-      --radius: 22em;
-      --swing: 34deg;
-      --in: 5em;
+    .strip {
+      margin-top: calc(var(--u) * 3);
     }
     .track {
-      top: 11em;
-      gap: 1.8em;
-      height: 17em;
+      --from-x: -3.75;
+      --by: 152;
     }
-    .stop {
-      width: 19em;
-    }
-    .stopPhoto {
-      height: 7.4em;
-    }
-
-    .bleed {
-      --side: 9%;
-      --above: 26%;
-      --below: 34%;
-    }
-
-    /* Stacked, they are too tall to wait in the window. */
-    .pair {
-      position: static;
-    }
-    .quick .pair,
-    .quick .stage,
-    .soon .stage {
-      min-height: 0;
-    }
-    .start .stage {
-      padding-block: 6rem 2rem;
-    }
-    .arrival {
-      align-content: center;
+    .shot {
+      --print-w: 23;
+      --print-h: 24;
     }
   }
 }
 
-@keyframes rise {
+@keyframes drop-in {
   from {
     opacity: 0;
-    transform: translateY(1.2rem);
-  }
-}
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(-3rem);
-  }
-}
-@keyframes thump {
-  from {
-    opacity: 0;
-    transform: scale(1.8);
-  }
-}
-@keyframes breathe {
-  to {
-    transform: scale(1.08) translate(-1%, -1%);
+    translate: 6rem -9rem;
+    rotate: 14deg;
   }
 }
 
 /* ---------- 3. Playing ---------- */
 
-/* What moves by itself rests a few seconds after the reader does. Important,
-   because every animation shorthand below says "running" again. */
-.story[data-resting] :is(.cloud, .bank, .light, .frame img),
-.story[data-resting] :is(.stars, .cue)::before {
-  animation-play-state: paused !important;
+/* What moves by itself rests a few seconds after the reader does. */
+.story[data-resting] .bank {
+  animation-play-state: paused;
 }
 
-.story[data-running] .frame img {
-  animation: breathe 16s ease-in-out infinite alternate;
-}
-.story[data-running] .scene,
-.story[data-running] .footer {
+.story[data-running] :is(.scene, .footer) {
   background: none;
 }
 .story[data-running] .sky {
@@ -1919,178 +2117,59 @@
   inset: 0 0 auto;
   height: 100lvh;
   overflow: hidden;
-  background: var(--color-paper);
   pointer-events: none;
 }
-.sky > i,
-.stars::before {
+.sky canvas {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.haze {
-  background: linear-gradient(var(--color-haze), #e5e9e6 55%, #edece4);
+.story:not([data-painted]) .painted {
+  visibility: hidden;
 }
-.warm {
-  background:
-    radial-gradient(
-      70% 55% at 74% 14%,
-      rgb(226 160 124 / 0.36),
-      rgb(226 160 124 / 0) 70%
-    ),
-    radial-gradient(
-      90% 60% at 8% 100%,
-      rgb(164 80 44 / 0.1),
-      rgb(164 80 44 / 0) 70%
-    ),
-    var(--color-paper);
-}
-.dusk {
-  background:
-    radial-gradient(
-      120% 46% at 50% 108%,
-      rgb(226 160 124 / 0.3),
-      rgb(226 160 124 / 0) 70%
-    ),
-    linear-gradient(#1a2839, var(--color-dusk));
-}
-.night {
-  background:
-    radial-gradient(
-      90% 55% at 50% 112%,
-      var(--color-dusk),
-      rgb(39 56 77 / 0) 70%
-    ),
-    var(--color-night);
-}
-.stars::before {
-  content: "";
-  background:
-    radial-gradient(1.3px 1.3px at 8% 14%, #f4eee3 98%, transparent),
-    radial-gradient(1px 1px at 19% 38%, #f4eee3 98%, transparent),
-    radial-gradient(1.4px 1.4px at 31% 9%, #f4eee3 98%, transparent),
-    radial-gradient(1px 1px at 42% 27%, #f4eee3 98%, transparent),
-    radial-gradient(1.2px 1.2px at 55% 12%, #f4eee3 98%, transparent),
-    radial-gradient(1px 1px at 63% 41%, #f4eee3 98%, transparent),
-    radial-gradient(1.5px 1.5px at 72% 7%, #f4eee3 98%, transparent),
-    radial-gradient(1px 1px at 83% 30%, #f4eee3 98%, transparent),
-    radial-gradient(1.2px 1.2px at 93% 17%, #f4eee3 98%, transparent),
-    radial-gradient(1px 1px at 12% 62%, #f4eee3 98%, transparent),
-    radial-gradient(1.2px 1.2px at 37% 55%, #f4eee3 98%, transparent),
-    radial-gradient(1px 1px at 88% 58%, #f4eee3 98%, transparent);
-  animation: twinkle 4.5s ease-in-out infinite alternate;
-}
-@keyframes twinkle {
-  from {
-    opacity: 0.45;
-  }
-}
-/* Three layers of clouds that drift, and pass at different speeds. */
-.clouds {
+/* Behind the painted sky, which has a sun of its own. */
+.sun {
   position: absolute;
-  inset: 0 0 auto;
-  height: 460vh;
-  opacity: 0.95;
-  transition: opacity 600ms;
-}
-.story[data-dark] .clouds {
-  opacity: 0.13;
-}
-.cloud {
-  position: absolute;
-  top: calc(var(--y) * 1vh);
-  left: calc(var(--x) * 1vw);
-  width: max(var(--w) * 1vw, var(--w) * 6px);
-  aspect-ratio: 3.2;
-  background:
-    radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0))
-      4% 80% / 52% 62% no-repeat,
-    radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)) 42% 30% / 54% 100%
-      no-repeat,
-    radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0))
-      96% 82% / 56% 58% no-repeat;
-  animation: drift var(--d) ease-in-out infinite alternate;
-}
-.cloud:nth-child(even) {
-  animation-direction: alternate-reverse;
-}
-@keyframes drift {
-  from {
-    transform: translateX(-6vw);
-  }
-  to {
-    transform: translateX(6vw);
-  }
+  top: -9lvh;
+  left: -9lvh;
+  width: 18lvh;
+  height: 18lvh;
+  border-radius: 50%;
+  background: linear-gradient(#f57047, #ffbd6b);
+  box-shadow: 0 0 20lvh 8lvh rgb(255 219 153 / 0.5);
 }
 
-/* The header stays, on a soft band that things pass under. */
+/* The header stays, on a band of the sky that things pass under. */
 .story[data-running] .header {
   position: fixed;
 }
 .story[data-running] .header::before {
-  --band: color-mix(
-    in srgb,
-    var(--color-haze) calc(var(--hazy, 0) * 100%),
-    var(--color-paper)
-  );
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 -1rem;
-  /* Enough to read the header by, also where the blur is not drawn. */
-  background: color-mix(in srgb, var(--band) 90%, transparent);
-  backdrop-filter: blur(10px);
-  mask: linear-gradient(#000 58%, transparent);
+  inset: 0 0 -1.4rem;
+  --under: var(--band);
+  background: linear-gradient(var(--under) 60%, transparent);
+}
+@media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
+  /* The plane's lane starts right under it. */
+  .story[data-running] .header::before {
+    bottom: -0.3rem;
+    background: linear-gradient(var(--under) 85%, transparent);
+  }
 }
 .story[data-dark] .header {
   --focus: var(--color-terracotta-light);
   color: var(--color-paper);
 }
+/* Pale type comes while the sky is still light. */
 .story[data-dark] .header::before {
-  --band: var(--color-night);
+  --under: color-mix(in srgb, var(--band), #0d1730 45%);
 }
 .story[data-dark] .pill {
   background: var(--color-paper);
-  color: var(--color-night);
-}
-
-/* The route is under the scenes, so it never crosses out what they say. */
-.story[data-running] .route {
-  display: block;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-.route path {
-  fill: none;
-  stroke-linecap: round;
-}
-.route .ahead {
-  stroke: rgb(29 26 22 / 0.13);
-  stroke-width: 1.5;
-  stroke-dasharray: 1 9;
-}
-.route .flown {
-  stroke: var(--color-terracotta);
-  stroke-width: 2;
-  stroke-dasharray: 7 9;
-}
-.story[data-dark] .route .ahead {
-  stroke: rgb(244 238 227 / 0.2);
-}
-.story[data-dark] .route .flown {
-  stroke: var(--color-terracotta-light);
-}
-.route.takeOff {
-  z-index: 4;
-}
-.takeOff mask path {
-  stroke: #fff;
-  stroke-width: 8;
-  stroke-linecap: butt;
-  stroke-dasharray: 1;
+  color: var(--color-ink);
 }
 
 .story[data-running] :is(.plane, .shadow) {
@@ -2112,218 +2191,76 @@
   visibility: hidden;
 }
 .story[data-running] .shadow {
-  --hull: var(--color-night);
-  --detail: var(--color-night);
-  filter: blur(calc(var(--plane) * 0.06));
+  --hull: #06131f;
+  --detail: #06131f;
+  filter: blur(5px);
+  opacity: 0.2;
 }
 .bank {
   height: 100%;
-  animation: bob 3.4s ease-in-out infinite alternate;
+  animation: bob 2.4s ease-in-out infinite alternate;
 }
 @keyframes bob {
   from {
-    translate: 0 -2.5px;
-    rotate: -1.3deg;
+    translate: 0 -2px;
   }
   to {
-    translate: 0 2.5px;
-    rotate: 1.3deg;
+    translate: 0 2px;
   }
 }
 .byDay,
 .byNight {
   --hull: var(--color-ink);
   --detail: var(--color-paper);
-  --halo: rgb(255 253 248 / 0.85);
+  --halo: #fff6e6;
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 .byNight {
-  --hull: var(--color-paper);
-  --detail: var(--color-night);
-  --halo: rgb(20 32 46 / 0.6);
+  --hull: #fffaf0;
+  --detail: var(--color-ink);
+  --halo: rgb(20 24 50 / 0.55);
 }
 
-/* The whole flight in small, at the edge of the window. */
-@media (min-width: 56em) {
-  .story[data-running] .rail {
-    display: block;
-    position: fixed;
-    z-index: 35;
-    top: 33%;
-    right: 0.55rem;
-    width: 12px;
-    height: 34%;
-    background: linear-gradient(currentColor, currentColor) 50% / 1px 100%
-      no-repeat;
-    color: rgb(29 26 22 / 0.35);
-    pointer-events: none;
-  }
-}
-.story[data-dark] .rail {
-  color: rgb(244 238 227 / 0.4);
-}
-.rail i {
-  position: absolute;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin: -2.5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.rail i[data-passed] {
-  background: var(--color-terracotta);
-}
-.story[data-dark] .rail i[data-passed] {
-  background: var(--color-terracotta-light);
-}
-.railPlane {
-  --hull: var(--color-ink);
-  --detail: transparent;
-  position: absolute;
-  left: 50%;
-  width: 18px;
-  height: 18px;
-  margin: -9px;
-  rotate: 90deg;
-}
-.story[data-dark] .railPlane {
-  --hull: var(--color-paper);
+/* What moves is drawn once and then only moved, while its scene plays. All
+   scenes at once would take more memory than a phone has to spare. */
+.story [data-live] :is([data-scrub], [data-sway]) {
+  will-change: transform;
 }
 
-.story[data-running] .cue {
-  position: absolute;
-  bottom: 1.1rem;
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  gap: 0.4rem;
-  translate: -50%;
-  font: 500 0.75rem/1.5 var(--font-mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  opacity: calc(0.75 - var(--p) * 4);
-}
-.cue::before {
-  content: "";
-  width: 1px;
-  height: 1.6rem;
-  background: currentColor;
-  transform-origin: top;
-  animation: cue 1.8s ease-in-out infinite;
-}
-@keyframes cue {
-  from {
-    transform: scaleY(0);
-  }
-  60% {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: none;
-  }
-}
-@media (max-width: 47.99em), (max-aspect-ratio: 1/1) {
-  .story[data-running] .cue {
-    display: none;
-  }
-}
-
-/* What the story still has to switch on: stamps come down, stops and memories
-   appear, the runway lights up. */
-.story[data-running] .cloudBank {
-  display: block;
-}
-.story[data-running] :is(.tap, .slip) {
-  display: grid;
-}
-.story[data-running] [data-answered] :is(.tap, .slip) {
-  display: none;
-}
-.story[data-running] :is(.mark, .dayStamp, .walk, .entry)[data-on] {
+/* What the story still has to switch on: stamps come down, and the picked place
+   takes its slot. */
+.story[data-running] :is(.stamp, .round, .passport li)[data-on] {
   transition:
-    opacity 140ms,
-    scale 280ms var(--ease-settle);
+    scale 170ms cubic-bezier(0.5, 0, 0.9, 0.5),
+    opacity 80ms;
 }
 .story[data-running]
-  :is(.mark, .dayStamp, .walk, .entry)[data-on]:not([data-lit]) {
+  :is(.stamp, .round, .passport li)[data-on]:not([data-lit]) {
   opacity: 0;
+  scale: 2.1;
 }
-.story[data-running] .mark[data-on]:not([data-lit]) {
-  scale: 1.9;
+/* Two tickets for one time knock against each other. */
+.story[data-running] .tickets > :nth-child(3):has([data-lit]) {
+  animation: knock 320ms ease-in-out;
 }
-.story[data-running] .dayStamp:not([data-lit]) {
-  scale: 1.7;
-}
-.story[data-running] .entry:not([data-lit]) {
-  scale: 1.3;
-  pointer-events: none;
-}
-.story[data-running] .entry::after {
-  content: "";
-  position: absolute;
-  inset: -0.5em;
-  border: 2px solid var(--color-terracotta-light);
-  border-radius: 1em;
-  opacity: 0;
-  pointer-events: none;
-}
-.story[data-running] .entry[data-lit]::after {
-  animation: ring 750ms ease-out;
-}
-@keyframes ring {
-  from {
-    opacity: 0.85;
+@keyframes knock {
+  25%,
+  75% {
+    translate: 0.5em 0;
   }
-  to {
-    transform: scale(1.1);
+  50% {
+    translate: -0.5em 0;
   }
 }
-.story[data-running] .stop > * {
-  transition:
-    opacity 350ms,
-    translate 550ms var(--ease-settle);
+.story[data-running] .slot:not([data-lit]) .choosing {
+  visibility: visible;
 }
-.story[data-running] .stop:not([data-lit]) > * {
-  opacity: 0;
-  translate: 0 1.6em;
-}
-.story[data-running] .slotName i {
-  transition:
-    opacity 200ms,
-    visibility 200ms;
-}
-.story[data-running] .filled {
-  display: block;
-  position: absolute;
-  inset: 0 auto auto 0;
-}
-.story[data-running] .slot:not([data-lit]) .filled,
-.story[data-running] .slot[data-lit] .open {
-  opacity: 0;
+.story[data-running] .slot:not([data-lit]) .chosen {
   visibility: hidden;
 }
-.story[data-running] .slot[data-lit] .slotPhoto {
+.story[data-running] .slot[data-lit] .hole {
   border-color: transparent;
-}
-.story[data-running] .light {
-  opacity: 0.12;
-  transition: opacity 250ms calc(var(--i) * 70ms);
-}
-.story[data-running] .runway[data-lit] .light {
-  opacity: 1;
-  animation: pulse 2.6s ease-in-out calc(var(--i) * 130ms + 1.4s) infinite;
-}
-@keyframes pulse {
-  35% {
-    scale: 0.55;
-  }
-  70% {
-    scale: 1;
-  }
 }

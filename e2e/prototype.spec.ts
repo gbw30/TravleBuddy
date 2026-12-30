@@ -88,7 +88,6 @@ const nextFrames = (page: Page) =>
       ),
   );
 
-/** The middle of `inner` comes to rest inside `outer`. */
 /** The sides of the landing page's cards that cut their own text off. */
 const cutCards = (page: Page) =>
   postcards(page)
@@ -99,6 +98,7 @@ const cutCards = (page: Page) =>
         .map((side) => side.textContent),
     );
 
+/** The middle of `inner` comes to rest inside `outer`. */
 async function expectInside(inner: Locator, outer: Locator) {
   await expect
     .poll(async () => {
@@ -442,15 +442,25 @@ test.describe("public pages", () => {
 
     const card = postcards(page).first();
     const flip = card.getByRole("button", { name: /Flip card/ });
-    const front = card.getByText("TURN OVER FOR WHY", { exact: true });
-    const back = card.getByText("WHY IT SUITS YOU", { exact: true });
-    // The far side is hidden outright: not every browser hides a turned back.
-    await expect(front).toBeVisible();
-    await expect(back).toBeHidden();
-    await flip.press("Enter");
+    const front = card.locator("button > span > span").first();
+    const back = card.getByText("You like slow mornings").first();
+    // Reached by keyboard, a card has been turned to its reason. The far side
+    // is hidden outright: not every browser hides a turned back.
+    await expect(flip).toHaveAttribute("aria-pressed", "false");
+    await flip.focus();
     await expect(flip).toHaveAttribute("aria-pressed", "true");
     await expect(front).toBeHidden();
     await expect(back).toBeVisible();
+    await flip.press("Enter");
+    await expect(flip).toHaveAttribute("aria-pressed", "false");
+    await expect(front).toBeVisible();
+    await expect(back).toBeHidden();
+    // Turned again, its reason is read out.
+    await flip.press("Enter");
+    await expect(card.getByText("Why it suits you: You like")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
 
     const remove = page.getByRole("button", { name: "Remove Vegetarian" });
     await remove.press("Enter");
@@ -479,11 +489,14 @@ test.describe("public pages", () => {
     await playOut(scene(page, /It asks first/));
     await expect(balanced).toHaveAttribute("aria-pressed", "true");
 
-    // The third card is picked and lands in the morning it was suggested for.
+    // The third place is picked, and its photo lands in the morning it is for.
     const slot = page.locator('[data-qa="landing-slot"]');
-    await playOut(scene(page, /Up to three places/));
-    await expectInside(postcards(page).nth(2), slot);
-    await expect(slot).toMatchAriaSnapshot("- text: /10:00 Nezu Shrine$/");
+    const places = scene(page, /Up to three places/);
+    await playOut(places, 0.6);
+    await expect(slot).toMatchAriaSnapshot("- text: /10:00 Choosing now$/");
+    await playOut(places);
+    await expectInside(page.locator("[data-fly-to]"), slot);
+    await expect(slot).toMatchAriaSnapshot("- text: /10:00 Nezu Shrine, /");
 
     // The plane that left the ticket at the top comes down on the runway.
     await playOut(scene(page, /Start with the city/));
@@ -537,7 +550,7 @@ test.describe("public pages", () => {
       /^Tokyo National Museum/,
       /^Nezu Shrine/,
       "Remove Vegetarian",
-      "Remove Relaxed",
+      "Remove Relaxed pace",
     ]) {
       await page.keyboard.press("Tab");
       const control = page.getByRole("button", { name, exact: true });
@@ -557,7 +570,7 @@ test.describe("public pages", () => {
     const [relaxed, balanced, remove] = [
       "Relaxed",
       "Balanced",
-      "Remove Relaxed",
+      "Remove Relaxed pace",
     ].map((name) => page.getByRole("button", { name, exact: true }));
     await relaxed.focus();
     await expect.poll(() => relaxed.evaluate(showsWhole)).toBe(true);
@@ -585,9 +598,14 @@ test.describe("public pages", () => {
   }) => {
     await openStory(page);
     const memory = scene(page, /It remembers/);
-    const remove = page.getByRole("button", { name: "Remove Relaxed" });
+    const remove = page.getByRole("button", { name: "Remove Relaxed pace" });
     await playOut(memory, 0.8);
     await expect.poll(() => remove.evaluate(showsWhole)).toBe(true);
+    const inTheMiddle = () =>
+      memory.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return top < innerHeight / 2 && bottom > innerHeight / 2;
+      });
     for (const [width, height] of [
       [390, 844],
       [844, 390],
@@ -595,11 +613,12 @@ test.describe("public pages", () => {
     ]) {
       await page.setViewportSize({ width, height });
       await nextFrames(page);
-      const inTheMiddle = await memory.evaluate((el) => {
-        const { top, bottom } = el.getBoundingClientRect();
-        return top < innerHeight / 2 && bottom > innerHeight / 2;
-      });
-      expect(inTheMiddle, `${width} by ${height}`).toBe(true);
+      expect(await inTheMiddle(), `${width} by ${height}`).toBe(true);
+    }
+    for (const reducedMotion of ["reduce", "no-preference"] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await nextFrames(page);
+      await expect.poll(inTheMiddle, reducedMotion).toBe(true);
     }
   });
 
@@ -610,27 +629,20 @@ test.describe("public pages", () => {
     const places = scene(page, /Up to three places/);
     const card = (i: number) => postcards(page).nth(i).getByRole("button");
 
-    // The third card has left the pile, and no longer covers the other two.
-    await playOut(places);
-    await expectInside(
-      postcards(page).nth(2),
-      page.locator('[data-qa="landing-slot"]'),
-    );
-    await card(1).click();
-    await expect(card(1)).toHaveAttribute("aria-pressed", "true");
-
-    // A card in the pile comes to the front, or its reason stays covered.
     await playOut(places, 0.6);
-    await expect.poll(() => card(1).evaluate(showsWhole)).toBe(true);
-    await card(0).click({ position: { x: 20, y: 60 } });
-    await expect.poll(() => card(0).evaluate(showsWhole)).toBe(true);
+    for (const i of [0, 1, 2]) {
+      await expect.poll(() => card(i).evaluate(showsWhole)).toBe(true);
+      await expect(card(i)).toHaveAttribute("aria-pressed", "true");
+      await card(i).click();
+      await expect(card(i)).toHaveAttribute("aria-pressed", "false");
+    }
   });
 
   test("a tap on the landing page's memories does not move the page", async ({
     page,
   }) => {
     await openStoryByTouch(page);
-    const remove = page.getByRole("button", { name: "Remove Relaxed" });
+    const remove = page.getByRole("button", { name: "Remove Relaxed pace" });
     await playOut(scene(page, /It remembers/));
     await expect.poll(() => remove.evaluate(showsWhole)).toBe(true);
     await page.evaluate(() => scrollBy(0, 120));
@@ -802,7 +814,8 @@ test.describe("public pages", () => {
       expect(await cutCards(page)).toEqual([]);
 
       for (const played of await page.locator('[data-scene="pinned"]').all()) {
-        await playOut(played);
+        // Two of the places drop out of the picture at the very end.
+        await playOut(played, 0.82);
         const cut = () =>
           played.evaluate((el) => {
             const under = Math.max(
@@ -846,9 +859,17 @@ test.describe("public pages", () => {
         content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
           p { margin-bottom: 2em !important; }`,
       });
+      const sample = page
+        .getByRole("main")
+        .getByRole("link", { name: "See a sample trip" })
+        .first();
+      await sample.focus();
+      // The page scrolls to it on the next frame.
+      await nextFrames(page);
+      await expect.poll(() => sample.evaluate(showsWhole)).toBe(true);
       expect(await cutCards(page)).toEqual([]);
       for (const played of await page.locator('[data-scene="pinned"]').all()) {
-        await playOut(played);
+        await playOut(played, 0.82);
         await expect
           .poll(() =>
             played.evaluate((el) =>

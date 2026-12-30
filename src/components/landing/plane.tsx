@@ -1,5 +1,3 @@
-import styles from "./story.module.css";
-
 // A narrow-body airliner seen from above, nose to the right.
 const body = (
   <>
@@ -65,23 +63,6 @@ export function Plane({
   return (
     <svg aria-hidden className={className} data-part={part}>
       <use href="#story-plane" />
-    </svg>
-  );
-}
-
-/** The way from the ticket up into the sky. Lies over the opening scene. */
-export function TakeOff() {
-  return (
-    <svg aria-hidden className={`${styles.route} ${styles.takeOff}`}>
-      <mask id="story-flown" maskUnits="userSpaceOnUse">
-        <path data-part="take-off-mask" pathLength="1" />
-      </mask>
-      <path data-part="take-off-ahead" className={styles.ahead} />
-      <path
-        data-part="take-off-flown"
-        className={styles.flown}
-        mask="url(#story-flown)"
-      />
     </svg>
   );
 }

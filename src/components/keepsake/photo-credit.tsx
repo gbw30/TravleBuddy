@@ -28,11 +28,13 @@ const photos = {
     "CC BY 4.0",
     "Senbon_Torii_-_Nezu_Shrine_29-5-2026.jpg",
   ],
+  "rome-tiber": ["Jebulon", "CC0", "Sant'Angelo_bridge,_dusk,_Rome,_Italy.jpg"],
   "senso-ji": [
     "Guilhem Vellut",
     "CC BY 2.0",
     "Senso-ji_Temple_@_Asakusa_(14019477806).jpg",
   ],
+  "tokyo-tower": ["David Kernan", "CC BY 4.0", "Tokyo_Tower,_Minato_City.jpg"],
   "yanaka-ginza": [
     "Yoshikazu Takada",
     "CC BY 2.0",

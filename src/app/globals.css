@@ -35,11 +35,6 @@
   --color-desk-dark: #0f0d0b;
   --color-desk-ink-dark: #efe7d8;
   --color-desk-muted-dark: #a69c8d;
-  /* The landing page's sky over one day of travel: paper, haze, dusk, night.
-     Terracotta stays the only accent, and these are its opposite. */
-  --color-haze: #dfe6ea;
-  --color-dusk: #27384d;
-  --color-night: #14202e;
   /* Paper has square corners; the desk is the roundest thing on screen. */
   --radius-control: 10px;
   --radius-photo: 2px;

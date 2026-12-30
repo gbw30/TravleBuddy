@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  arrival,
-  bends,
+  flightThrough,
   follow,
-  indexAt,
-  pathOf,
+  heading,
+  planeAt,
   progress,
   scrollFor,
-  skyAt,
-  skyLayers,
-  trace,
   type Scene,
 } from "./story-math";
 
@@ -18,7 +14,6 @@ const screen = 1000;
 // 900 px of its height is scrolled while its stage stays put.
 const pinned: Scene = { kind: "pinned", top: 2000, height: 1900 };
 const opening: Scene = { kind: "opening", top: 0, height: 1500 };
-const passing: Scene = { kind: "passing", top: 3000, height: 800 };
 
 describe("how far a scene has played", () => {
   it.each([
@@ -28,8 +23,6 @@ describe("how far a scene has played", () => {
     ["a pinned scene starts as its top reaches mid-screen", pinned, 1500, 0],
     ["a pinned scene has begun by the time it is pinned", pinned, 2000, 5 / 14],
     ["a pinned scene ends as it lets go", pinned, 2900, 1],
-    ["a passing scene starts as it comes in from below", passing, 2000, 0],
-    ["a passing scene ends near the top", passing, 2900, 1],
     ["nothing plays before its turn", pinned, 0, 0],
     ["nothing plays on after its end", pinned, 9000, 1],
   ])("%s", (_, scene, scroll, want) => {
@@ -39,12 +32,6 @@ describe("how far a scene has played", () => {
   it("knows where to scroll for a scene to have played to a point", () => {
     expect(scrollFor(pinned, 0.6, screen)).toBeCloseTo(2340, 6);
     expect(scrollFor(opening, 0, screen)).toBe(0);
-  });
-
-  it("brings a headline in while its scene is still rising", () => {
-    expect(arrival(pinned, 1000, screen)).toBe(0);
-    expect(arrival(pinned, 1325, screen)).toBeCloseTo(0.5, 6);
-    expect(arrival(pinned, 1650, screen)).toBe(1);
   });
 });
 
@@ -67,59 +54,36 @@ describe("how the story follows the scroll", () => {
   });
 });
 
-describe("the sky", () => {
-  it("lays haze, warm light, dusk and night over the paper one after another", () => {
-    expect(skyLayers(0)).toEqual([0, 0, 0, 0]);
-    expect(skyLayers(1.5)).toEqual([1, 0.5, 0, 0]);
-    expect(skyLayers(4)).toEqual([1, 1, 1, 1]);
-  });
-
-  it("changes only while the photograph covers the screen", () => {
-    const behindPhoto = { from: 2, to: 3, start: 0.5, end: 0.7 };
-    expect(skyAt(behindPhoto, 0.4)).toBe(2);
-    expect(skyAt(behindPhoto, 0.6)).toBeCloseTo(2.5, 6);
-    expect(skyAt(behindPhoto, 0.9)).toBe(3);
-  });
-});
-
-describe("the plane's route", () => {
-  const route = bends([
-    [100, 0],
-    [900, 400],
-    [100, 1000],
+describe("the plane's flight", () => {
+  const flight = flightThrough([
+    [0, 100, 500],
+    [1000, 900, 300],
+    [2000, 100, 700],
   ]);
 
-  it("leaves and arrives straight down at every point", () => {
-    expect(pathOf(route)).toBe(
-      "M100,0 C100,200 900,200 900,400 C900,700 100,700 100,1000",
-    );
+  it("is at each waypoint once the reader has scrolled that far", () => {
+    for (const [scroll, x, y] of [
+      [0, 100, 500],
+      [1000, 900, 300],
+      [2000, 100, 700],
+    ]) {
+      const plane = planeAt(flight, scroll);
+      expect(plane.x).toBeCloseTo(x, 0);
+      expect(plane.y).toBeCloseTo(y, 0);
+    }
   });
 
-  it("is traced in even steps from its first point to its last", () => {
-    const { x, y } = trace(route, 10);
-    const steps = x
-      .slice(1)
-      .map((_, i) => Math.hypot(x[i + 1] - x[i], y[i + 1] - y[i]));
-
-    expect([x[0], y[0]]).toEqual([100, 0]);
-    expect(x.at(-1)).toBeCloseTo(100, 6);
-    expect(y.at(-1)).toBeCloseTo(1000, 6);
-    expect(Math.max(...steps)).toBeLessThan(10.5);
-    expect(Math.min(...steps)).toBeGreaterThan(9.5);
+  it("moves without a jump, and stays where it ends", () => {
+    const x = Array.from({ length: 401 }, (_, i) => planeAt(flight, i * 5).x);
+    const steps = x.slice(1).map((now, i) => Math.abs(now - x[i]));
+    expect(Math.max(...steps)).toBeLessThan(10);
+    expect(planeAt(flight, 9000).x).toBeCloseTo(100, 0);
   });
 
-  it("never turns back up the page", () => {
-    const { y } = trace(route, 10);
-    expect(y.slice(1).every((value, i) => value >= y[i])).toBe(true);
-  });
-
-  it("finds the plane's place on the route from a height on the page", () => {
-    const heights = [0, 10, 20, 20, 40];
-    expect(indexAt(heights, 15)).toBe(1.5);
-    expect(indexAt(heights, 30)).toBe(3.5);
-    expect(indexAt(heights, -5)).toBe(0);
-    expect(indexAt(heights, 99)).toBe(4);
-    // The first points can belong to the take-off, which is flown separately.
-    expect(indexAt(heights, 5, 2)).toBe(2);
+  it("points the way it flies", () => {
+    const { point } = planeAt(flight, 500);
+    expect(Math.abs(heading(flight, point))).toBeLessThan(Math.PI / 4);
+    const back = planeAt(flight, 1500).point;
+    expect(Math.abs(heading(flight, back))).toBeGreaterThan(Math.PI / 2);
   });
 });
