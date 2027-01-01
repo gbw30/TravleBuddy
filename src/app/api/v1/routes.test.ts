@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   class UnauthorizedError extends Error {}
@@ -673,7 +675,14 @@ describe("the plan", () => {
     const found = await getPlan(request("GET"), trip);
     expect(await found.json()).toEqual({ plan });
     expect((await getPlan(request("GET"), trip)).status).toBe(404);
-    expect(mocks.loadPlan).toHaveBeenCalledWith("user-1", "trip-1", undefined);
+    expect(mocks.loadPlan).toHaveBeenCalledWith(
+      "user-1",
+      "trip-1",
+      undefined,
+      true,
+      true,
+      { deadline: expect.any(Number) },
+    );
   });
 
   it("applies one action and answers the plan as it stands afterwards", async () => {
@@ -770,6 +779,7 @@ describe("a place of the traveller's own", () => {
       "trip-1",
       "d2-lunch",
       "Ichiran",
+      expect.any(Number),
     );
   });
 
@@ -899,6 +909,7 @@ describe("the conversation", () => {
       tripId: "trip-1",
       control,
       turn,
+      deadline: expect.any(Number),
     });
   });
 
@@ -1140,6 +1151,7 @@ describe("building a trip", () => {
       tripId: "trip-1",
       control,
       start: true,
+      deadline: expect.any(Number),
     });
     await buildDay(request("POST", control), trip);
     expect(mocks.buildNextDay).toHaveBeenLastCalledWith(
@@ -1171,6 +1183,77 @@ describe("building a trip", () => {
     mocks.user.mockRejectedValue(new mocks.UnauthorizedError());
     expect((await buildDay(request("POST", control), trip)).status).toBe(401);
     expect(mocks.buildNextDay).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the deadline of a route that waits for the outside", () => {
+  const now = new Date("2026-11-19T09:00:00Z").getTime();
+  beforeEach(() => void vi.useFakeTimers({ now, toFake: ["Date"] }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** The limit as the platform reads it: a literal in the route's file. */
+  const limitOf = (route: string) => {
+    const file = new URL(`./trips/[tripId]/${route}/route.ts`, import.meta.url);
+    const found = /^export const maxDuration = (\d+);$/m.exec(
+      readFileSync(file, "utf8"),
+    );
+    return Number(found?.[1]) * 1000;
+  };
+  const turn = { type: "say", text: "Tokyo" };
+  const pick = { type: "pick", slotId: "d2-morning", placeId: "p1" };
+  /** The change before the plan is read takes time of the same request. */
+  const slowChange = async () => {
+    vi.setSystemTime(now + 9_000);
+    return { status: "ok", data: {}, revision: 5 };
+  };
+
+  it.each([
+    [
+      "plan",
+      5_000,
+      () => getPlan(request("GET"), trip),
+      () => mocks.loadPlan.mock.calls[0][5].deadline,
+    ],
+    [
+      "plan",
+      5_000,
+      () => changePlan(request("POST", { action: pick, ...control }), trip),
+      () => mocks.loadPlan.mock.calls[0][5].deadline,
+    ],
+    [
+      "places",
+      5_000,
+      () => findPlaces(new Request("http://localhost/x?q=a"), trip),
+      () => mocks.findTripPlaces.mock.calls[0][4],
+    ],
+    [
+      "conversation",
+      5_000,
+      () => takeTurn(request("POST", { turn, ...control }), trip),
+      () => mocks.takeTurn.mock.calls[0][0].deadline,
+    ],
+    [
+      "build",
+      10_000,
+      () => buildDay(request("POST", control), trip),
+      () => mocks.buildNextDay.mock.calls[0][0].deadline,
+    ],
+  ])(
+    "is the limit in the file of %s less %i ms, from the request's start",
+    async (route, room, ask, deadline) => {
+      mocks.runPlanAction.mockImplementation(slowChange);
+      mocks.findTripPlaces.mockResolvedValue({ status: "ok", cards: [] });
+      mocks.takeTurn.mockResolvedValue({ status: "stale" });
+      mocks.buildNextDay.mockResolvedValue({ status: "stale" });
+      await ask();
+      expect(deadline() - now).toBe(limitOf(route) - room);
+    },
+  );
+
+  it("fits the limits the platform is given", () => {
+    expect(["plan", "places", "conversation", "build"].map(limitOf)).toEqual([
+      30_000, 30_000, 30_000, 60_000,
+    ]);
   });
 });
 

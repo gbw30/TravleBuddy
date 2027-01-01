@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PLACE_KINDS } from "@/features/places/contracts";
+import { deadlineOf, PLACE_KINDS } from "@/features/places/contracts";
 import { addTripPlace, findTripPlaces } from "@/use-cases/plan";
 
 import { json, readBody, withUser } from "../../../respond";
@@ -22,6 +22,7 @@ export const maxDuration = 30;
  * when the traveller submits a search, never while typing (ADR-009).
  */
 export const GET = withUser<Context>(async (userId, request, context) => {
+  const deadline = deadlineOf(maxDuration);
   const { tripId } = await context.params;
   const params = new URL(request.url).searchParams;
   const slot = slotSchema.safeParse(params.get("slot"));
@@ -30,6 +31,7 @@ export const GET = withUser<Context>(async (userId, request, context) => {
     tripId,
     slot.success ? slot.data : undefined,
     params.get("q") ?? "",
+    deadline,
   );
   if (found.status === "ok") return json({ cards: found.cards });
   if (found.status === "not_found") return json({ error: "not_found" }, 404);

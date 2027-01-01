@@ -22,7 +22,7 @@ import {
   type TasteInUse,
 } from "@/features/memory";
 import { placesInHand } from "@/features/places";
-import { cityKeyOf } from "@/features/places/contracts";
+import { cityKeyOf, type Deadline } from "@/features/places/contracts";
 import { recordBuilt } from "@/features/recommendations";
 import { getTrip } from "@/features/trips";
 import type { TripDetail } from "@/features/trips/contracts";
@@ -88,6 +88,7 @@ async function prepareDay(
   [saved, before, profile, said, history]: Awaited<
     ReturnType<typeof readForDay>
   >,
+  deadline: Deadline | undefined,
 ): Promise<Prepared | Refusal> {
   const taste = tasteInUse(profile.entries, said);
   const limits = limitsInUse(
@@ -96,7 +97,9 @@ async function prepareDay(
   );
 
   let state = startingState(saved, trip, taste);
-  const places = placesInHand(userId);
+  // Once the deadline is near, a slot is filled from saved places, as when
+  // the provider is unavailable, and the report says so (TB-TRU-06).
+  const places = placesInHand(userId, deadline);
   // The city of a slot does not depend on the places chosen, so a layout
   // without them says which cities to read together with the plan's places.
   const bare = await contextFor(trip, state, userId, [], taste, {
@@ -175,7 +178,7 @@ async function prepareDay(
       true,
       history,
       { state, context },
-      undefined,
+      null,
       places,
     );
     if (found?.gathered && found.gathered.status !== "ready") {
@@ -236,6 +239,8 @@ export async function buildNextDay(input: {
   tripId: string;
   control: { operationId: string; expectedRevision: number };
   start: boolean;
+  /** When the step stops waiting for the place provider. */
+  deadline?: Deadline;
 }): Promise<TripActionOutcome<BuildStep>> {
   const { userId, tripId, start } = input;
   // Read together with the trip, and used only once the trip is known to be
@@ -246,7 +251,7 @@ export async function buildNextDay(input: {
   if (!trip) return { status: "not_found" };
   const prepared = trip.archived
     ? null
-    : await prepareDay(trip, userId, start, await reading);
+    : await prepareDay(trip, userId, start, await reading, input.deadline);
 
   return runTripAction<BuildStep>({
     userId,

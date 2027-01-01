@@ -300,6 +300,26 @@ describe("gathering places", () => {
     expect(mocks.osm.byName).not.toHaveBeenCalled();
   });
 
+  it("asks nothing and counts nothing once too little is left of the request", async () => {
+    const late = Date.now() + 900;
+    expect(await gatherSights(tokyo, late)).toEqual({ status: "unavailable" });
+    expect(await gatherFoodNear(tokyo, tokyo, late)).toEqual({
+      status: "unavailable",
+    });
+    expect(await findPlacesByName(tokyo, "senso", late)).toEqual({
+      status: "unavailable",
+    });
+    expect(mocks.osm.sights).not.toHaveBeenCalled();
+    expect(mocks.osm.foodNear).not.toHaveBeenCalled();
+    expect(mocks.osm.byName).not.toHaveBeenCalled();
+    expect(mocks.withinShare).not.toHaveBeenCalled();
+    expect(mocks.db.providerCall.upsert).not.toHaveBeenCalled();
+
+    // Sample places answer at once, so the time does not matter to them.
+    vi.stubEnv("PLACE_PROVIDER_MODE", "mock");
+    expect(await gatherSights(tokyo, late)).toEqual({ status: "ready" });
+  });
+
   it("spends no share when nothing is asked of the provider", async () => {
     mocks.db.placeFetch.findUnique.mockResolvedValue({
       fetchedAt: daysAgo(1),
@@ -325,10 +345,11 @@ describe("gathering places", () => {
 
     await gatherFoodNear(tokyo, { latitude: 35.7148, longitude: 139.7967 });
 
-    expect(mocks.osm.foodNear).toHaveBeenCalledWith(tokyo, {
-      latitude: 35.71,
-      longitude: 139.8,
-    });
+    expect(mocks.osm.foodNear).toHaveBeenCalledWith(
+      tokyo,
+      { latitude: 35.71, longitude: 139.8 },
+      Infinity,
+    );
     expect(mocks.db.placeFetch.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -733,7 +754,7 @@ describe("adding a place by name or by hand", () => {
 
     const outcome = await findPlacesByName(tokyo, "  senso  ");
 
-    expect(mocks.osm.byName).toHaveBeenCalledWith(tokyo, "senso");
+    expect(mocks.osm.byName).toHaveBeenCalledWith(tokyo, "senso", Infinity);
     expect(outcome).toMatchObject({ status: "ok", places: [{ id: "p1" }] });
   });
 

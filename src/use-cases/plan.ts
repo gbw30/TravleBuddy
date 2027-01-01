@@ -52,11 +52,13 @@ import {
   usesSamplePlaces,
   type CityPlaces,
   type GatherOutcome,
+  type Point,
 } from "@/features/places";
 import {
   cityKeyOf,
   TRAVEL_MEANS,
   type City,
+  type Deadline,
   type PlaceDto,
   type PlaceKind,
   type TravelMeans,
@@ -385,21 +387,21 @@ export async function cardsFor(
   taste: TasteInUse,
   limits: Limits,
   gather: boolean,
-  history?: CardHistory,
+  history: CardHistory | undefined,
   /**
    * The plan the cards are for. With it, a place is offered only if picking
    * it leaves no rule newly broken anywhere in the plan.
    */
-  plan?: { state: PlanState; context: PlanContext },
+  plan: { state: PlanState; context: PlanContext } | undefined,
   /** Used when it fits this slot after all, with nothing to gather. */
-  ahead?: Ahead | null,
-  /** As for contextFor. */
+  ahead: Ahead | null,
+  /** As for contextFor. The gathers keep to the deadline of the caller's request. */
   reads: {
-    gatherFoodNear: typeof gatherFoodNear;
-    gatherSights: typeof gatherSights;
+    gatherFoodNear: (city: City, point: Point) => Promise<GatherOutcome>;
+    gatherSights: (city: City) => Promise<GatherOutcome>;
     listFoodNear: typeof listFoodNear;
     listSights: typeof listSights;
-  } = { gatherFoodNear, gatherSights, listFoodNear, listSights },
+  },
 ): Promise<{
   set: CardSet & { sentences: Record<string, Sentence[]> };
   cityName: string;
@@ -555,7 +557,7 @@ async function proposalFor(
   gather: boolean,
   plan: { state: PlanState; context: PlanContext },
   ahead: Ahead | null,
-  { word, known }: Words,
+  { word, known, deadline }: Words,
   onProposal: (() => void) | undefined,
 ): Promise<PlanSnapshot["proposal"]> {
   const found = await cardsFor(
@@ -570,6 +572,12 @@ async function proposalFor(
     undefined,
     plan,
     ahead,
+    {
+      gatherFoodNear: (city, point) => gatherFoodNear(city, point, deadline),
+      gatherSights: (city) => gatherSights(city, deadline),
+      listFoodNear,
+      listSights,
+    },
   );
   if (!found) return null;
   const { sentences, ...set } = found.set;
@@ -603,7 +611,7 @@ async function proposalFor(
       subject: `card:${entry.slotId}:${card.placeId}`,
       sentences: sentences[card.placeId],
     })),
-    { word, known: read && found.asRead ? known : undefined },
+    { word, known: read && found.asRead ? known : undefined, deadline },
   );
   // After the words, never beside them: cards on record as presented bring no
   // proposal message on the next read, so a failure above must come first.
@@ -645,7 +653,7 @@ async function proposalFor(
     // Worded on read, as the reasons are, and only when the proposal is new,
     // so a repeat read never pays for it again.
     const worded = word
-      ? await wordMessage(offer).catch(() => ({ fallback: "error" }))
+      ? await wordMessage(offer, deadline).catch(() => ({ fallback: "error" }))
       : { fallback: "off" };
     await appendMessages(db, trip.id, [
       {
@@ -672,8 +680,8 @@ async function proposalFor(
   };
 }
 
-/** How what a plan shows is worded, and what is on record already. */
-type Words = { word: boolean; known?: ShownWording[] };
+/** How what a plan shows is worded, what is on record already, and until when the model may be waited for. */
+type Words = { word: boolean; known?: ShownWording[]; deadline?: Deadline };
 
 /**
  * What is said of who chose a place, before its days (TB-RSN-05). Fixed text:
@@ -788,6 +796,8 @@ type PageRead = {
   trip?: TripDetail;
   /** Called when the read has added a proposal to the conversation. */
   onProposal?: () => void;
+  /** When the read stops waiting for the provider and the model. */
+  deadline?: Deadline;
 };
 
 /**
@@ -827,7 +837,7 @@ async function readPlan(
   wanted: string | undefined,
   gather: boolean,
   word: boolean,
-  { trip: read, onProposal }: PageRead,
+  { trip: read, onProposal, deadline }: PageRead,
 ): Promise<PlanSnapshot | null> {
   // First what hangs on the trip and the traveller alone. None of it is used
   // before the trip is known to be the traveller's.
@@ -906,7 +916,7 @@ async function readPlan(
   );
   const holding = focus !== null && waitsForFood(focus);
   const proposing = focus !== null && !holding;
-  const words: Words = { word, known };
+  const words: Words = { word, known, deadline };
   // The text groups (reasons of chosen places, the proposal's cards and
   // message, the report) each make their own model call, so they are read
   // together: the read waits for the slowest, not their sum.
@@ -1159,10 +1169,11 @@ export async function findTripPlaces(
   tripId: string,
   slotId: string | undefined,
   text: string,
+  deadline?: Deadline,
 ): Promise<PlaceSearch> {
   const city = await cityFor(userId, tripId, slotId);
   if (!city) return { status: "not_found" };
-  const found = await findPlacesByName(city, text);
+  const found = await findPlacesByName(city, text, deadline);
   if (found.status !== "ok") return found;
   await recordFound(tripId, found.places);
   return {

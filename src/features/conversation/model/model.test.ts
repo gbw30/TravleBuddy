@@ -224,6 +224,13 @@ describe("reading a typed message with the model", () => {
     expect(await readTypedInput(input(), call)).toEqual({ status: "failed" });
   });
 
+  it("fails when its time is up, even if the call ignores the signal", async () => {
+    const stuck = (() => new Promise(() => {})) as ModelCall;
+    expect(await readTypedInput(input(), stuck, AbortSignal.abort())).toEqual({
+      status: "failed",
+    });
+  });
+
   it("puts the reply's JSON Schema in the instructions", async () => {
     const { call, sent } = standIn({ intent: { type: "none" } });
     await readTypedInput(input(), call);

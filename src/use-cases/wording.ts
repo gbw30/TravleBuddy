@@ -12,6 +12,7 @@ import {
   type TokenUsage,
   type WordingRow,
 } from "@/features/conversation";
+import { timeLeft, type Deadline } from "@/features/places/contracts";
 import { db } from "@/lib/db";
 import { factsKeyOf, fill, type Sentence } from "@/lib/wording";
 
@@ -25,11 +26,16 @@ import { modelGate, payForModel } from "./model-gate";
  * before the response: a record that cannot be written fails the read, as any
  * read of a trip that is gone does. `known` is what is already on record
  * (`readWordings`), when the caller has read it: a repeat then writes nothing.
+ * `deadline` is the request's: the model gets what is left of it, if enough.
  */
 export async function shownWords(
   tripId: string,
   items: { subject: string; sentences: Sentence[] }[],
-  options: { word?: boolean; known?: ShownWording[] } = {},
+  options: {
+    word?: boolean;
+    known?: ShownWording[];
+    deadline?: Deadline;
+  } = {},
 ): Promise<string[]> {
   const shown = items.map(({ sentences }) => sentences.map(fill).join(" "));
   const keys = items.map(({ sentences }) => factsKeyOf(sentences));
@@ -94,6 +100,7 @@ export async function shownWords(
 
   const { outcomes, usage } = await rewordAll(
     pending.map((i) => items[i].sentences),
+    options.deadline,
   );
   const rows = pending.map((i, k): WordingRow => {
     const outcome = outcomes[k];
@@ -126,14 +133,20 @@ export type Reworded = { shown: string } | { fallback: string };
  */
 async function rewordAll(
   texts: Sentence[][],
+  deadline: Deadline = Infinity,
 ): Promise<{ outcomes: Reworded[]; usage?: TokenUsage }> {
   const now = new Date();
   const gate = await modelGate(now, "on");
   if (typeof gate === "string")
     return { outcomes: texts.map(() => ({ fallback: gate })) };
+  // Too little left to be worth a call: as if it had run out of time, so the
+  // next read tries again.
+  const budget = timeLeft(deadline, WORDING_BUDGET_MS);
+  if (budget === 0)
+    return { outcomes: texts.map(() => ({ fallback: "timeout" })) };
 
   const free = (text: Sentence[]) => text.filter(({ fixed }) => !fixed);
-  const signal = AbortSignal.timeout(WORDING_BUDGET_MS);
+  const signal = AbortSignal.timeout(budget);
   const wording = await wordSentences(texts.map(free), gate, signal);
   // The call is made: its outcome is recorded even if it cannot be counted,
   // or the next read would pay for it again.
@@ -191,9 +204,10 @@ export const wordingOf = (
  */
 export async function wordMessage(
   sentences: Sentence[],
+  deadline?: Deadline,
 ): Promise<Reworded & { usage?: TokenUsage }> {
   if (wordingMode() === "off") return { fallback: "off" };
   if (sentences.every(({ fixed }) => fixed)) return { fallback: "fixed" };
-  const { outcomes, usage } = await rewordAll([sentences]);
+  const { outcomes, usage } = await rewordAll([sentences], deadline);
   return { ...outcomes[0], usage };
 }

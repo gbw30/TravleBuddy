@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 
 import { citySchema, type City, type CityLookupOutcome } from "./contracts";
+import type { Deadline } from "./deadline";
 import { searchMockCities } from "./mock-cities";
 import { searchNominatim } from "./nominatim";
 import { usesSamplePlaces } from "./provider-mode";
@@ -23,9 +24,12 @@ async function readSaved(query: string): Promise<City[] | null> {
 /**
  * Cities matching what the traveller typed. Any city the provider knows can be
  * a destination (TB-FAC-05). Each search is saved, so the provider is asked
- * once per distinct text.
+ * once per distinct text, and never past the deadline of the request it is for.
  */
-export async function findCities(text: string): Promise<CityLookupOutcome> {
+export async function findCities(
+  text: string,
+  deadline?: Deadline,
+): Promise<CityLookupOutcome> {
   const query = normalise(text);
   if (query.length < 2 || query.length > 80)
     return { status: "ok", cities: [] };
@@ -39,7 +43,7 @@ export async function findCities(text: string): Promise<CityLookupOutcome> {
     const saved = await readSaved(query);
     if (saved) return { status: "ok", cities: saved };
 
-    const cities = await searchNominatim(query);
+    const cities = await searchNominatim(query, deadline);
     await db.cityLookup.upsert({
       where: { query },
       create: { query, results: cities },

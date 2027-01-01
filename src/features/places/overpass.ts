@@ -1,3 +1,4 @@
+import { timeLeft, type Deadline } from "./deadline";
 import { dietsFromOsmTags, keptTags, kindFromOsmTags } from "./kinds";
 import { politeFetch, ProviderBusyError } from "./osm-http";
 import type { FoundPlace, Gathered, Point, Reach } from "./place-source";
@@ -164,22 +165,20 @@ export function readOverpass(reply: unknown, reach: Reply): Gathered {
   return { places: placesFromOverpass(reply), reach: whole ? reach : null };
 }
 
-/**
- * All endpoints together, queue included: a slot read stays inside its
- * route's 30 seconds (plan/route.ts maxDuration) with time left to answer.
- */
+/** All endpoints together, queue included. A request with less time left gets less. */
 const OVERPASS_BUDGET_MS = 25_000;
 
-/** Runs one query. Tries each endpoint in turn, within the budget; throws the last error when all fail. */
+/** Runs one query. Tries each endpoint in turn, until the budget or the deadline ends; throws the last error when all fail. */
 export async function runOverpass(
   query: string,
   reach: Reply,
+  deadline: Deadline = Infinity,
 ): Promise<Gathered> {
-  const deadline = Date.now() + OVERPASS_BUDGET_MS;
+  const end = Math.min(Date.now() + OVERPASS_BUDGET_MS, deadline);
   let lastError: unknown = new ProviderBusyError();
   for (const endpoint of OVERPASS_ENDPOINTS) {
-    const left = deadline - Date.now();
-    if (left <= 0) break;
+    const left = timeLeft(end);
+    if (left === 0) break;
     try {
       const response = await politeFetch(endpoint, {
         method: "POST",

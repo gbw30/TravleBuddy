@@ -46,7 +46,11 @@ import {
   saveTripDifference,
 } from "@/features/memory";
 import { findCities } from "@/features/places";
-import type { City } from "@/features/places/contracts";
+import {
+  timeLeft,
+  type City,
+  type Deadline,
+} from "@/features/places/contracts";
 import {
   addCommitment,
   commitmentsFull,
@@ -115,6 +119,12 @@ const reply = (template: string, text: string) => ({
 });
 
 /**
+ * The reading's own limit: the client's ten seconds, its one retry and the
+ * pause between them (model/mode.ts). The model can ask for a longer pause.
+ */
+const READING_LIMIT_MS = 21_000;
+
+/**
  * What a typed message means. The model reads it when it can; otherwise, and
  * whenever its reply cannot be used, the simple rules do (TB-AGT-15).
  */
@@ -122,12 +132,14 @@ async function readSaid(
   text: string,
   waiting: Question | null,
   trip: TripDetail,
+  deadline: Deadline = Infinity,
 ): Promise<{ intent: Intent; limited: boolean }> {
   const byRule = (): Intent =>
     waiting ? readAnswerByRule(waiting, text) : { type: "none" };
   const now = new Date();
   const call = await openModel(now);
-  if (!call) return { intent: byRule(), limited: true };
+  const left = timeLeft(deadline, READING_LIMIT_MS);
+  if (!call || left === 0) return { intent: byRule(), limited: true };
 
   const reading = await readTypedInput(
     {
@@ -138,6 +150,7 @@ async function readSaid(
       endDate: trip.facts.endDate,
     },
     call,
+    AbortSignal.timeout(left),
   );
   if (reading.status === "failed") return { intent: byRule(), limited: true };
   // Counted outside the turn's transaction: the call is paid for whatever
@@ -152,10 +165,11 @@ async function readSaid(
 /** Each named city, looked up in order: the best match, or null when there is none. */
 async function lookUp(
   names: string[],
+  deadline?: Deadline,
 ): Promise<(City | null)[] | "unavailable"> {
   const found: (City | null)[] = [];
   for (const name of names) {
-    const outcome = await findCities(name);
+    const outcome = await findCities(name, deadline);
     if (outcome.status !== "ok") return "unavailable";
     found.push(outcome.cities[0] ?? null);
   }
@@ -193,6 +207,7 @@ async function prepare(
   userId: string,
   /** The dietary rules the personal profile already holds. */
   knownRules: string[],
+  deadline: Deadline | undefined,
 ): Promise<{ said: string; decision: Decision } | Refusal> {
   // Yes to the agent's offer: what it offered goes into the personal
   // profile. The offer is read from the thread, never taken from the request.
@@ -222,7 +237,12 @@ async function prepare(
     return { said, decision };
   }
   if (turn.type === "say") {
-    const { intent, limited } = await readSaid(turn.text, waiting, trip);
+    const { intent, limited } = await readSaid(
+      turn.text,
+      waiting,
+      trip,
+      deadline,
+    );
     // Cities are looked up only when they could be saved: a trip keeps the
     // cities it has.
     const named =
@@ -235,7 +255,7 @@ async function prepare(
         intent,
         waiting,
         trip,
-        cities: named.length > 0 ? await lookUp(named) : [],
+        cities: named.length > 0 ? await lookUp(named, deadline) : [],
         days: intent.type === "go_to" ? await planDays(userId, trip) : [],
         limited,
         knownRules,
@@ -306,8 +326,10 @@ export async function takeTurn(input: {
   tripId: string;
   control: { operationId: string; expectedRevision: number };
   turn: Turn;
+  /** When the turn stops waiting for the model and the city lookup. */
+  deadline?: Deadline;
 }): Promise<TripActionOutcome<TurnResult>> {
-  const { userId, tripId, turn } = input;
+  const { userId, tripId, turn, deadline } = input;
   const trip = await getTrip(userId, tripId);
   if (!trip) return { status: "not_found" };
   // Only a turn saves a question, and every turn moves the trip's revision, so
@@ -331,6 +353,7 @@ export async function takeTurn(input: {
         (state.remembered ?? [])
           .filter((entry) => entry.topic === "dietary_rules")
           .map((entry) => entry.value),
+        deadline,
       );
 
   // What the agent says before the transaction changes anything: the
@@ -365,7 +388,7 @@ export async function takeTurn(input: {
     made.length > 0 &&
     !refused &&
     trip.revision === input.control.expectedRevision
-      ? await wordMessage(made).catch(() => ({ fallback: "error" }))
+      ? await wordMessage(made, deadline).catch(() => ({ fallback: "error" }))
       : { fallback: "off" };
 
   return runTripAction<TurnResult>({

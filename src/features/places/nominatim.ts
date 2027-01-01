@@ -1,8 +1,9 @@
 import tzLookup from "@photostructure/tz-lookup";
 
 import { citySchema, type City, type FoundAddress } from "./contracts";
+import { timeLeft, type Deadline } from "./deadline";
 import { dietsFromOsmTags, keptTags, kindFromOsmTags } from "./kinds";
-import { politeFetch } from "./osm-http";
+import { politeFetch, ProviderBusyError } from "./osm-http";
 import type { FoundPlace, Point } from "./place-source";
 
 // OpenStreetMap's Nominatim, used as ADR-009 allows: on submit only, one
@@ -52,7 +53,15 @@ export function citiesFromNominatim(reply: unknown): City[] {
   });
 }
 
-async function search(params: Record<string, string>): Promise<unknown> {
+/** One request, its wait in the queue included. */
+const SEARCH_LIMIT_MS = 8_000;
+
+async function search(
+  params: Record<string, string>,
+  deadline: Deadline = Infinity,
+): Promise<unknown> {
+  const timeoutMs = timeLeft(deadline, SEARCH_LIMIT_MS);
+  if (timeoutMs === 0) throw new ProviderBusyError();
   const url = new URL(ENDPOINT);
   url.search = new URLSearchParams({
     format: "jsonv2",
@@ -60,14 +69,20 @@ async function search(params: Record<string, string>): Promise<unknown> {
     "accept-language": "en",
     ...params,
   }).toString();
-  const response = await politeFetch(url, { timeoutMs: 8000 });
+  const response = await politeFetch(url, { timeoutMs });
   return response.json();
 }
 
 /** Throws when the service cannot be reached or refuses the request. */
-export async function searchNominatim(query: string): Promise<City[]> {
+export async function searchNominatim(
+  query: string,
+  deadline?: Deadline,
+): Promise<City[]> {
   return citiesFromNominatim(
-    await search({ q: query, addressdetails: "1", featureType: "city" }),
+    await search(
+      { q: query, addressdetails: "1", featureType: "city" },
+      deadline,
+    ),
   );
 }
 
@@ -117,20 +132,24 @@ export function placesFromNominatim(reply: unknown): FoundPlace[] {
 export async function searchPlacesByName(
   text: string,
   near: Point,
+  deadline?: Deadline,
 ): Promise<FoundPlace[]> {
   const reach = 0.3;
   return placesFromNominatim(
-    await search({
-      q: text,
-      extratags: "1",
-      bounded: "1",
-      viewbox: [
-        near.longitude - reach,
-        near.latitude + reach,
-        near.longitude + reach,
-        near.latitude - reach,
-      ].join(","),
-    }),
+    await search(
+      {
+        q: text,
+        extratags: "1",
+        bounded: "1",
+        viewbox: [
+          near.longitude - reach,
+          near.latitude + reach,
+          near.longitude + reach,
+          near.latitude - reach,
+        ].join(","),
+      },
+      deadline,
+    ),
   );
 }
 

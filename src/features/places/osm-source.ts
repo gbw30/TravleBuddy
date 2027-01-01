@@ -12,7 +12,9 @@ import type { PlaceSource } from "./place-source";
 export const osmSource: PlaceSource = {
   origin: "OSM",
   metered: true,
-  sights: (city) => runOverpass(sightsQuery(city), sightsReach(city)),
-  foodNear: (_city, point) => runOverpass(foodQuery(point), foodReach(point)),
-  byName: (city, text) => searchPlacesByName(text, city),
+  sights: (city, deadline) =>
+    runOverpass(sightsQuery(city), sightsReach(city), deadline),
+  foodNear: (_city, point, deadline) =>
+    runOverpass(foodQuery(point), foodReach(point), deadline),
+  byName: (city, text, deadline) => searchPlacesByName(text, city, deadline),
 };

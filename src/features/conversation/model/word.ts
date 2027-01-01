@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Sentence } from "@/lib/wording";
 
 import type { TokenUsage } from "./budget";
-import type { ModelCall } from "./mode";
+import { aborted, type ModelCall } from "./mode";
 import { MODEL } from "./read-typed";
 
 // The AI model's second job: saying a sentence another way (TB-TRU-04). It is
@@ -39,15 +39,6 @@ export type Wording =
   | { status: "failed"; usage?: undefined }
   /** The model answered, but the reply cannot be used. It is paid for all the same. */
   | { status: "discarded"; usage: TokenUsage };
-
-/** Resolves when the signal fires, so a call that ignores it cannot hold the reader past its budget. */
-const aborted = (signal: AbortSignal) =>
-  new Promise<never>((_, reject) => {
-    if (signal.aborted) reject(signal.reason);
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true,
-    });
-  });
 
 /** One call for all the texts: one array of versions per text, one string per sentence. */
 export async function wordSentences(

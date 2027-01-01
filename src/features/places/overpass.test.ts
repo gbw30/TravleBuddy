@@ -65,6 +65,34 @@ describe("runOverpass", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("gives up at the deadline of the request it is for, before its own 25 s", async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    let ended = 0;
+    const started = Date.now();
+    void runOverpass("q", reach, started + 7_000).catch(
+      () => (ended = Date.now() - started),
+    );
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(ended).toBe(7_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the wait behind another read: the second still ends at its own deadline, and is never sent", async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    const started = Date.now();
+    const ended: number[] = [];
+    const read = (i: number, deadline: number) =>
+      void runOverpass("q", reach, deadline).catch(
+        () => (ended[i] = Date.now() - started),
+      );
+    read(0, started + 25_000);
+    await vi.advanceTimersByTimeAsync(3_000);
+    read(1, started + 20_000);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(ended).toEqual([25_000, 20_000]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("throws the last error when every endpoint fails", async () => {
     fetchMock.mockResolvedValue(new Response("", { status: 503 }));
     const result = await run();

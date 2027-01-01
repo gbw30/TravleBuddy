@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 
 import type { City, PlaceDto } from "./contracts";
+import { timeLeft, type Deadline } from "./deadline";
 import { isMealKind, PLACE_KINDS, type PlaceKind } from "./kinds";
 import {
   activeSource,
@@ -18,9 +19,9 @@ import { hoursDoubt } from "./opening-hours";
 import { distanceKm } from "./travel";
 
 /**
- * "unavailable": the provider could not be reached. "capped": today's request
- * allowance is used up. In both cases nothing was fetched and saved places
- * remain usable (TB-TRU-06, TB-SYS-11).
+ * "unavailable": the provider could not be reached, or not in time. "capped":
+ * today's request allowance is used up. In both cases nothing was fetched and
+ * saved places remain usable (TB-TRU-06, TB-SYS-11).
  */
 export type GatherOutcome = { status: "ready" | "unavailable" | "capped" };
 
@@ -192,6 +193,13 @@ async function markGone(
   });
 }
 
+/**
+ * Too late to ask: nothing is sent, and nothing counted against an allowance.
+ * Sample places answer at once, so they are never too late.
+ */
+const outOfTime = (source: PlaceSource, deadline: Deadline) =>
+  source.metered && timeLeft(deadline) === 0;
+
 /** The name a finished request is recorded under. */
 const fetchScope = (scope: keyof typeof QUERY_VERSION, detail: string) =>
   `${activeSource().origin}:${detail}#${QUERY_VERSION[scope]}`;
@@ -207,6 +215,7 @@ async function gather(
   scope: keyof typeof QUERY_VERSION,
   detail: string,
   request: (source: PlaceSource, city: City & Point) => Promise<Gathered>,
+  deadline: Deadline,
 ): Promise<GatherOutcome> {
   const source = activeSource();
   const key = cityKey(city);
@@ -224,7 +233,7 @@ async function gather(
   }
 
   const where = located(city);
-  if (!where) return { status: "unavailable" };
+  if (!where || outOfTime(source, deadline)) return { status: "unavailable" };
   if (source.metered && !(await withinAllowance(source.origin))) {
     return { status: "capped" };
   }
@@ -247,9 +256,16 @@ async function gather(
 }
 
 /** Makes sure the city's things to see and do are saved. One provider request at most. */
-export function gatherSights(city: City): Promise<GatherOutcome> {
-  return gather(city, "sights", "sights", (source, where) =>
-    source.sights(where),
+export function gatherSights(
+  city: City,
+  deadline: Deadline = Infinity,
+): Promise<GatherOutcome> {
+  return gather(
+    city,
+    "sights",
+    "sights",
+    (source, where) => source.sights(where, deadline),
+    deadline,
   );
 }
 
@@ -257,10 +273,15 @@ export function gatherSights(city: City): Promise<GatherOutcome> {
 export function gatherFoodNear(
   city: City,
   point: Point,
+  deadline: Deadline = Infinity,
 ): Promise<GatherOutcome> {
   const { scope, centre } = foodScope(point);
-  return gather(city, "food", scope, (source, where) =>
-    source.foodNear(where, centre),
+  return gather(
+    city,
+    "food",
+    scope,
+    (source, where) => source.foodNear(where, centre, deadline),
+    deadline,
   );
 }
 
@@ -468,9 +489,10 @@ async function readCity(city: City, userId: string) {
  * The reads above for work that asks slot after slot, such as a day of a
  * build: each city and each place is read once and kept in hand. A gather may
  * save places or mark them gone, here or in another request, so everything is
- * read again after it. For one traveller within one request; never longer.
+ * read again after it. For one traveller within one request, never longer; its
+ * gathers share that request's deadline.
  */
-export function placesInHand(userId: string) {
+export function placesInHand(userId: string, deadline?: Deadline) {
   const cities = new Map<string, ReturnType<typeof readCity>>();
   const byId = new Map<string, PlaceDto | null>();
 
@@ -504,11 +526,11 @@ export function placesInHand(userId: string) {
     read,
     gatherSights: (city: City) =>
       gatherOnce(city, fetchScope("sights", "sights"), () =>
-        gatherSights(city),
+        gatherSights(city, deadline),
       ),
     gatherFoodNear: (city: City, point: Point) =>
       gatherOnce(city, fetchScope("food", foodScope(point).scope), () =>
-        gatherFoodNear(city, point),
+        gatherFoodNear(city, point, deadline),
       ),
     listSights: async (city: City) => (await read(city)).sights,
     listFoodNear: async (city: City, point: Point) =>
@@ -535,19 +557,19 @@ export type PlaceSearchOutcome =
 export async function findPlacesByName(
   city: City,
   text: string,
+  deadline: Deadline = Infinity,
 ): Promise<PlaceSearchOutcome> {
   const query = text.trim();
   const where = located(city);
   if (query.length < 2 || query.length > 80)
     return { status: "ok", places: [] };
-  if (!where) return { status: "unavailable" };
-
   const source = activeSource();
+  if (!where || outOfTime(source, deadline)) return { status: "unavailable" };
   if (source.metered && !(await withinAllowance(source.origin))) {
     return { status: "capped" };
   }
   try {
-    const found = await source.byName(where, query);
+    const found = await source.byName(where, query, deadline);
     const key = cityKey(city);
     await save(source, key, found, "keep");
     const rows = await db.place.findMany({

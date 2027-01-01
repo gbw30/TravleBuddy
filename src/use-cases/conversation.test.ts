@@ -883,7 +883,7 @@ describe("a typed message with the model off", () => {
       cities: [tokyo, { ...tokyo, name: "Tokyo Bay" }],
     });
     await say("Tokyo");
-    expect(mocks.findCities).toHaveBeenCalledWith("Tokyo");
+    expect(mocks.findCities).toHaveBeenCalledWith("Tokyo", undefined);
     expect(mocks.saveTripFacts).toHaveBeenCalledWith(tx, "user-1", "trip-1", {
       cities: [{ city: tokyo, nights: null }],
     });

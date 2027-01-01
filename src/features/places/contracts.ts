@@ -3,6 +3,14 @@ import { z } from "zod";
 
 import type { PlaceKind } from "./kinds";
 
+export {
+  ANSWER_ROOM_MS,
+  BUILD_ROOM_MS,
+  deadlineOf,
+  timeLeft,
+  type Deadline,
+} from "./deadline";
+
 export const citySchema = z.object({
   name: z.string().trim().min(1).max(80),
   region: z.string().trim().max(80).nullable(),

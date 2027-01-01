@@ -9,7 +9,7 @@ import {
 } from "../contracts";
 import { allowedValues, QUESTIONS } from "../script";
 import type { TokenUsage } from "./budget";
-import type { ModelCall } from "./mode";
+import { aborted, type ModelCall } from "./mode";
 
 // The AI model's one job: reading a typed message into an Intent (PRD 17).
 // It is given no place data and asked for none (TB-TRU-02). Its reply changes
@@ -110,29 +110,37 @@ function intentFrom(text: string | undefined): Intent | null {
 export async function readTypedInput(
   input: TypedInput,
   call: ModelCall,
+  /** Ends the call, its retry included, when the request has no time left for it. */
+  signal?: AbortSignal,
 ): Promise<ModelReading> {
   let message: Anthropic.Message;
   try {
-    message = await call({
-      model: MODEL,
-      max_tokens: 2048,
-      system: SYSTEM,
-      messages: [
-        {
-          role: "user",
-          content: JSON.stringify({
-            text: input.text.slice(0, 600),
-            question: input.question && {
-              topic: input.question.topic,
-              wording: input.question.prompt,
-            },
-            today: input.today,
-            trip: { startDate: input.startDate, endDate: input.endDate },
-          }),
-        },
-      ],
-      output_config: { effort: "low" },
-    });
+    const answering = call(
+      {
+        model: MODEL,
+        max_tokens: 2048,
+        system: SYSTEM,
+        messages: [
+          {
+            role: "user",
+            content: JSON.stringify({
+              text: input.text.slice(0, 600),
+              question: input.question && {
+                topic: input.question.topic,
+                wording: input.question.prompt,
+              },
+              today: input.today,
+              trip: { startDate: input.startDate, endDate: input.endDate },
+            }),
+          },
+        ],
+        output_config: { effort: "low" },
+      },
+      signal && { signal },
+    );
+    message = await (signal
+      ? Promise.race([answering, aborted(signal)])
+      : answering);
   } catch {
     return { status: "failed" };
   }

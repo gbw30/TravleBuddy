@@ -9,6 +9,15 @@ export type ModelCall = (
   options?: { signal?: AbortSignal },
 ) => Promise<Anthropic.Message>;
 
+/** Rejects when the signal fires, so a call that ignores it cannot hold the traveller longer. */
+export const aborted = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
+  });
+
 /** Off without a key, or when switched off. The monthly cap is checked by the caller. */
 export function aiMode(env: NodeJS.ProcessEnv = process.env): "on" | "off" {
   return env.AI_MODE !== "off" && env.ANTHROPIC_API_KEY ? "on" : "off";

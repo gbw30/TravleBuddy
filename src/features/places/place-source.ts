@@ -1,4 +1,5 @@
 import type { City } from "./contracts";
+import type { Deadline } from "./deadline";
 import type { PlaceKind } from "./kinds";
 import { osmSource } from "./osm-source";
 import { sampleSource } from "./sample-source";
@@ -42,18 +43,27 @@ export type Gathered = { places: FoundPlace[]; reach: Reach | null };
 
 /**
  * The common adapter every place provider sits behind (TB-SYS-09). Each
- * method is one provider request and throws when the provider cannot answer.
+ * method is one provider request and throws when the provider cannot answer,
+ * or not by the deadline.
  */
 export interface PlaceSource {
   readonly origin: "OSM" | "SAMPLE";
   /** Counts toward the daily request cap. */
   readonly metered: boolean;
   /** Things to see and do across a city. */
-  sights(city: City & Point): Promise<Gathered>;
+  sights(city: City & Point, deadline?: Deadline): Promise<Gathered>;
   /** Places to eat within walking distance of a point. */
-  foodNear(city: City & Point, point: Point): Promise<Gathered>;
+  foodNear(
+    city: City & Point,
+    point: Point,
+    deadline?: Deadline,
+  ): Promise<Gathered>;
   /** Places in or near the city whose name matches what the traveller typed. */
-  byName(city: City & Point, text: string): Promise<FoundPlace[]>;
+  byName(
+    city: City & Point,
+    text: string,
+    deadline?: Deadline,
+  ): Promise<FoundPlace[]>;
 }
 
 /**
