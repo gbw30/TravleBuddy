@@ -159,7 +159,7 @@ export const WORDING_CASES: WordingCase[] = [
         computed("answers", "vegetarian", "trip-taste"),
       ]),
     ],
-    dry: ["Got {answers}."],
+    dry: ["Got it: {answers}."],
     expect: null,
   },
   {
@@ -181,7 +181,7 @@ export const WORDING_CASES: WordingCase[] = [
         computed("day", "2", "day-of-plan"),
       ]),
     ],
-    dry: ["Then it is day {day}."],
+    dry: ["Day {day} it is."],
     expect: null,
   },
   {

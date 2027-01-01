@@ -1,9 +1,16 @@
 // The check a reworded sentence passes before it is shown (TB-TRU-04). The
 // model is given a template with its gaps still open, so a fact can only
-// change by being written into the fixed text or by moving a gap. This
-// rejects both. Outside the gaps a version may use only the template's own
-// words, a few reviewed synonyms of them, and function words (developer,
-// 2026-11-22): any other word could say something the code never decided.
+// change through the fixed text around the gaps. A version is shown only when
+// it is the template itself: the same words and gaps in the same order, with
+// the same characters between them, apart from the changes listed here
+// (REPLACEMENTS, CONTRACTIONS and the comma of `sameBetween`).
+//
+// Why so strict. A looser rule lets untrue sentences through: a dropped
+// "about" makes an estimate exact, "to" for "from" turns a journey around, an
+// added "are" makes "you asked" into "you are asked", another tense moves a
+// fact in time, and the same words in another order say something else ("I
+// know enough places ..."). A refusal costs no more than the
+// call: the template is shown.
 
 /**
  * Words that claim something about a place the data does not say. A claim
@@ -32,107 +39,63 @@ export const CLAIM_WORDS = [
   "never",
 ] as const;
 
+/** Why a version is refused. Only `sameSentence` lets one through; the rest name what is wrong with it. */
 export type WordingCheck =
+  /** A gap missing, added, repeated, or in another order. */
   | "gaps"
   | "digit"
   | "number"
+  /** A "not" added, dropped or moved to another word. */
   | "negation"
   | "url"
   | "email"
+  /** A capital inside the sentence that the template lacks, or a small first letter. */
   | "capital"
   | "claim"
   | "length"
   | "alphabet"
-  /** A word that is not the template's, a listed synonym of one, or a function word. */
-  | "unlisted";
+  /** A character that is not a Latin letter, a space or plain punctuation, and not the template's. */
+  | "character"
+  /** A word that is neither the template's nor a listed replacement: added, swapped, or in another form. */
+  | "unlisted"
+  /** A word of the template is gone. */
+  | "missing"
+  /** No new word, but another order, or a word used more often. */
+  | "order"
+  /** The right words, with other punctuation or spacing between them. */
+  | "punctuation";
 
 const GAP = /\{(\w+)\}/g;
 const MAX_LENGTH_RATIO = 1.5;
 
 /**
- * Words a version may use anywhere: articles, the pronouns for a thing,
- * plain auxiliaries, prepositions and conjunctions. None of them says
- * anything about a place, a time, an amount, a degree or a person, so "near",
- * "only", "still", "can" and "you" are not here. The developer reviews this list.
+ * What a version may say instead, one way only: the template's words on the
+ * left, in lower case but for "I", and what may stand in their place. A
+ * phrase holds as much of the sentence as its sense needs: "is about" may
+ * become "is roughly", but "about" alone may not. Nothing else may be added,
+ * dropped or put in another form. The developer reviews this list.
  */
-export const FUNCTION_WORDS = [
-  "a",
-  "an",
-  "the",
-  "it",
-  "its",
-  "this",
-  "that",
-  "these",
-  "those",
-  "there",
-  "which",
-  "what",
-  "is",
-  "are",
-  "was",
-  "were",
-  "be",
-  "been",
-  "being",
-  "am",
-  "do",
-  "does",
-  "did",
-  "have",
-  "has",
-  "had",
-  "will",
-  "would",
-  "of",
-  "in",
-  "on",
-  "at",
-  "for",
-  "to",
-  "from",
-  "with",
-  "by",
-  "as",
-  "into",
-  "and",
-  "or",
-  "but",
-  "so",
-  "because",
-  "if",
-  "then",
-  "also",
-] as const;
-
-/**
- * Words a version may use in place of each other. A set opens only where the
- * template itself has one of its words (or a form of one): "roughly" may
- * stand for "about", never be added to a sentence without it. The person
- * sets keep "you" and "I" from being swapped or added. The developer reviews
- * these sets.
- */
-export const SYNONYMS = [
-  ["about", "around", "roughly", "approximately"],
-  ["fit", "suit"],
-  ["choose", "chose", "chosen", "pick", "select"],
-  ["suggest", "recommend", "propose"],
-  ["remember", "recall"],
-  ["think", "believe"],
-  ["start", "begin"],
-  ["got", "noted"],
-  ["place", "spot"],
-  ["save", "keep", "kept"],
-  ["decide", "settle"],
-  ["plan", "arrange"],
-  ["trip", "journey"],
-  ["say", "said", "tell", "told"],
-  ["like", "enjoy"],
-  ["ask", "request"],
-  ["you", "your", "yours", "yourself"],
-  ["i", "me", "my", "mine", "myself"],
-  ["they", "them", "their"],
-] as const;
+export const REPLACEMENTS: readonly (readonly [string, readonly string[]])[] = [
+  ["is about", ["is around", "is roughly", "is approximately"]],
+  ["fits", ["suits"]],
+  ["chose", ["picked", "selected"]],
+  ["I chose", ["I have chosen", "I have picked", "I have selected"]],
+  ["suggest", ["recommend", "propose"]],
+  ["suggesting", ["recommending", "proposing"]],
+  ["I suggest", ["I would suggest", "I would recommend", "I would propose"]],
+  ["I remember", ["I recall"]],
+  ["I think", ["I believe"]],
+  ["to start", ["to begin"]],
+  ["got it", ["noted"]],
+  ["noted", ["got it"]],
+  ["places", ["spots"]],
+  ["you saved", ["you kept"]],
+  ["already decided", ["already settled"]],
+  ["planned around", ["arranged around"]],
+  ["trip", ["journey"]],
+  ["you said", ["you said that"]],
+  ["asked for", ["requested"]],
+];
 
 /** Spelled-out amounts. A version may use one only when the fixed text has it. */
 const NUMBER_WORDS = new Set(
@@ -143,115 +106,138 @@ const NUMBER_WORDS = new Set(
     "half once twice couple"
   ).split(" "),
 );
-/** Each negation, as the one it means. "n't", "cannot" and "unknown" are spelled out first. */
-const NEGATIONS = new Map([
-  ["not", "not"],
-  ["no", "not"],
-  ["none", "not"],
-  ["nothing", "not"],
-  ["never", "never"],
-  ["without", "without"],
-]);
-
-/** A word cut to the form it shares with its inflections: s, es, ed and ing. */
-const stem = (word: string): string => {
-  let base = word;
-  for (const ending of ["ing", "ed", "es", "s"])
-    if (base.endsWith(ending) && base.length - ending.length >= 3) {
-      base = base.slice(0, -ending.length);
-      break;
-    }
-  // "planned" and "plan", "saved" and "save": one form for each.
-  if (base.length >= 4 && /([^aeiou])\1$/.test(base)) base = base.slice(0, -1);
-  if (base.length >= 4 && base.endsWith("e")) base = base.slice(0, -1);
-  return base;
-};
-
-const CLITICS = new Map([
-  ["s", "is"],
-  ["ll", "will"],
-  ["re", "are"],
-  ["ve", "have"],
-  ["d", "would"],
-  ["m", "am"],
-]);
-const IRREGULAR_NOT = new Map([
-  ["wo", "will"],
-  ["ca", "can"],
-  ["sha", "shall"],
-]);
-const FUNCTION = new Set<string>(FUNCTION_WORDS);
+const NEGATIONS = new Set(["not", "no", "none", "nothing", "never", "without"]);
 
 /**
- * The words of a text, in lower case and in order, with contractions spelled
- * out ("doesn't" is "does not", "I'd" is "I would"), "cannot" and "unknown"
- * as "can not" and "not known", and each gap as "{}".
+ * Contractions read as the words they stand for. Only after these words:
+ * "{city}'s" may be a possessive. And only before a space: "Day {day} it's." is
+ * no sentence.
  */
-const wordsOf = (text: string): string[] =>
-  (text.match(/\u0001|['’]?\p{L}+(?:['’]\p{L}+)*/gu) ?? []).flatMap((token) => {
-    if (token === "\u0001") return ["{}"];
-    const word = token.toLowerCase().replace(/’/g, "'");
-    if (word === "cannot") return ["can", "not"];
-    if (word === "unknown") return ["not", "known"];
-    const [base, clitic] = word.split("'");
-    if (clitic === undefined) return [word];
-    if (clitic === "t" && base.endsWith("n"))
-      return [IRREGULAR_NOT.get(base.slice(0, -1)) ?? base.slice(0, -1), "not"];
-    // A possessive ("{city}'s") reads as "is": both are allowed.
-    const spelled = CLITICS.get(clitic) ?? clitic;
-    return base === "" ? [spelled] : [base, spelled];
-  });
+const CONTRACTIONS =
+  /^(I|you|it|that|there|they|we)'(s|m|re|ll|ve|d)$|^(is|are|was|were|do|does|did|has|have|had|would|could|should)n't$/;
+const ENDINGS: Record<string, string> = {
+  s: "is",
+  m: "am",
+  re: "are",
+  ll: "will",
+  ve: "have",
+  d: "would",
+};
 
-/** The stems the template's own words open: theirs, and their synonym sets'. */
-function allowedStems(template: string[]): Set<string> {
-  const allowed = new Set(
-    template
-      .filter((word) => !NEGATIONS.has(word) && !FUNCTION.has(word))
-      .map(stem),
-  );
-  for (const set of SYNONYMS) {
-    const stems = set.map(stem);
-    if (stems.some((one) => allowed.has(one)))
-      for (const one of stems) allowed.add(one);
+/**
+ * A text as its words and gaps, and what stands between them: `between[i]` is
+ * everything before `words[i]`, and the last one everything after the words.
+ * A word is plain Latin letters, so any other character, a look-alike letter
+ * included, is part of what stands between and is compared exactly.
+ */
+type Parts = { words: string[]; between: string[] };
+const partsOf = (text: string): Parts => {
+  const words: string[] = [];
+  const between: string[] = [];
+  let end = 0;
+  for (const { 0: token, index } of text.matchAll(
+    /\{\w+\}|[a-z]+(?:['’][a-z]+)*/gi,
+  )) {
+    between.push(text.slice(end, index));
+    end = index + token.length;
+    const plain = token.replace(/’/g, "'");
+    // The first word is read in lower case, so a phrase is found there too.
+    const word =
+      words.length === 0 && !/^I\b/.test(plain)
+        ? plain[0].toLowerCase() + plain.slice(1)
+        : plain;
+    const match = CONTRACTIONS.exec(word);
+    const found = match?.[1] && text[end] !== " " ? null : match;
+    const spelled = found
+      ? found[1]
+        ? [found[1], ENDINGS[found[2]]]
+        : [found[3], "not"]
+      : word === "cannot"
+        ? ["can", "not"]
+        : [word];
+    words.push(...spelled);
+    if (spelled.length > 1) between.push(" ");
   }
-  return allowed;
+  between.push(text.slice(end));
+  return { words, between };
+};
+
+const isGap = (word: string | undefined) => word?.startsWith("{") ?? false;
+
+/**
+ * Whether what stands before word `i` of the template may become `to`. It
+ * stays as it is, but for a comma before one word that joins two gaps
+ * ("{days}, in {cities}"). Anywhere else a comma can cut a phrase in two:
+ * "{places}, you chose yourself ...".
+ */
+const sameBetween = (
+  { words, between }: Parts,
+  i: number,
+  to: string,
+): boolean =>
+  between[i] === to ||
+  (between[i] === " " &&
+    to === ", " &&
+    isGap(words[i - 1]) &&
+    !isGap(words[i]) &&
+    isGap(words[i + 1]));
+
+/** Whether the words of `phrase` stand in `parts` from `at` on, a space apart. */
+const standsAt = (phrase: string[], parts: Parts, at: number) =>
+  phrase.every(
+    (word, k) =>
+      parts.words[at + k] === word &&
+      (k === 0 || parts.between[at + k] === " "),
+  );
+
+/** Whether the version is the template, apart from the listed changes. `loose` leaves out what stands between. */
+function sameSentence(template: Parts, version: Parts, loose = false): boolean {
+  const from = (i: number, j: number): boolean => {
+    if (!loose && !sameBetween(template, i, version.between[j])) return false;
+    if (i === template.words.length) return j === version.words.length;
+    if (template.words[i] === version.words[j] && from(i + 1, j + 1))
+      return true;
+    return REPLACEMENTS.some(([said, others]) => {
+      const phrase = said.split(" ");
+      return (
+        standsAt(phrase, template, i) &&
+        others.some((other) => {
+          const instead = other.split(" ");
+          return (
+            standsAt(instead, version, j) &&
+            from(i + phrase.length, j + instead.length)
+          );
+        })
+      );
+    });
+  };
+  return from(0, 0);
 }
 
-/** The same word for every synonym of a set the template opened. */
-const canonical = (word: string): string => {
-  const base = stem(word);
-  const set = SYNONYMS.find((one) => one.some((w) => stem(w) === base));
-  return set ? stem(set[0]) : base;
-};
-
-/**
- * Each negation with the word it negates: the next word that is not a
- * function word, or a gap. "does not say" and "says ... does not open" differ.
- */
-const negationsOf = (words: string[]): string =>
+/** Each negation with the word after it. */
+const negationsOf = ({ words }: Parts) =>
   words
-    .flatMap((word, i) => {
-      const kind = NEGATIONS.get(word);
-      if (!kind) return [];
-      const scope = words
-        .slice(i + 1)
-        .find((next) => !NEGATIONS.has(next) && !FUNCTION.has(next));
-      return [`${kind}:${scope === undefined ? "" : canonical(scope)}`];
-    })
-    .sort()
-    .join();
-
-/** A word that says what a gap is to the sentence; swapping it swaps the facts. */
-const DIRECTION = /\b(from|to|into|towards|before|after)\s+$/i;
-
-/** Each gap with the direction word right before it, if any, in order. */
-const gapRoles = (text: string): string =>
-  [...text.matchAll(GAP)]
-    .map(
-      ({ 1: gap, index }) =>
-        `${DIRECTION.exec(text.slice(0, index))?.[1].toLowerCase() ?? ""}:${gap}`,
+    .flatMap((word, i) =>
+      NEGATIONS.has(word) ? [`${word}:${words[i + 1] ?? ""}`] : [],
     )
     .join();
+
+/** The words a version may hold: the template's, and the replacements they open. */
+const knownWords = ({ words }: Parts) => {
+  const known = new Set(words.map((word) => word.toLowerCase()));
+  for (const [said, others] of REPLACEMENTS)
+    if (
+      said
+        .toLowerCase()
+        .split(" ")
+        .every((word) => known.has(word))
+    )
+      for (const word of others.join(" ").split(" ")) known.add(word);
+  return known;
+};
+
+/** The gaps of a text, in order. */
+const gapsOf = (text: string) => (text.match(GAP) ?? []).join();
 
 /** The text with each gap replaced by a mark that is neither a letter nor a digit. */
 const fixedText = (text: string) => text.replace(GAP, "\u0001");
@@ -282,13 +268,15 @@ const adds = (
 const URL_PATTERN =
   /(?:https?:\/\/|www\.)\S+|\b(?:[\w-]+\.)+(?:com|net|org|io|co|uk|app|me)\b(?:\.[a-z]{2,})*/gi;
 
-/** The first check the version fails, or null when it may be shown. */
+/** Why the version is refused, or null when it may be shown. */
 export function checkWording(
   template: string,
   version: string,
 ): WordingCheck | null {
+  // Far too long: refused before the patterns below, which are slow on it.
+  if (version.length > template.length * 10) return "length";
   // The same gaps, each as often as in the template, and in the same order.
-  if (gapRoles(template) !== gapRoles(version)) return "gaps";
+  if (gapsOf(template) !== gapsOf(version)) return "gaps";
 
   const fixed = fixedText(template);
   const words = fixedText(version);
@@ -317,28 +305,25 @@ export function checkWording(
     )
   )
     return "claim";
-  // Adding a "not", dropping one or moving it turns a fact into its opposite.
-  const said = wordsOf(fixed);
-  const versionWords = wordsOf(words);
-  if (negationsOf(said) !== negationsOf(versionWords)) return "negation";
 
-  if (
-    version.trim() === "" ||
-    version.length > template.length * MAX_LENGTH_RATIO
-  )
-    return "length";
+  const said = partsOf(template);
+  const says = partsOf(version);
+  const tooLong = version.length > template.length * MAX_LENGTH_RATIO;
+  const capital = (text: string) => /^[A-Z]/.test(text);
+  const sameStart = capital(template) === capital(version);
+  if (!tooLong && sameStart && sameSentence(said, says)) return null;
+
+  // Refused. What follows only finds the name for it.
+  if (negationsOf(said) !== negationsOf(says)) return "negation";
+  if (tooLong) return "length";
   if (/[^\P{L}\p{Script=Latin}]/u.test(words)) return "alphabet";
-
-  const allowed = allowedStems(said);
-  if (
-    versionWords.some(
-      (word) =>
-        word !== "{}" &&
-        !NEGATIONS.has(word) &&
-        !FUNCTION.has(word) &&
-        !allowed.has(stem(word)),
-    )
-  )
+  const plain = /[a-z .,:;!?'’"“”()…\u0001-]/i;
+  if ([...words].some((char) => !plain.test(char) && !fixed.includes(char)))
+    return "character";
+  const known = knownWords(said);
+  if (says.words.some((word) => !known.has(word.toLowerCase())))
     return "unlisted";
-  return null;
+  if (!sameStart) return "capital";
+  if (sameSentence(said, says, true)) return "punctuation";
+  return says.words.length < said.words.length ? "missing" : "order";
 }

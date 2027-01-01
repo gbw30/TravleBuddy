@@ -7,6 +7,7 @@ import type { Sentence } from "@/lib/wording";
 import type { TokenUsage } from "./budget";
 import { aborted, type ModelCall } from "./mode";
 import { MODEL } from "./read-typed";
+import { REPLACEMENTS } from "./word-check";
 
 // The AI model's second job: saying a sentence another way (TB-TRU-04). It is
 // shown each sentence as its template, with the gaps still open and no value
@@ -30,7 +31,11 @@ Rules for every sentence:
 - Keep every gap exactly once, written exactly as given, such as {day}. Add no gap. Do not guess what a gap will hold.
 - Add nothing the sentence does not say: no name, number, date, time, price, distance, address, link or place, and no claim about how good, popular, quiet, busy, cheap, expensive, local or authentic a place is. The app does not know such things, and a reworded sentence that claims one is thrown away.
 - Keep the sense, the person ("you" stays "you", "I" stays "I"), and any caution, such as checking with the venue.
-- Use only the sentence's own words or other forms of them (fit, fits, fitted), small words such as a, the, is, and, so and also, and a plain synonym of one of its words (suits for fits, picked for chose, roughly for about). A version with any other word is thrown away, so moving the words around is often the best rewording.
+- Keep every word and every gap, in the order given, with the same punctuation. Add, drop, move or swap no word, small words included, and keep each word's form. The only changes allowed are these, and a version with any other is thrown away:
+${REPLACEMENTS.map(([said, others]) => `  - "${said}" may become ${others.map((other) => `"${other}"`).join(" or ")}`).join("\n")}
+  - a contraction: "it is" may become "it's", "I will" may become "I'll", "is not" may become "isn't"
+  - a comma after a gap, when one word joins it to the next gap: "{days} in {cities}" may become "{days}, in {cities}"
+- If none of these makes the sentence better, give it back as it is.
 - Plain, warm and short. No longer than one and a half times the original. English, in Latin letters only.`;
 
 export type Wording =

@@ -1117,16 +1117,16 @@ describe("a reply the model words", () => {
   });
 
   it("shows the accepted version, keeps the fixed question word for word, and records the model", async () => {
-    // Only the templates' own words, function words and listed synonyms.
+    // Only the templates' own words and listed replacements.
     const call = wording([
-      "Got {answers}.",
+      "Got it: {answers}.",
       "I believe I know enough to suggest places to eat.",
     ]);
     mocks.modelCall.mockReturnValue(call);
     await vegetarian();
     expect(call).toHaveBeenCalledTimes(1);
     expect(reply().body.text).toBe(
-      "Got vegetarian. I believe I know enough to suggest places to eat. Should I remember that for every trip?",
+      "Got it: vegetarian. I believe I know enough to suggest places to eat. Should I remember that for every trip?",
     );
     // What the model is given never holds the question: it is fixed text.
     const [request] = call.mock.calls[0] as unknown as [
