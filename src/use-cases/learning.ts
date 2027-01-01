@@ -1,4 +1,4 @@
-import { builtSlots, readBuild, readPlanState } from "@/features/itinerary";
+import { readPlanState } from "@/features/itinerary";
 import {
   learnedEntries,
   readForgotten,
@@ -15,7 +15,13 @@ import {
 } from "@/features/memory/contracts";
 import { getPlaces } from "@/features/places";
 import type { PlaceKind } from "@/features/places/contracts";
-import { INTEREST_KINDS, readDiscards } from "@/features/recommendations";
+import {
+  INTEREST_KINDS,
+  readCardRecord,
+  readDiscards,
+  whoChose,
+  type WhoChose,
+} from "@/features/recommendations";
 import { listFinishedTrips } from "@/features/trips";
 import { db } from "@/lib/db";
 
@@ -28,6 +34,12 @@ import { db } from "@/lib/db";
 const NO_PREFERENCE = new Set(["neither", "either", "none"]);
 /** Places of one interest in a plan before the trip counts as showing it. */
 const PICKS_TO_SHOW = 2;
+/**
+ * Who chose a place, where that shows the traveller's taste: picking a
+ * suggestion is a choice too. A place a build chose shows nothing, also after
+ * the traveller moved it, and neither does one the record is unsure of.
+ */
+const SHOWS_TASTE: ReadonlySet<WhoChose> = new Set(["traveller", "suggested"]);
 /** Cards turned down as too touristy or too busy before a trip shows a taste for quiet: more than one set of three. */
 const DISCARDS_TO_SHOW = 4;
 
@@ -80,26 +92,43 @@ export async function gatherEvidence(userId: string): Promise<TripEvidence[]> {
   );
   return Promise.all(
     counted.map(async (trip) => {
-      const [taste, difference, plan, discards, build] = await Promise.all([
+      const [taste, difference, plan, discards] = await Promise.all([
         readTripTaste(db, trip.id),
         readTripDifference(db, trip.id),
         readPlanState(db, trip.id),
         readDiscards(db, trip.id),
-        readBuild(db, trip.id),
       ]);
-      // A place the build chose is the agent's choice, not the traveller's:
-      // it shows nothing about their taste (PRD 12.4).
-      const built = new Set(builtSlots(build, plan.state));
-      const places = await getPlaces(
-        [
-          ...new Set(
-            Object.entries(plan.state.picks)
-              .filter(([slot]) => !built.has(slot))
-              .map(([, pick]) => pick.placeId),
-          ),
-        ],
-        userId,
+      const picks = Object.entries(plan.state.picks).map(
+        ([slotId, { placeId }]) => ({ slotId, placeId }),
       );
+      const built = plan.build?.built ?? null;
+      const inPlan = [...new Set(picks.map(({ placeId }) => placeId))];
+      const [places, record] = await Promise.all([
+        getPlaces(inPlan, userId),
+        readCardRecord(db, trip.id, [
+          ...new Set([...inPlan, ...Object.values(built ?? {})]),
+        ]),
+      ]);
+      // A place counts once, and if it was chosen for any slot it stands in.
+      const chosen = places.filter((place) => {
+        const standsIn = picks
+          .filter(({ placeId }) => placeId === place.id)
+          .map(({ slotId }) => slotId);
+        return standsIn.some((slotId) =>
+          SHOWS_TASTE.has(
+            whoChose(
+              {
+                slotId,
+                placeId: place.id,
+                own: place.origin === "USER",
+                standsIn,
+              },
+              built,
+              record,
+            ),
+          ),
+        );
+      });
       return {
         tripId: trip.id,
         tripTitle: trip.title,
@@ -108,7 +137,7 @@ export async function gatherEvidence(userId: string): Promise<TripEvidence[]> {
         different: difference.differs === true,
         shown: tripShows(
           taste,
-          places.map((place) => place.kind),
+          chosen.map((place) => place.kind),
           discards.map((discard) => discard.reason),
         ),
       };
