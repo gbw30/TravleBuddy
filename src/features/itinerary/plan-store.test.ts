@@ -4,7 +4,6 @@ import { StalePlanningRevisionError } from "@/features/planning";
 
 import { emptyPlanState, type PlanState } from "./contracts";
 import {
-  builtSlots,
   copyPlan,
   readBuild,
   readPlanState,
@@ -244,18 +243,5 @@ describe("the progress of a build", () => {
     await expect(
       writeBuild(client, "trip-1", { ...progress, nextDay: 0 }),
     ).rejects.toThrow();
-  });
-
-  it("counts a slot as built only while its place is where the build put it", () => {
-    const state: PlanState = {
-      ...emptyPlanState,
-      picks: {
-        "d1-morning": { placeId: "a", minutes: null },
-        // The traveller swapped lunch for a place of their own.
-        "d1-lunch": { placeId: "mine", minutes: null },
-      },
-    };
-    expect(builtSlots(progress, state)).toEqual(["d1-morning"]);
-    expect(builtSlots(null, state)).toEqual([]);
   });
 });

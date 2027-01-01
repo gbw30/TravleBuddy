@@ -27,6 +27,8 @@ import { CloserLook } from "./closer-look";
 import { DiscardReasons } from "./discard-reasons";
 import { dayLabel, shortDayLabel } from "./format";
 import {
+  dayNote,
+  inDay,
   PlanItinerary,
   previewNote,
   slotOptions,
@@ -481,6 +483,26 @@ export function TripWorkspace({
           note: previewNote(focusSlot.kind, meaning, proposal.from),
         }
       : null;
+  /** The closer look at a suggested card, with what picking it would mean for the day. */
+  function lookAtCard(card: CardDto) {
+    const meant = proposal?.previews[card.placeId];
+    setLooking({
+      ...toCardPlace(card),
+      ...(meant && focusSlot && !readOnly
+        ? {
+            inDay: {
+              picked: false,
+              text: dayNote(
+                focusSlot.day,
+                focusSlot.kind,
+                meant,
+                proposal.from,
+              ),
+            },
+          }
+        : {}),
+    });
+  }
   const itinerary = (
     <PlanItinerary
       view={view}
@@ -499,9 +521,15 @@ export function TripWorkspace({
         act({ type: "move", fromSlotId, toSlotId }, focus)
       }
       onRemove={(slotId) => act({ type: "remove", slotId }, focus)}
-      onLook={(placeId) =>
-        plan.chosen[placeId] && setLooking(toCardPlace(plan.chosen[placeId]))
-      }
+      onLook={(placeId) => {
+        const card = plan.chosen[placeId];
+        if (!card) return;
+        const text = inDay(view, plan.chosen, placeId);
+        setLooking({
+          ...toCardPlace(card),
+          ...(text ? { inDay: { picked: true, text } } : {}),
+        });
+      }}
       onMinutes={(slotId, minutes) =>
         act({ type: "minutes", slotId, minutes }, focus)
       }
@@ -718,7 +746,7 @@ export function TripWorkspace({
                                       focus,
                                     )
                             }
-                            onCloserLook={() => setLooking(toCardPlace(card))}
+                            onCloserLook={() => lookAtCard(card)}
                           />
                         </div>
                         {!readOnly && (

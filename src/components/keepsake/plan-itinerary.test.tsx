@@ -7,6 +7,7 @@ import type { CardDto } from "@/features/recommendations/contracts";
 import {
   currentDay,
   dayDots,
+  inDay,
   PlanItinerary,
   previewNote,
   slotLabel,
@@ -584,6 +585,79 @@ describe("folded days (3A)", () => {
     expect(opened(shown("d2-morning", { slotId: "d1-afternoon-2" }))).toEqual([
       1, 2,
     ]);
+  });
+});
+
+describe("where a place sits in the day (TB-CRD-04)", () => {
+  const placed = (slotId: string, start: string, minutes: number) => ({
+    type: "place" as const,
+    city: "Tokyo",
+    slotId,
+    kind: "dinner" as const,
+    cityKey: "tokyo",
+    placeId: "den",
+    start,
+    minutes,
+    minutesEstimated: true,
+    travelIn: { means: "walk" as const, minutes: 15 },
+    flags: [],
+  });
+  const planned = (...entries: ReturnType<typeof placed>[]): PlanView => ({
+    ...view,
+    days: entries.map((entry, i) => ({
+      ...view.days[0],
+      day: i + 1,
+      entries: [entry],
+    })),
+  });
+
+  const chosen = { den: card("den", "Den"), p1: card("p1", "Nezu Shrine") };
+  /** What is said of Den when these rows come before it. */
+  const after = (...rows: PlanView["days"][number]["entries"]) => {
+    const plan = planned(placed("d1-dinner", "19:00", 75));
+    plan.days[0].entries.unshift(...rows);
+    return inDay(plan, chosen, "den");
+  };
+  const open = {
+    type: "open" as const,
+    city: "Tokyo",
+    slotId: "d1-afternoon",
+    kind: "afternoon" as const,
+    cityKey: "tokyo",
+    start: "15:00",
+  };
+
+  it("names the day, when it starts and ends, and the way from the stop before", () => {
+    const shrine = { ...placed("d1-morning", "10:00", 60), placeId: "p1" };
+    // An open slot between the two is no stop.
+    expect(after(shrine, open)).toBe(
+      "Day 1, 19:00. Dinner until 20:15. About 15 min on foot from Nezu Shrine.",
+    );
+  });
+
+  it("starts the way at the stay when nothing comes before", () => {
+    expect(after()).toMatch(/About 15 min on foot from where you stay\.$/);
+  });
+
+  it("leaves the way out when the stop before has no name here", () => {
+    const unknown = { ...placed("d1-morning", "10:00", 60), placeId: "gone" };
+    expect(after(unknown)).toBe("Day 1, 19:00. Dinner until 20:15.");
+  });
+
+  it("ends a late dinner at 23:59, as the itinerary's own clock does", () => {
+    const late = planned(placed("d1-dinner", "23:15", 90));
+    expect(inDay(late, chosen, "den")).toContain("Dinner until 23:59.");
+  });
+
+  it("names every slot that holds the place, and says nothing when none does", () => {
+    const twice = planned(
+      placed("d1-dinner", "19:00", 75),
+      placed("d2-dinner", "18:30", 75),
+    );
+    expect(inDay(twice, chosen, "den")).toMatch(
+      /^Day 1, 19:00\..* Day 2, 18:30\./,
+    );
+    expect(inDay(twice, chosen, "elsewhere")).toBeNull();
   });
 });
 

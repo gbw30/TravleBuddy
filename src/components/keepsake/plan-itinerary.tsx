@@ -174,6 +174,65 @@ export function previewNote(
   return `${until}${free}.${leg}`;
 }
 
+/** The note with the day and the start before it, for where the itinerary isn't in sight. */
+export const dayNote = (
+  day: number,
+  kind: SlotEntry["kind"],
+  preview: PickPreview,
+  from: string | null,
+): string =>
+  `Day ${day}, ${preview.start}. ${previewNote(kind, preview, from)}`;
+
+/** "19:00" and 75 minutes give "20:15". A day's clock stops at 23:59, as the plan's own does. */
+function clockAfter(start: string, minutes: number): string {
+  const [hour, minute] = start.split(":").map(Number);
+  const end = Math.min(hour * 60 + minute + minutes, 23 * 60 + 59);
+  return [Math.floor(end / 60), end % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+}
+
+/** Where the way to row `at` starts: the stop before it, or the stay. Null when it has no name here. */
+function stopBefore(
+  entries: PlanDay["entries"],
+  at: number,
+  chosen: Record<string, CardDto>,
+): string | null {
+  const before = entries
+    .slice(0, at)
+    .findLast(
+      ({ type }) =>
+        type !== "open" && type !== "wander" && type !== "allowance",
+    );
+  if (!before || before.type === "breakfast-at-stay") return "where you stay";
+  if (before.type === "place") return chosen[before.placeId]?.name ?? null;
+  return before.type === "commitment"
+    ? (before.window?.name ?? before.title)
+    : null;
+}
+
+/** Where a place sits in the plan, one sentence group for each slot that holds it (TB-CRD-04). */
+export function inDay(
+  view: PlanView,
+  chosen: Record<string, CardDto>,
+  placeId: string,
+): string | null {
+  const notes = view.days.flatMap(({ day, entries }) =>
+    entries.flatMap((entry, at) => {
+      if (entry.type !== "place" || entry.placeId !== placeId) return [];
+      const from = stopBefore(entries, at, chosen);
+      const preview = {
+        start: entry.start,
+        end: clockAfter(entry.start, entry.minutes),
+        free: null,
+        travel: from ? entry.travelIn : null,
+      };
+      return [dayNote(day, entry.kind, preview, from)];
+    }),
+  );
+  return notes.join(" ") || null;
+}
+
 // An allowance is a planner's round figure, so a whole hour reads "1 h", not "60 min".
 const allowed = (minutes: number) =>
   minutes % 60 === 0 ? `${minutes / 60} h` : hours(minutes);

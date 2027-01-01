@@ -22,6 +22,11 @@ export type CardPlace = {
   own?: boolean;
   /** Its kind in the data. Missing on the prototype's sample places. */
   kind?: PlaceKind;
+  /**
+   * Where it sits in the day (TB-CRD-04): its slot when picked, otherwise what
+   * picking it would mean. Missing for a place in no slot.
+   */
+  inDay?: { picked: boolean; text: string };
   /** On the shelf only: why the plan put it there, or null when the traveller saved it. */
   shelfReason?: string | null;
 };

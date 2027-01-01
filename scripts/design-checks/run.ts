@@ -1065,6 +1065,10 @@ async function motionRows(
   await page.waitForTimeout(700);
   await card.getByRole("button", { name: /Closer look/ }).click();
   await sample("opening the closer look");
+  // The dialog says what the preview in the slot says, for those who cannot point (TB-CRD-04).
+  const lookedAt = (
+    await page.locator("dialog[open] dl").first().innerText()
+  ).replace(/\s+/g, " ");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   await card.getByRole("button", { name: /^Pick / }).click();
@@ -1130,6 +1134,17 @@ async function motionRows(
         : [`the preview did not say when the place ends: ${previewed}`],
     `a dashed preview in the slot: ${previewed}`,
   );
+  const note = previewed?.split(/preview /i)[1] ?? "no preview";
+  const lookRow = row(
+    "Trip",
+    "The closer look says what picking the card means for the day",
+    "TB-CRD-04",
+    /If you pick it Day \d+, \d\d:\d\d\./.test(lookedAt) &&
+      lookedAt.includes(note)
+      ? []
+      : [`the closer look says: ${lookedAt}; the preview says: ${note}`],
+    "the day, the start and the same words as the preview in the slot",
+  );
 
   if (reduce) {
     return [
@@ -1147,6 +1162,7 @@ async function motionRows(
       ),
       same,
       previewRow,
+      lookRow,
     ];
   }
   return [
@@ -1174,6 +1190,7 @@ async function motionRows(
     ),
     same,
     previewRow,
+    lookRow,
     ...far,
   ];
 }
@@ -2045,6 +2062,8 @@ async function checkItYourself(
   await openRowTools(page, name);
   await page.getByRole("button", { name: `Details for ${name}` }).click();
   const dialog = page.getByRole("dialog");
+  const facts = (await dialog.locator("dl").innerText()).replace(/\s+/g, " ");
+  const placed = /In your day Day \d+, \d\d:\d\d\. \w+ until \d\d:\d\d/;
   const maps = dialog.getByRole("link", {
     name: `${name} on Google Maps, opens in a new tab`,
   });
@@ -2111,6 +2130,13 @@ async function checkItYourself(
       "TB-TRU-02",
       problems,
       "the closer look shows its doubt line and the Maps link, reached by Tab with focus showing",
+    ),
+    row(
+      "Trip",
+      "The closer look at a place in the plan says where it sits in the day",
+      "TB-CRD-04",
+      placed.test(facts) ? [] : [`it says: ${facts}`],
+      "its day, its start and its end",
     ),
   ];
 }

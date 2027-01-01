@@ -85,6 +85,18 @@ describe("keepsake components", () => {
       );
     });
 
+    it("says where the place sits in the day, or what picking it would mean (TB-CRD-04)", () => {
+      const text = "Day 2, 10:55. Morning until 11:40.";
+      const planned = look({ inDay: { picked: true, text } });
+      expect(planned).toContain("In your day");
+      expect(planned).toContain(text);
+      const offered = look({ inDay: { picked: false, text } });
+      expect(offered).toContain("If you pick it");
+      expect(offered).not.toContain("In your day");
+      // A place in no slot: nothing is said.
+      expect(look({})).not.toMatch(/In your day|If you pick it/);
+    });
+
     it("offers removal only for a place the traveller added, and asks first", () => {
       const render = (over: Partial<CardPlace>, onRemove?: () => void) =>
         renderToStaticMarkup(

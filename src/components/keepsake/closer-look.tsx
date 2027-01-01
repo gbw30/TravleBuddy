@@ -114,6 +114,14 @@ export function CloserLook({
             {shown.reason}
           </p>
           <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 border-t border-ink/12 pt-4 text-[15px]">
+            {shown.inDay && (
+              <>
+                <dt className="font-sans text-[13px] leading-6 text-muted">
+                  {shown.inDay.picked ? "In your day" : "If you pick it"}
+                </dt>
+                <dd className="[overflow-wrap:anywhere]">{shown.inDay.text}</dd>
+              </>
+            )}
             <dt className="font-sans text-[13px] leading-6 text-muted">
               Address
             </dt>

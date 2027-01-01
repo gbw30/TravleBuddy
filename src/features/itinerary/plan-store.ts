@@ -117,20 +117,6 @@ export async function writeBuild(
   });
 }
 
-/**
- * The slots whose place the build chose and the traveller has left there.
- * They are the agent's choices, not the traveller's. By slot: the same place
- * can be the build's on one day and the traveller's on another.
- */
-export function builtSlots(
-  progress: BuildProgress | null,
-  state: PlanState,
-): string[] {
-  return Object.entries(progress?.built ?? {}).flatMap(([slot, placeId]) =>
-    state.picks[slot]?.placeId === placeId ? [slot] : [],
-  );
-}
-
 /** Returns the plan to the version before the last change. False when there is none. */
 export async function undoPlan(tx: Client, tripId: string): Promise<boolean> {
   const moved =
