@@ -1,11 +1,11 @@
 # Requirements and their evidence
 
 Status: evidence
-Authority: What each requirement of sections 2 to 13 of the [catalogue](../requirements.md) rests on, as of 2026-12-29, during Milestone 10. Code, tests and the two reports named here override this page if they disagree.
+Authority: What each requirement of sections 2 to 13 of the [catalogue](../requirements.md) rests on, as of 2026-12-31, during Milestone 10. Code, tests and the two reports named here override this page if they disagree.
 Related: [roadmap](../roadmap.md), [current implementation](../status/current-implementation.md), [sample travellers](sample-travellers.md), [design checks](design-checks.md)
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-31
 
-**Of 158, 140 are met, 17 are partly met and 1 is not built.** Each line that is not met says what is missing.
+**Of 161, 142 are met, 18 are partly met and 1 is not built.** Each line that is not met says what is missing.
 
 ## What "met" means here
 
@@ -146,6 +146,7 @@ On `milestone/10-keepsake-look`, with the new landing page not yet committed:
 | TB-ITN-25   | Met   | `day-plan.test.ts`, `plan-itinerary.test.tsx`: rows are grouped by city on a day that changes city, with the ticket and its allowances between the groups; the [sample travellers](sample-travellers.md) and the [design checks](design-checks.md) show them.                                                                                                                                                                         |
 | TB-ITN-26   | Met   | `time-zones.test.ts`, `day-plan.test.ts`: a ticket that lands on an earlier date is marked, and the repeated date is shown under each city; the fifth traveller of the [sample travellers](sample-travellers.md) crosses a zone. A ticket's landing is checked as an instant in both zones.                                                                                                                                           |
 | TB-ITN-27   | Met   | `day-plan.test.ts`, `plan.test.ts`: a leg shows the time by the preferred means and, for a short hop, its walking distance and time and a directions link; never an assumed walk. The [sample travellers](sample-travellers.md) show them.                                                                                                                                                                                            |
+| TB-ITN-28   | Met   | `saved-view.test.ts`, `shelf.test.tsx`: tabs, order, search, filters and the limits for a short shelf; used in Chromium at 1440, 390 and 320 px on 2026-12-31.                                                                                                                                                                                                                                                                        |
 
 ## 8. Quick plan
 
@@ -192,6 +193,7 @@ On `milestone/10-keepsake-look`, with the new landing page not yet committed:
 | TB-RSN-02   | Met            | "Every reason is true of the traveller and the trip" in the [sample travellers](sample-travellers.md).                                                                                                                                                                                                                                                                                                                                                                      |
 | TB-RSN-03   | **Partly met** | Reasons are templates over the ranking factors, built from sourced facts (`recommendations`, `word-check.test.ts`). The model may reword a reason only when `AI_WORDING=on`, behind a check. **Missing:** the check has two known gaps (see "Conditions"), so wording stays off in QA and production, where the model words nothing. The check allows no added word, but a dropped qualifier or a swapped function word before a gap can still make a free sentence untrue. |
 | TB-RSN-04   | Met            | `propose.test.ts`: one to three sentences.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| TB-RSN-05   | Met            | `who-chose.test.ts`, `plan.test.ts`, `build-report.test.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## 11. Trust
 
@@ -203,6 +205,7 @@ On `milestone/10-keepsake-look`, with the new landing page not yet committed:
 | TB-TRU-04   | Met            | Ranking and layout are pure functions with tests; the [sample travellers](sample-travellers.md) are repeatable. The model never chooses: the trip page asks no model, a places search never does, and a refused turn and a limit's admission are fixed text (`word.test.ts`, `conversation.test.ts`). Wording is behind a check (`word-check.test.ts`), off by default. |
 | TB-TRU-05   | Met            | Card and closer-look tests: unknown is shown as unknown, lengths as estimates, hours that may be out of date carry a quiet doubt line (`opening-hours.test.ts`, `plan.test.ts`).                                                                                                                                                                                        |
 | TB-TRU-06   | Met            | Place store tests: an unavailable provider is said and saved places stay usable; Overpass tries its mirrors in order and gives up after 25 s (`overpass.test.ts`, `osm-http.test.ts`). A real provider failure is untried. **Condition:** real places are not switched on in QA or production until a slot read has one shared deadline (see "Conditions").             |
+| TB-TRU-07   | **Partly met** | No screen shows a fact's source tag, last edit or fetch time. The process for a traveller's request does not exist yet.                                                                                                                                                                                                                                                 |
 
 ## 12. Design and accessibility
 

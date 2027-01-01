@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   readTripTaste: vi.fn(),
   readProfile: vi.fn(),
   recordPresented: vi.fn(),
+  recordBuilt: vi.fn(),
   appendMessages: vi.fn(),
 }));
 const store = vi.hoisted(() => ({
@@ -110,6 +111,7 @@ vi.mock("@/features/places", async (actual) => {
 vi.mock("@/features/recommendations", async (actual) => ({
   ...(await actual<typeof import("@/features/recommendations")>()),
   recordPresented: mocks.recordPresented,
+  recordBuilt: mocks.recordBuilt,
   readDiscards: vi.fn(async () => []),
   recordCard: vi.fn(),
   recordDiscards: vi.fn(),
@@ -411,6 +413,49 @@ describe("what a build leaves alone", () => {
     expect(Object.keys(progress().built)).toHaveLength(
       Object.keys(picks()).length,
     );
+  });
+
+  it("keeps a lasting record of what it placed, also once a place is moved and the build goes on (#106, 2)", async () => {
+    await build(true);
+    const placed = Object.entries(picks()).map(([slotId, { placeId }]) => ({
+      slotId,
+      placeId,
+    }));
+    const recorded = () =>
+      mocks.recordBuilt.mock.calls.flatMap(([, , items]) => items);
+    expect(mocks.recordBuilt.mock.calls[0].slice(0, 2)).toEqual([
+      { name: "tx" },
+      "trip-1",
+    ]);
+    expect(recorded()).toHaveLength(placed.length);
+    expect(recorded()).toEqual(expect.arrayContaining(placed));
+    // The traveller moves the morning to day 2, and the build goes on.
+    const { "d1-morning": moved, ...rest } = picks();
+    store.state = emptyState({ picks: { ...rest, "d2-morning": moved } });
+    await build(false);
+    expect(progress().built["d1-morning"]).toBeUndefined();
+    expect(recorded()).toContainEqual({
+      slotId: "d1-morning",
+      placeId: moved.placeId,
+    });
+    expect(recorded()).not.toContainEqual({
+      slotId: "d2-morning",
+      placeId: moved.placeId,
+    });
+  });
+
+  it("records only what it placed: not a slot the traveller filled meanwhile", async () => {
+    store.meanwhile = () => {
+      store.state = emptyState({
+        picks: { "d1-morning": { placeId: "sight-2", minutes: null } },
+      });
+    };
+    await build(true);
+    const slots = mocks.recordBuilt.mock.calls.flatMap(([, , items]) =>
+      items.map((item: { slotId: string }) => item.slotId),
+    );
+    expect(slots).not.toContain("d1-morning");
+    expect(slots.length).toBeGreaterThan(0);
   });
 
   it("leaves a slot the traveller filled while the day was being worked out", async () => {

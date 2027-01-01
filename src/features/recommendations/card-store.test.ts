@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  readCardRecord,
   readDiscards,
+  recordBuilt,
   readPresented,
   recordCard,
   recordDiscards,
@@ -26,6 +28,7 @@ function fakeClient() {
       _sql: unknown,
       tripId: string,
       slotId: string,
+      _at: Date,
       placeIds: string[],
     ) => {
       const fresh = placeIds.filter(
@@ -54,7 +57,7 @@ function fakeClient() {
       }: {
         where: {
           tripId: string;
-          action?: string;
+          action?: string | { in: string[] };
           slotId?: string;
           placeId?: { in: string[] };
         };
@@ -62,7 +65,10 @@ function fakeClient() {
         rows.filter(
           (row) =>
             row.tripId === where.tripId &&
-            (!where.action || row.action === where.action) &&
+            (!where.action ||
+              (typeof where.action === "string"
+                ? row.action === where.action
+                : where.action.in.includes(row.action))) &&
             (!where.slotId || row.slotId === where.slotId) &&
             (!where.placeId || where.placeId.in.includes(row.placeId)),
         ),
@@ -113,6 +119,31 @@ describe("the record of cards", () => {
       ["PICKED", "a", "d2-morning"],
       ["SAVED", "b", "shelf"],
     ]);
+  });
+
+  it("reads what happened to the places asked for, and asks nothing for none", async () => {
+    const { client } = fakeClient();
+    await recordPresented(client, "trip-1", "d2-morning", ["a", "b"]);
+    await recordCard(client, "trip-1", "d2-morning", "a", "PICKED");
+    await recordDiscards(client, "trip-1", "d2-morning", ["a"], [], null);
+    await recordCard(client, "trip-2", "d2-morning", "a", "PICKED");
+    expect(
+      (await readCardRecord(client, "trip-1", ["a"])).map((row) => row.action),
+    ).toEqual(["PRESENTED", "PICKED"]);
+    expect(await readCardRecord(null as never, "trip-1", [])).toEqual([]);
+  });
+
+  it("records what a build placed, every time, apart from cards shown for the slot", async () => {
+    const { client, rows } = fakeClient();
+    const placed = [{ slotId: "d2-morning", placeId: "a" }];
+    await recordBuilt(client, "trip-1", placed);
+    await recordBuilt(client, "trip-1", placed);
+    await recordBuilt(client, "trip-1", []);
+    expect(rows.map((row) => [row.action, row.slotId, row.placeId])).toEqual([
+      ["PRESENTED", "build:d2-morning", "a"],
+      ["PRESENTED", "build:d2-morning", "a"],
+    ]);
+    expect(await readPresented(client, "trip-1", "d2-morning")).toEqual([]);
   });
 
   it("records a discard for each place and reason, or one with no reason", async () => {

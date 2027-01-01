@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   placesReady: vi.fn(),
   recordPresented: vi.fn(),
   readPresented: vi.fn(),
+  readCardRecord: vi.fn(),
   readDiscards: vi.fn(),
   readTripTaste: vi.fn(),
   readProfile: vi.fn(),
@@ -101,6 +102,7 @@ vi.mock("@/features/recommendations", async (actual) => ({
   ...(await actual<typeof import("@/features/recommendations")>()),
   recordPresented: mocks.recordPresented,
   readPresented: mocks.readPresented,
+  readCardRecord: mocks.readCardRecord,
   readDiscards: mocks.readDiscards,
   recordCard: vi.fn(),
   recordDiscards: vi.fn(),
@@ -218,6 +220,7 @@ beforeEach(() => {
   mocks.placesReady.mockReturnValue(true);
   mocks.readDiscards.mockResolvedValue([]);
   mocks.readPresented.mockResolvedValue([]);
+  mocks.readCardRecord.mockResolvedValue([]);
   mocks.listTrips.mockResolvedValue([]);
   mocks.wordingMode.mockReturnValue("off");
   mocks.readWordings.mockResolvedValue([]);
@@ -1199,26 +1202,139 @@ describe("what the plan says of its chosen places", () => {
     mocks.getPlaces.mockResolvedValue([sights[0]]);
   };
 
-  it("says I chose a built place left in place, and You chose one the traveller picked", async () => {
+  const builtAt = (slotId: string) =>
+    mocks.readBuild.mockResolvedValue({
+      nextDay: 2,
+      built: { [slotId]: "s1" },
+      close: [],
+      empty: [],
+      unreachable: false,
+    });
+  /** What happened to Senso-ji's card, ten minutes apart. */
+  const happened = (...events: [string, string][]) =>
+    mocks.readCardRecord.mockResolvedValue(
+      events.map(([action, slotId], i) => ({
+        placeId: "s1",
+        slotId,
+        action,
+        createdAt: new Date(Date.UTC(2027, 0, 1, 9, i * 10)),
+      })),
+    );
+  const said = async () => (await load())?.chosen.s1.reason;
+
+  it("says who chose a place, as the record has it (TB-RSN-05)", async () => {
     withPick();
-    expect((await load())?.chosen.s1.reason).toBe("You chose this for day 1.");
-    mocks.readBuild.mockResolvedValue({
-      nextDay: 2,
-      built: { "d1-morning": "s1" },
-      close: [],
-      empty: [],
-      unreachable: false,
+    happened(["PRESENTED", "search"], ["PICKED", "d1-morning"]);
+    expect(await said()).toBe("You chose this for day 1.");
+    happened(["PRESENTED", "d1-morning"], ["PICKED", "d1-morning"]);
+    expect(await said()).toBe("I suggested this and you picked it for day 1.");
+    // No record of how it came into the plan: nothing is claimed.
+    happened();
+    expect(await said()).toBe("This is in your plan for day 1.");
+    builtAt("d1-morning");
+    expect(await said()).toBe("I chose this for day 1.");
+    // The traveller moved it: their day, and still not their choice of place.
+    builtAt("d1-afternoon");
+    expect(await said()).toBe("I chose this place, and you put it on day 1.");
+    expect(mocks.readCardRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      "trip-1",
+      ["s1"],
+    );
+  });
+
+  it("says for each day who chose a place found first and suggested later (#106, 1)", async () => {
+    mocks.readPlanState.mockResolvedValue({
+      state: state({
+        picks: { "d2-breakfast": picked("f2"), "d3-breakfast": picked("f2") },
+      }),
+      canUndo: false,
     });
-    expect((await load())?.chosen.s1.reason).toBe("I chose this for day 1.");
-    // The traveller moved it elsewhere: it is theirs now.
-    mocks.readBuild.mockResolvedValue({
-      nextDay: 2,
-      built: { "d1-afternoon": "s1" },
-      close: [],
-      empty: [],
-      unreachable: false,
+    mocks.readTripTaste.mockResolvedValue({
+      breakfast: { values: ["suggest"], source: "told" },
     });
-    expect((await load())?.chosen.s1.reason).toBe("You chose this for day 1.");
+    mocks.getPlaces.mockResolvedValue([food[1]]);
+    happened(
+      ["PRESENTED", "search"],
+      ["PICKED", "d2-breakfast"],
+      ["PRESENTED", "d3-breakfast"],
+      ["PICKED", "d3-breakfast"],
+    );
+    const events = (await mocks.readCardRecord()) as { placeId: string }[];
+    mocks.readCardRecord.mockResolvedValue(
+      events.map((event) => ({ ...event, placeId: "f2" })),
+    );
+    expect((await load())?.chosen.f2.reason).toBe(
+      "I suggested this and you picked it for day 3. You chose this for day 2.",
+    );
+  });
+
+  it("does not credit an undone build with the traveller's own find (#106, 4)", async () => {
+    withPick();
+    builtAt("d2-morning");
+    happened(
+      ["PRESENTED", "build:d2-morning"],
+      ["PRESENTED", "search"],
+      ["PICKED", "d1-morning"],
+    );
+    expect(await said()).toBe("This is in your plan for day 1.");
+  });
+
+  it("does not record proposals as shown while it looks for a place by name", async () => {
+    mocks.findPlacesByName.mockResolvedValue({
+      status: "ok",
+      places: [sights[0]],
+    });
+    await findTripPlaces("user-1", "trip-1", "d1-morning", "senso");
+    expect(mocks.recordPresented.mock.calls.map((call) => call[2])).toEqual([
+      "search",
+    ]);
+  });
+
+  it("knows a place added by hand", async () => {
+    withPick();
+    mocks.getPlaces.mockResolvedValue([{ ...sights[0], origin: "USER" }]);
+    happened(["PICKED", "d1-morning"]);
+    expect(await said()).toBe("You chose this for day 1.");
+  });
+
+  it("never sends who chose a place to the model, which could turn I and you around", async () => {
+    withPick();
+    happened(["PRESENTED", "d1-morning"], ["PICKED", "d1-morning"]);
+    mocks.wordingMode.mockReturnValue("on");
+    mocks.modelCall.mockReturnValue(vi.fn().mockRejectedValue(new Error()));
+    expect(await said()).toBe("I suggested this and you picked it for day 1.");
+    const row = mocks.recordWordings.mock.calls
+      .flatMap(([, , r]) => r)
+      .find((r) => r.subject === "card:d1-morning:s1");
+    expect(row).toMatchObject({ wordedBy: "template", fallback: "fixed" });
+  });
+
+  it("records a place the traveller searched for, and shows it even when that fails", async () => {
+    mocks.findPlacesByName.mockResolvedValue({
+      status: "ok",
+      places: [sights[0]],
+    });
+    const find = () =>
+      findTripPlaces("user-1", "trip-1", "d1-morning", "senso");
+    await find();
+    expect(mocks.recordPresented).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "trip-1",
+      "search",
+      ["s1"],
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.recordPresented.mockImplementation(async (_db, _trip, slot, ids) => {
+      if (slot === "search") throw new Error("down");
+      return ids;
+    });
+    expect(await find()).toMatchObject({
+      status: "ok",
+      cards: [{ placeId: "s1" }],
+    });
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
   });
 
   it("says who chose a place chosen on two days, for each day, and drops a leg the days do not share", async () => {
@@ -1242,6 +1358,7 @@ describe("what the plan says of its chosen places", () => {
       empty: [],
       unreachable: false,
     });
+    happened(["PRESENTED", "d2-morning"], ["PICKED", "d2-morning"]);
     const plan = await load();
     const rows = plan!.view.days.flatMap((day) =>
       day.entries.filter(
@@ -1253,7 +1370,7 @@ describe("what the plan says of its chosen places", () => {
       false,
     ]);
     expect(plan?.chosen.s1.reason).toBe(
-      "I chose this for day 1. You chose this for day 2.",
+      "I chose this for day 1. I suggested this and you picked it for day 2.",
     );
     expect(plan?.chosen.s1.travel).toBeNull();
     expect(plan?.chosen.s1.essentials).not.toMatch(/min/);
@@ -1602,12 +1719,7 @@ describe("a read that shows no reasons", () => {
     await findTripPlaces("user-1", "trip-1", "d1-morning", "senso");
     expect(mocks.findPlacesByName).toHaveBeenCalledTimes(1);
     expect(mocks.modelCall).not.toHaveBeenCalled();
-    // What is on record is read only so a repeat writes nothing: every text
-    // is still the template, recorded as one that was not to be worded.
-    const rows = mocks.recordWordings.mock.calls.flatMap(([, , r]) => r);
-    expect(rows).toHaveLength(3);
-    for (const row of rows) {
-      expect(row).toMatchObject({ wordedBy: "template", fallback: "off" });
-    }
+    // Nothing of the plan is shown by a search, so nothing is recorded.
+    expect(mocks.recordWordings).not.toHaveBeenCalled();
   });
 });

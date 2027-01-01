@@ -117,8 +117,33 @@ const answer = (
   source,
   assumes: "I will keep a balanced pace.",
 });
-const worded = (over: Partial<Parameters<typeof buildReportOf>[0]> = {}) =>
+type Input = Parameters<typeof buildReportOf>[0];
+/** What the build put there is the agent's; the rest is the traveller's own, unless a test says otherwise. */
+const made = (input: Omit<Input, "who"> & { who?: Input["who"] }) =>
   buildReportOf({
+    ...input,
+    who: {
+      ...Object.fromEntries(
+        input.view.days
+          .flatMap((day) => day.entries)
+          .flatMap((entry) =>
+            entry.type === "place"
+              ? [
+                  [
+                    entry.slotId,
+                    input.progress.built[entry.slotId] === entry.placeId
+                      ? "agent"
+                      : "traveller",
+                  ],
+                ]
+              : [],
+          ),
+      ),
+      ...input.who,
+    },
+  });
+const worded = (over: Partial<Input> = {}) =>
+  made({
     view: view([
       [
         at("d1-morning", "Castle"),
@@ -142,8 +167,7 @@ const worded = (over: Partial<Parameters<typeof buildReportOf>[0]> = {}) =>
     decided: 0,
     ...over,
   });
-const report = (over: Partial<Parameters<typeof buildReportOf>[0]> = {}) =>
-  worded(over).report;
+const report = (over: Partial<Input> = {}) => worded(over).report;
 
 describe("the report of a build", () => {
   it("has a record of sentences for each line, in the order the report reads", () => {
@@ -336,6 +360,47 @@ describe("the report of a build", () => {
     );
   });
 
+  it("says who chose each of the other places, and never that the traveller chose one they did not", () => {
+    const days = view([
+      [at("d1-morning", "Castle"), at("d1-lunch", "Corner Noodles")],
+      [at("d2-morning", "Gallery"), at("d2-lunch", "Garden Table")],
+    ]);
+    const { report: mixed, sentences } = worded({
+      view: days,
+      progress: progress({ built: { "d1-morning": "Castle" } }),
+      who: {
+        "d1-lunch": "suggested",
+        "d2-morning": "moved",
+        "d2-lunch": "unknown",
+      },
+    });
+    expect(mixed.built.slice(1)).toEqual([
+      "I chose 1 place to see.",
+      "1 place I suggested and you picked stayed where it was.",
+      "You moved 1 place I chose.",
+      "1 other place in your plan stayed where it was.",
+    ]);
+    expect(mixed.built.join(" ")).not.toContain("you chose yourself");
+    // Both "I" and "you": kept word for word, so they cannot trade places.
+    for (const template of ["built-suggested", "built-moved"])
+      expect(
+        sentences.flat().find((item) => item.template === template)?.fixed,
+      ).toBe(true);
+  });
+
+  it("does not call a place moved that also stands where the build put it", () => {
+    expect(
+      report({
+        view: view([
+          [at("d1-breakfast", "Corner Noodles")],
+          [at("d2-breakfast", "Corner Noodles")],
+        ]),
+        progress: progress({ built: { "d1-breakfast": "Corner Noodles" } }),
+        who: { "d2-breakfast": "moved" },
+      }).built.slice(1),
+    ).toEqual(["I chose 1 place to eat at."]);
+  });
+
   it("lists what it assumed, each with the step of the brief that changes it", () => {
     const assumed = report({
       view: view([[at("d1-morning", "Castle")]], { provisionalDates: true }),
@@ -465,7 +530,7 @@ describe("the report of a build", () => {
 
   it("spells out three close choices and counts the rest", () => {
     const slots = ["d1-morning", "d1-lunch", "d2-morning", "d2-lunch"];
-    const all = buildReportOf({
+    const all = made({
       view: view([
         [at("d1-morning", "Castle"), at("d1-lunch", "Corner Noodles")],
         [at("d2-morning", "Gallery"), at("d2-lunch", "Garden Table")],

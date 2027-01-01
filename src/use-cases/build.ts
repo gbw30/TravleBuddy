@@ -23,6 +23,7 @@ import {
 } from "@/features/memory";
 import { placesInHand } from "@/features/places";
 import { cityKeyOf } from "@/features/places/contracts";
+import { recordBuilt } from "@/features/recommendations";
 import { getTrip } from "@/features/trips";
 import type { TripDetail } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
@@ -280,7 +281,7 @@ export async function buildNextDay(input: {
         places,
       );
       const built = { ...prepared.progress.built };
-      let filled = 0;
+      const placed: { slotId: string; placeId: string }[] = [];
       let changed = false;
       for (const change of prepared.changes) {
         const view = buildPlanView(state, context);
@@ -301,7 +302,8 @@ export async function buildNextDay(input: {
         }
         state = applied.state;
         changed = true;
-        if (change.type === "pick") filled += 1;
+        if (change.type === "pick")
+          placed.push({ slotId: change.slotId, placeId: change.placeId });
       }
       if (changed) {
         await writePlanVersion(
@@ -311,11 +313,12 @@ export async function buildNextDay(input: {
           `Built day ${prepared.day}`,
         );
       }
+      await recordBuilt(tx, tripId, placed);
       await writeBuild(tx, tripId, { ...prepared.progress, built });
       return {
         day: prepared.day,
         days: prepared.days,
-        filled,
+        filled: placed.length,
         done: prepared.day >= prepared.days,
       };
     },

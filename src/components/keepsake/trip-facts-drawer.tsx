@@ -210,6 +210,14 @@ export const keptWords = (picked: boolean, datesMove: boolean) =>
       ? "Every pick keeps its day of the trip. The days fall on the new dates."
       : "Every pick keeps its day.";
 
+/** What happens to one displaced place. A build may have chosen it, so it is not called the traveller's pick. */
+export const displacedWords = (item: DisplacedPick) =>
+  `${item.name}, on ${item.date ? shortDayLabel(item.date) : `day ${item.day}`}, ${
+    item.stays === null
+      ? "goes back to Saved for later."
+      : `comes off that day and stays chosen for day ${item.stays}.`
+  } ${item.reason}`;
+
 const people = (one: string, many: string) => (value: number | null) => ({
   less: `One ${one} fewer`,
   more: `One ${one} more`,
@@ -516,17 +524,7 @@ export function TripFactsDrawer({
                   ) : (
                     <ul className="grid gap-1">
                       {displaced.map((item) => (
-                        <li key={item.slotId}>
-                          Your pick for{" "}
-                          {item.date
-                            ? shortDayLabel(item.date)
-                            : `day ${item.day}`}
-                          , {item.name},{" "}
-                          {item.stays === null
-                            ? "goes back to Saved for later."
-                            : `comes off that day and stays chosen for day ${item.stays}.`}{" "}
-                          {item.reason}
-                        </li>
+                        <li key={item.slotId}>{displacedWords(item)}</li>
                       ))}
                     </ul>
                   )}

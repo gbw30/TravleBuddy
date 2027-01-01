@@ -1,10 +1,6 @@
 // What a card and a set of cards look like. Safe to import in the browser:
 // this file must not import server code.
-import type {
-  Leg,
-  PlaceDto,
-  PlaceLinks,
-} from "@/features/places/contracts";
+import type { Leg, PlaceDto, PlaceLinks } from "@/features/places/contracts";
 
 /** The common reasons for turning a card down (PRD 8.3). */
 export const DISCARD_REASONS = [

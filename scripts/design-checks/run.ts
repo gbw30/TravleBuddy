@@ -1776,7 +1776,7 @@ async function drawerWalk(page: Page, call: Call, data: Data): Promise<Row[]> {
     .then(() => leaving.allInnerTexts())
     .catch(() => [] as string[]);
   const named = shown.flatMap(
-    (line) => line.match(/^Your pick for [^,]+, (.+), goes back/)?.[1] ?? [],
+    (line) => line.match(/^(.+), on [^,]+, goes back/)?.[1] ?? [],
   );
   // Saved by keyboard: Save changes waits until the picks are named.
   await dialog.getByRole("button", { name: "Save changes" }).focus();

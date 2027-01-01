@@ -518,6 +518,16 @@ function reasonFor(ranked: Ranked, input: ProposeInput): Sentence[] {
   ];
 }
 
+/**
+ * The doubt about a place's hours, without the trace behind it: when and
+ * where they were last edited is kept inside (TB-TRU-07). Hours that are
+ * missing or unreadable are said as they are.
+ */
+const doubtShown = (place: PlaceDto): string | null =>
+  place.hoursDoubt && parseOpeningHours(place.openingHours)
+    ? "These hours may be out of date. Check before you go."
+    : place.hoursDoubt;
+
 /** A place as a card, with a reason. Used for proposals and for places already chosen. */
 export function toCard(
   place: PlaceDto,
@@ -555,7 +565,7 @@ export function toCard(
     visitMinutes: visitMinutes(place.kind),
     travel,
     links: placeLinks(place, cityName),
-    hoursDoubt: place.hoursDoubt,
+    hoursDoubt: doubtShown(place),
     ...(unconfirmed.length > 0 ? { unconfirmed } : {}),
   };
 }

@@ -84,7 +84,7 @@ add(
   "Tokyo National Museum",
   "Museum · about 15 min ride",
   "Japan's largest collection of art and antiquities, in Ueno Park.",
-  "You chose museums over shopping, and it is a short ride from your hotel on a morning with no rush.",
+  "You like museums more than shopping, and it is a short ride from your hotel on a morning with no rush.",
   {
     address: "13-9 Uenokoen, Taito",
     hours: "09:30–17:00",
@@ -315,7 +315,7 @@ add(
   "Nezu Museum",
   "Museum and garden · 35 min by train",
   "Asian art in a Kengo Kuma building with a hillside garden.",
-  "You chose museums and gardens, and this gives you both in one calm morning stop.",
+  "You like museums and gardens, and this gives you both in one calm morning stop.",
   {
     address: "6-5-1 Minamiaoyama, Minato",
     hours: "10:00–17:00",

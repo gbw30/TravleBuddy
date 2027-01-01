@@ -658,15 +658,40 @@ describe("a card's facts", () => {
 
   it("carry the place's links and hours doubt, and none for a sample", () => {
     const real = toCard(
-      place("a", { hoursDoubt: "Worth a check." }),
+      place("a", {
+        openingHours: null,
+        hoursDoubt: "Hours not known. Check before you go.",
+      }),
       "Tokyo",
       "r",
     );
-    expect(real.hoursDoubt).toBe("Worth a check.");
+    expect(real.hoursDoubt).toBe("Hours not known. Check before you go.");
     expect(real.links).not.toBeNull();
     expect(
       toCard(place("a", { origin: "SAMPLE" }), "Tokyo", "r").links,
     ).toBeNull();
+  });
+
+  it("never carry the trace: the source tags, the fetch time or the last edit (TB-TRU-07)", () => {
+    const card = toCard(
+      place("a", {
+        openingHours: "Mo-Su 09:00-18:00",
+        tags: { "check_date:opening_hours": "2021-04-02", source: "survey" },
+        lastEditedAt: "2021-04-02T10:00:00.000Z",
+        fetchedAt: "2026-12-01T10:00:00.000Z",
+        hoursDoubt: "Last updated on the map in 2021. Worth a check.",
+      }),
+      "Tokyo",
+      "r",
+    );
+    expect(card.hoursDoubt).toBe(
+      "These hours may be out of date. Check before you go.",
+    );
+    expect(JSON.stringify(card)).not.toMatch(
+      /2021|2026|survey|check_date|on the map/,
+    );
+    for (const key of ["tags", "lastEditedAt", "fetchedAt", "originRef"])
+      expect(card).not.toHaveProperty(key);
   });
 
   it("marks sample data and a traveller's own place as such", () => {

@@ -7,6 +7,7 @@ import {
 } from "@/features/itinerary/contracts";
 import type { TasteTopic } from "@/features/memory/contracts";
 import type { PlaceDto } from "@/features/places/contracts";
+import type { WhoChose } from "@/features/recommendations";
 import {
   computed,
   fillAll,
@@ -45,6 +46,8 @@ export function buildReportOf(input: {
   view: PlanView;
   places: Record<string, PlaceDto>;
   progress: BuildProgress;
+  /** Who chose the place in each filled slot, by slot id (TB-RSN-05). */
+  who: Record<string, WhoChose>;
   /** The trip's style answers, with where each comes from. */
   style: BriefAnswer[];
   /** The dietary rules the trip's proposals respect. */
@@ -93,9 +96,7 @@ export function buildReportOf(input: {
   // order of the days.
   const standing = [...slots].flatMap(([slotId, { entry }]) => {
     const place = entry.type === "place" ? places[entry.placeId] : undefined;
-    return entry.type === "place" &&
-      place &&
-      progress.built[slotId] === entry.placeId
+    return entry.type === "place" && place && input.who[slotId] === "agent"
       ? [{ slotId, entry, place }]
       : [];
   });
@@ -104,12 +105,20 @@ export function buildReportOf(input: {
   const distinct = (items: typeof standing) =>
     new Set(items.map(({ place }) => place.id)).size;
   const sights = standing.filter(({ entry }) => !isMeal(entry.kind));
-  const built = new Set(standing.map(({ slotId }) => slotId));
-  const own = new Set(
-    [...slots].flatMap(([slotId, { entry }]) =>
-      entry.type === "place" && !built.has(slotId) ? [entry.placeId] : [],
-    ),
-  ).size;
+  /** How many places in the plan were chosen this way. */
+  const chosenBy = (who: WhoChose) =>
+    new Set(
+      [...slots].flatMap(([slotId, { entry }]) =>
+        entry.type === "place" && input.who[slotId] === who
+          ? [entry.placeId]
+          : [],
+      ),
+    );
+  const standingIds = new Set(standing.map(({ place }) => place.id));
+  const moved = [...chosenBy("moved")].filter(
+    // Still where the build put it, and on another day too: not moved.
+    (id) => !standingIds.has(id),
+  ).length;
 
   const nDays = view.days.length;
   const days = counted("days", count(nDays, "day"), "days-in-plan", nDays);
@@ -118,6 +127,26 @@ export function buildReportOf(input: {
   });
   const chosen = (n: number) =>
     counted("places", count(n, "place"), "places-chosen", n);
+  /** The line for the places chosen one way that the build left alone, if any. */
+  const stayed = (
+    who: WhoChose,
+    noun: string,
+    make: typeof sentence,
+    template: string,
+    text: string,
+  ) => {
+    const n = chosenBy(who).size;
+    return n === 0
+      ? []
+      : [
+          say(
+            make(template, text, [
+              counted("places", count(n, noun), "places-left", n),
+              counted("were", n === 1 ? "it was" : "they were", "plural", n),
+            ]),
+          ),
+        ];
+  };
   const lines = [
     input.decided > 0
       ? say(
@@ -168,25 +197,38 @@ export function buildReportOf(input: {
                 ],
               ),
     ),
-    ...(own > 0
+    // Who chose the rest. Fixed where a rewording could turn "I" and "you"
+    // around.
+    ...stayed(
+      "traveller",
+      "place",
+      sentence,
+      "built-own",
+      "{places} you chose yourself stayed where {were}.",
+    ),
+    ...stayed(
+      "suggested",
+      "place",
+      fixedSentence,
+      "built-suggested",
+      "{places} I suggested and you picked stayed where {were}.",
+    ),
+    ...(moved > 0
       ? [
           say(
-            sentence(
-              "built-own",
-              "{places} you chose yourself stayed where {were}.",
-              [
-                counted("places", count(own, "place"), "places-left", own),
-                counted(
-                  "were",
-                  own === 1 ? "it was" : "they were",
-                  "plural",
-                  own,
-                ),
-              ],
-            ),
+            fixedSentence("built-moved", "You moved {places} I chose.", [
+              counted("places", count(moved, "place"), "places-moved", moved),
+            ]),
           ),
         ]
       : []),
+    ...stayed(
+      "unknown",
+      "other place",
+      sentence,
+      "built-other",
+      "{places} in your plan stayed where {were}.",
+    ),
   ];
 
   const assumed = [

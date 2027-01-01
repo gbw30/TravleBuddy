@@ -2,12 +2,15 @@
 // slot, why, and the record of what the traveller did with each card.
 // Browser code imports ./contracts instead.
 export {
+  readCardRecord,
   readDiscards,
   readPresented,
+  recordBuilt,
   recordCard,
   recordDiscards,
   recordPresented,
 } from "./card-store";
+export { OWN_SEARCH, whoChose, type WhoChose } from "./who-chose";
 export {
   INTEREST_KINDS,
   noHistory,

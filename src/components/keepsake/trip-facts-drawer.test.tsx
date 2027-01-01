@@ -6,6 +6,7 @@ import type { TripFacts } from "@/features/trips/contracts";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 import {
+  displacedWords,
   draftChange,
   keptWords,
   layoutChange,
@@ -219,6 +220,25 @@ describe("the trip facts drawer (F2)", () => {
     expect(html).toMatch(
       /<dialog[^>]*aria-labelledby="trip-facts-title"[^>]*><\/dialog>/,
     );
+  });
+
+  it("names a place a change displaces without saying who chose it (#106, 3)", () => {
+    const item = {
+      slotId: "d2-morning",
+      placeId: "p1",
+      name: "Castle",
+      day: 2,
+      date: "2027-04-11",
+      reason: "The trip now ends before day 2.",
+      stays: null,
+    };
+    expect(displacedWords(item)).toMatch(
+      /^Castle, on [^,]+, goes back to Saved for later\. The trip now ends before day 2\.$/,
+    );
+    expect(displacedWords({ ...item, date: null, stays: 1 })).toBe(
+      "Castle, on day 2, comes off that day and stays chosen for day 1. The trip now ends before day 2.",
+    );
+    expect(displacedWords(item)).not.toMatch(/\b(you|your|pick)\b/i);
   });
 
   it("says no pick keeps its day when the trip has none", () => {

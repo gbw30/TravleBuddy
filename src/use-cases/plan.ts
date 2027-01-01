@@ -5,7 +5,6 @@ import {
   holdsPlace,
   morningStayOf,
   pickPreview,
-  builtSlots,
   kindSuitsSlot,
   provisionalStart,
   readPlanState,
@@ -63,15 +62,19 @@ import {
   type TravelMeans,
 } from "@/features/places/contracts";
 import {
+  OWN_SEARCH,
   proposeCards,
+  readCardRecord,
   readDiscards,
   readPresented,
   recordCard,
   recordDiscards,
   recordPresented,
   toCard,
+  whoChose,
   type CardHistory,
   type CardTaste,
+  type WhoChose,
 } from "@/features/recommendations";
 import {
   discardReason,
@@ -88,7 +91,13 @@ import {
 } from "@/features/trips";
 import type { CommitmentDto, TripDetail } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
-import { computed, fillAll, sentence, type Sentence } from "@/lib/wording";
+import {
+  computed,
+  fillAll,
+  fixedSentence,
+  sentence,
+  type Sentence,
+} from "@/lib/wording";
 
 import { shownWords, wordingOf, wordMessage } from "./wording";
 
@@ -667,6 +676,18 @@ async function proposalFor(
 type Words = { word: boolean; known?: ShownWording[] };
 
 /**
+ * What is said of who chose a place, before its days (TB-RSN-05). Fixed text:
+ * a rewording could turn "I" and "you" around.
+ */
+const WAYS_CHOSEN: [WhoChose, string][] = [
+  ["agent", "I chose this for"],
+  ["suggested", "I suggested this and you picked it for"],
+  ["traveller", "You chose this for"],
+  ["moved", "I chose this place, and you put it on"],
+  ["unknown", "This is in your plan for"],
+];
+
+/**
  * A card for each place already chosen, so the traveller can look at it
  * again. A place chosen on several days has one card, true of every day:
  * who chose it for which day, and its leg only when every day shares it.
@@ -675,8 +696,8 @@ async function chosenCards(
   view: PlanView,
   places: Record<string, PlaceDto>,
   trip: TripDetail,
-  /** The slots whose place the build chose and the traveller left there. */
-  built: Set<string>,
+  /** Who chose the place in each filled slot. */
+  who: Record<string, WhoChose>,
   options: Words,
 ): Promise<Record<string, CardDto>> {
   const cityName = (key: string) =>
@@ -706,30 +727,19 @@ async function chosenCards(
       "",
       legs.size === 1 ? chosen[0].entry.travelIn : null,
     );
-    // One sentence for who chose it, the build or the traveller, with its days.
-    const sentences = (["I", "You"] as const).flatMap((who) => {
-      const mine = chosen.filter(
-        ({ entry }) => built.has(entry.slotId) === (who === "I"),
-      );
+    // One sentence for each way it was chosen, with its days.
+    const sentences = WAYS_CHOSEN.flatMap(([way, text]) => {
+      const mine = chosen.filter(({ entry }) => who[entry.slotId] === way);
       if (mine.length === 0) return [];
-      const slots = mine.map(({ entry }) => entry.slotId).join(",");
-      const several = new Set(mine.map(({ day }) => day)).size > 1;
+      const days = [...new Set(mine.map(({ day }) => String(day)))];
       return [
-        sentence(
-          several ? "chosen-days" : "chosen",
-          several
-            ? "{who} chose this for days {day}."
-            : "{who} chose this for day {day}.",
+        fixedSentence(
+          `chosen-${way}`,
+          `${text} ${days.length > 1 ? "days" : "day"} {day}.`,
           [
-            computed("who", who, "chosen-by", {
-              built: who === "I" ? "yes" : "no",
+            computed("day", list(days), "plan-day", {
+              slotId: mine.map(({ entry }) => entry.slotId).join(","),
             }),
-            computed(
-              "day",
-              list([...new Set(mine.map(({ day }) => String(day)))]),
-              "plan-day",
-              { slotId: slots },
-            ),
           ],
         ),
       ];
@@ -852,7 +862,7 @@ async function readPlan(
         state.picks,
       );
   const offering = likely && !waitsForFood(likely) ? likely : null;
-  const [context, ahead, known] = await Promise.all([
+  const [context, ahead, known, record] = await Promise.all([
     contextFor(trip, state, userId, [], taste),
     offering && readAhead(trip, offering, userId, gather, discards),
     readWordings(db, tripId, [
@@ -862,7 +872,30 @@ async function readPlan(
       ...(offering ? [`card:${offering.entry.slotId}:`] : []),
       ...(saved.build ? ["report:"] : []),
     ]),
+    readCardRecord(db, tripId, [
+      ...new Set([
+        ...Object.values(state.picks).map(({ placeId }) => placeId),
+        ...Object.values(saved.build?.built ?? {}),
+      ]),
+    ]),
   ]);
+  const who = Object.fromEntries(
+    Object.entries(state.picks).map(([slotId, { placeId }]) => [
+      slotId,
+      whoChose(
+        {
+          slotId,
+          placeId,
+          own: context.places[placeId]?.origin === "USER",
+          standsIn: Object.keys(state.picks).filter(
+            (slot) => state.picks[slot].placeId === placeId,
+          ),
+        },
+        saved.build?.built ?? null,
+        record,
+      ),
+    ]),
+  );
 
   const view = buildPlanView(state, context);
   const focus = trip.archived ? null : focusSlot(view, wanted);
@@ -878,13 +911,7 @@ async function readPlan(
   // message, the report) each make their own model call, so they are read
   // together: the read waits for the slowest, not their sum.
   const [chosen, proposal, build] = await Promise.all([
-    chosenCards(
-      view,
-      context.places,
-      trip,
-      new Set(builtSlots(progress, state)),
-      words,
-    ),
+    chosenCards(view, context.places, trip, who, words),
     proposing
       ? proposalFor(
           trip,
@@ -908,6 +935,7 @@ async function readPlan(
             view,
             places: context.places,
             progress,
+            who,
             style: briefOf(trip, taste, personal).style,
             dietaryRules: limits.dietaryRules,
             dietaryEntries: limits.entryIds.dietaryRules,
@@ -1085,10 +1113,10 @@ async function cityFor(
   tripId: string,
   slotId: string | undefined,
 ): Promise<City | null> {
-  const plan = await loadPlan(userId, tripId, slotId, false, false);
   const trip = await getTrip(userId, tripId);
-  if (!plan || !trip) return null;
-  const entry = plan.view.days
+  if (!trip) return null;
+  // The days alone: a full read would record proposals nobody is shown here.
+  const entry = (await planDays(userId, trip))
     .flatMap((day) => day.entries)
     .filter(isSlot)
     .find((e) => e.slotId === slotId);
@@ -1098,6 +1126,24 @@ async function cityFor(
     cities[0] ??
     null
   );
+}
+
+/**
+ * Records places that came up by the traveller's own search or entry, so a
+ * pick of one is told from a pick of a proposed card (TB-RSN-05). A failure
+ * is logged and the places are still shown: the plan then claims less.
+ */
+async function recordFound(tripId: string, places: PlaceDto[]) {
+  try {
+    await recordPresented(
+      db,
+      tripId,
+      OWN_SEARCH,
+      places.map((place) => place.id),
+    );
+  } catch (error) {
+    console.error("Found places could not be recorded", error);
+  }
 }
 
 export type PlaceSearch =
@@ -1118,6 +1164,7 @@ export async function findTripPlaces(
   if (!city) return { status: "not_found" };
   const found = await findPlacesByName(city, text);
   if (found.status !== "ok") return found;
+  await recordFound(tripId, found.places);
   return {
     status: "ok",
     cards: found.places.map((place) =>
@@ -1136,6 +1183,7 @@ export async function addTripPlace(
   const city = await cityFor(userId, tripId, slotId);
   if (!city) return null;
   const place = await addOwnPlace(userId, city, input);
+  await recordFound(tripId, [place]);
   return toCard(place, city.name, "You added this place yourself.");
 }
 
