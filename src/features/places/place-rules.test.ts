@@ -222,6 +222,11 @@ describe("travelEstimate", () => {
     expect(travelEstimate(sensoji, skytree, "walk").walk).toBeNull();
   });
 
+  it("says a walk in metres below 1,000 m and in kilometres from there", () => {
+    expect(walkWords({ metres: 990, minutes: 14 })).toBe("990 m, about 14 min");
+    expect(walkWords({ metres: 1000, minutes: 14 })).toBe("1 km, about 14 min");
+  });
+
   it("links to directions on a fixed host with the points encoded", () => {
     const url = new URL(directionsUrl(sensoji, skytree, "transit"));
     expect(url.origin).toBe("https://www.google.com");
