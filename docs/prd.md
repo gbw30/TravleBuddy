@@ -235,6 +235,7 @@ Default day: 09:00 to 21:30, lunch between 11:30 and 14:00, dinner between 18:00
 - Holds places saved for later, with their cards.
 - The agent offers to fit a shelved place where it suits: "Sometaro from your shelf would work for Day 3 lunch."
 - The traveller can drag a shelved place into any slot.
+- It has a tab for all places and one for each kind of place on it. Every tab lists the latest saved first. A search box finds a place the traveller remembers by name, and filters narrow the list. These change only what is shown, never what is saved or what the agent offers. (Developer, 2026-12-31.)
 
 ### 9.6 Items that cannot be scheduled
 
