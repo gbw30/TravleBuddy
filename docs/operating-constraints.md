@@ -81,8 +81,8 @@ exists.
 
 - Do not provision Render or another cloud worker platform, disguise a worker
   as a free HTTP service, or add a scheduled workflow that stands in for one. This stands until the developer explicitly reverses it.
-- `render.yaml` is a dormant, optional template for a future paid host. It still
-  names the removed command.
+- `render.yaml` is a dormant, optional template for a future paid host of the
+  site itself. It has no worker.
 
 ## Decision rule for Codex
 
