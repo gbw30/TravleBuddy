@@ -200,7 +200,6 @@ Open:
 - A signed-in trip on sample places does not say that its places are samples (TB-DSN-11).
 - The new landing page on a real phone with Safari.
 - The migration `20270101010000_trace_requests` on QA and on production, each before the code is deployed there.
-- In some runs of the design checks a picked card is not seen to fly to its slot (TB-DSN-02). The cause is not found.
 
 ## Later stages
 

@@ -44,6 +44,7 @@ const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const INIT = `
   window.__name = (fn) => fn;
   window.__fly = 0;
+  window.__landing = null;
   window.__stamps = 0;
   // Next's development badge is not the product, and in Firefox Tab cannot leave it.
   new MutationObserver(() => {
@@ -51,7 +52,11 @@ const INIT = `
   }).observe(document, { childList: true, subtree: true });
   const animate = Element.prototype.animate;
   Element.prototype.animate = function (...args) {
-    if (this.dataset && this.dataset.qa === "pick-flyer") window.__fly += 1;
+    if (this.dataset && this.dataset.qa === "pick-flyer") {
+      window.__fly += 1;
+      const { top, bottom } = this.getBoundingClientRect();
+      window.__landing = { top, bottom };
+    }
     return animate.apply(this, args);
   };
   new MutationObserver((changes) => {
@@ -143,8 +148,8 @@ async function openRowTools(page: Page, name: string) {
   }
 }
 
-/** Opens the trip at a slot that has cards to show. */
-async function showCards(page: Page, call: Call, tripId: string) {
+/** Opens the trip at a slot that has cards to show: the first, or the last. */
+async function showCards(page: Page, call: Call, tripId: string, last = false) {
   const plan: PlanSnapshot = (await call("get", `/trips/${tripId}/plan`)).json
     .plan;
   // A meal slot, breakfast too, shows no cards until the food question is
@@ -154,6 +159,7 @@ async function showCards(page: Page, call: Call, tripId: string) {
       entry.type === "open" && !isMeal(entry.kind) ? [entry.slotId] : [],
     ),
   );
+  if (last) slots.reverse();
   for (const slotId of slots) {
     await open(page, `/trips/${tripId}?slot=${slotId}`);
     const shown = await page
@@ -1092,6 +1098,7 @@ async function motionRows(
   // A fresh page of the trip, not of the slot: that would open it for a swap.
   await open(page, `/trips/${data.guided}`);
   const plain = await rowHtml(page, slotId);
+  const far = reduce ? [] : [await farPick(page, call, data.guided)];
   await page.close();
   const same = row(
     "Trip",
@@ -1167,7 +1174,73 @@ async function motionRows(
     ),
     same,
     previewRow,
+    ...far,
   ];
+}
+
+/**
+ * Picks a card for the trip's last open slot, whose row lies below the
+ * window: the copy must still show which way the card went, whole and inside
+ * the window, and the page must keep its place. Until 2027-01-01 nothing flew
+ * then, and whether the other check met such a row was chance.
+ */
+async function farPick(page: Page, call: Call, tripId: string): Promise<Row> {
+  const problems: string[] = [];
+  let detail = "";
+  if (!(await showCards(page, call, tripId, true))) {
+    problems.push("no cards were offered, so nothing could be picked");
+  } else {
+    const slotId = new URL(page.url()).searchParams.get("slot") ?? "";
+    const pick = page
+      .locator("[data-qa='postcard']")
+      .first()
+      .getByRole("button", { name: /^Pick / });
+    await pick.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
+    await pick.click();
+    await page
+      .locator("[data-qa='picked-stamp']")
+      .first()
+      .waitFor({ state: "attached", timeout: 15_000 })
+      .catch(() => undefined);
+    const seen = await page.evaluate((id) => {
+      const counts = window as unknown as {
+        __fly: number;
+        __landing: { top: number; bottom: number } | null;
+      };
+      return {
+        flew: counts.__fly,
+        landing: counts.__landing,
+        row: document
+          .querySelector(`[data-slot="${id}"]`)
+          ?.getBoundingClientRect().top,
+        height: window.innerHeight,
+        scroll: window.scrollY,
+      };
+    }, slotId);
+    const { row: top, landing, height } = seen;
+    if (top === undefined) problems.push(`no row for ${slotId}`);
+    else if (top < height) {
+      problems.push(
+        `the row was ${Math.round(top)} px down a window of ${height}, so a row outside it was not tried`,
+      );
+    }
+    if (seen.flew < 1 || !landing) problems.push("no copy of the card flew");
+    else if (landing.top < 0 || landing.bottom > height) {
+      problems.push("the copy landed outside the window");
+    }
+    if (Math.abs(seen.scroll - before) > 1) {
+      problems.push("the page scrolled by itself");
+    }
+    detail = `the row was ${Math.round(top ?? 0)} px down a window of ${height}; the copy flew to ${Math.round(landing?.top ?? 0)} px, and the page kept its place`;
+  }
+  return row(
+    "Trip",
+    "A picked card flies toward a slot outside the window",
+    "TB-DSN-02",
+    problems,
+    detail,
+  );
 }
 
 /**
