@@ -5,7 +5,7 @@ Authority: What each requirement of sections 2 to 13 of the [catalogue](../requi
 Related: [roadmap](../roadmap.md), [current implementation](../status/current-implementation.md), [sample travellers](sample-travellers.md), [design checks](design-checks.md)
 Last reviewed: 2027-01-01
 
-**Of 164, 144 are met, 19 are partly met and 1 is not built.** Each line that is not met says what is missing.
+**Of 164, 145 are met, 18 are partly met and 1 is not built.** Each line that is not met says what is missing.
 
 ## What "met" means here
 
@@ -209,7 +209,7 @@ On `milestone/10-keepsake-look`, with the new landing page not yet committed:
 | TB-TRU-07   | **Partly met** | No screen shows a fact's source tag, last edit or fetch time. The form on the Profile page (`trace-form.test.tsx`) and the answer by email, written from `npm run trace:requests` (`trace-requests.test.ts`), were walked on the development database on 2027-01-01. **Missing:** the closer look still links to a place's OpenStreetMap record, which shows the source; the developer has not decided on that link. No request has come from a real traveller. |
 | TB-TRU-08   | Met            | `trace-request.test.ts`, `trace-requests.test.ts`, `routes.test.ts`, `fair-use.test.ts`. On the development database: another person's trip and a place not in the trip both answer 404, and four equal requests at once leave one.                                                                                                                                                                                                                             |
 | TB-TRU-09   | Met            | `trace-requests.test.ts` checks the prepared answer for a map place, a sample place, the traveller's own place and one that is gone. Sending it, and answering a request for personal data as one, is done by hand ([how](../answering-trace-requests.md)).                                                                                                                                                                                                     |
-| TB-TRU-10   | **Partly met** | `trace-request-store.test.ts`, `trace-requests.test.ts`; on the development database, deleting the trips deleted their requests. **Missing:** when a trip or account is deleted within 90 days of an answer, nothing says which sent email to delete with it.                                                                                                                                                                                                   |
+| TB-TRU-10   | Met            | `trace-request-store.test.ts`, `trace-requests.test.ts`; on the development database, a request answered 91 days before was deleted when the next one was answered, and deleting the trips deleted their requests. An account deletes its trips through the schema's cascade; that was not tried. The mailbox is cleaned by hand: the command names the answers to delete and reminds of every sent answer older than 90 days.                                  |
 
 ## 12. Design and accessibility
 

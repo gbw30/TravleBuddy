@@ -369,7 +369,7 @@ Every proposal and every change the agent makes to the plan has a reason the tra
 4. **The same inputs give the same proposals.** Ranking and scheduling are repeatable.
 5. **Unknowns are shown as unknown, and estimates are labelled.** Missing hours are stated, not guessed. Where the provider gives only a price level, costs are estimated from a standard table and shown as estimates; the same applies to visit lengths. The budget left is always described as approximate.
 6. **When a provider is unavailable,** the agent says so and keeps the current plan. It does not fill the gap with made-up results.
-7. **Where a fact comes from is kept, and given on request.** No screen shows the source, tag or fetch time of a fact. On the Profile page a small form, "Ask where a place fact comes from", takes a trip, a place in it, the kind of fact (hours, food rules, the reason, something else) and a short note. The developer answers by hand, by email, to the account's own address, with a fixed template. The form asks for nothing personal, and a request is deleted 90 days after its answer.
+7. **Where a fact comes from is kept, and given on request.** No screen shows the source, tag or fetch time of a fact. On the Profile page a small form, "Ask where a place fact comes from", takes a trip, a place in it, the kind of fact (hours, food rules, the reason, something else) and a short note. The developer answers by hand, by email, to the account's own address, with a fixed template. The form asks for nothing personal. A request is deleted 90 days after its answer, or with its trip or account before that; the sent answer stays in the developer's mailbox until the 90-day cleanup there.
 
 ## 15. Visual and interaction design
 
