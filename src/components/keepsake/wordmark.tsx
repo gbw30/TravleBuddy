@@ -12,7 +12,7 @@ export function Wordmark({
   return (
     <Link
       href={href}
-      className={`inline-flex min-w-6 items-center font-serif text-[24px] tracking-[-0.02em] pointer-coarse:min-h-11 ${compactOnPhone ? "max-sm:text-[19px]" : ""}`}
+      className={`inline-flex min-w-6 items-center font-serif text-[24px] tracking-serif pointer-coarse:min-h-11 ${compactOnPhone ? "max-sm:text-[19px]" : ""}`}
     >
       <span className={compactOnPhone ? "max-[390px]:sr-only" : undefined}>
         TravleBuddy

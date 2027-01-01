@@ -53,8 +53,9 @@
 .panel h3,
 .passport li {
   font-family: var(--font-serif);
+  font-size-adjust: var(--serif-x);
   font-weight: 400;
-  letter-spacing: -0.015em;
+  letter-spacing: var(--tracking-serif);
 }
 
 .page {
@@ -149,13 +150,14 @@
 }
 .title,
 .headline {
-  font-variation-settings: "opsz" 144;
-  letter-spacing: -0.022em;
-  line-height: 1.02;
+  font-size-adjust: var(--headline-x);
+  letter-spacing: var(--tracking-headline);
+  line-height: var(--leading-headline);
   text-wrap: balance;
 }
 .title {
-  font-size: calc(var(--u) * 7.2);
+  /* The widest line, "Trips planned", stays clear of the photographs. */
+  font-size: calc(var(--u) * 7.1);
 }
 .headline {
   font-size: calc(var(--u) * 4.7);
@@ -1015,11 +1017,8 @@
   border-width: calc(var(--u) * 0.28);
   border-radius: calc(var(--u) * 1);
   font-size: calc(var(--u) * 2.15);
-  /* One width at every size, so the words always fit their stamp. */
-  font-variation-settings: "opsz" 34;
   font-weight: 560;
   line-height: 1.12;
-  letter-spacing: -0.01em;
   text-align: center;
   text-wrap: balance;
 }

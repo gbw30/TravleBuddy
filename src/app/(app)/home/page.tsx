@@ -164,7 +164,7 @@ export default async function HomePage() {
             Welcome back · {stateLabel[current.state]} ·{" "}
             {dateRange(current.startDate, current.endDate)}
           </p>
-          <h1 className="mt-4 text-[46px] leading-[1.02] tracking-[-0.035em] text-balance [overflow-wrap:anywhere] md:text-[76px]">
+          <h1 className="mt-4 text-[46px] leading-headline tracking-headline text-balance [overflow-wrap:anywhere] md:text-[76px]">
             {subject} {lead} <em>{accent}</em>
           </h1>
           <p className="mt-5 max-w-[30rem] text-lg text-pretty text-ink/80 md:text-xl">

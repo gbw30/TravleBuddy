@@ -81,7 +81,7 @@ Defined in `src/app/globals.css` and checked for readable contrast by `src/app/k
 
 Corners: `control` 10 px, `photo` 2 px, `card` 12 px, `sheet` 16 px, `panel` 28 px. Shadows: `print` for a card, `sheet` for a page, `lift` for a thing picked up. The landing page adds its own sky, in `src/components/landing/story-sky.ts`.
 
-Type, decided on 2026-11-16: Fraunces (serif) for headlines, place names and the agent's voice; Geist for reading text and controls; Geist Mono for small labels, stamps and times. Headlines are large, regular weight and tightly spaced. On the signed-in screens most pick out one word in italic terracotta; that is to become rare (TB-DSN-10), as on the landing page. The headline typeface is open again since 2026-12-29 ([roadmap](../roadmap.md), Milestone 10).
+Type, decided on 2026-11-16, with the serif changed from Fraunces to Besley on 2026-12-31 (developer): Besley for headlines, place names and the agent's voice; Geist for reading text and controls; Geist Mono for small labels, stamps and times. Headlines are large, regular weight and tightly spaced. On the signed-in screens most pick out one word in italic terracotta; that is to become rare (TB-DSN-10), as on the landing page.
 
 Controls: one dark button per decision; every other control is a quiet underlined link. Every control has a hover, pressed, keyboard-focus and unavailable state. The shared class strings are in `src/components/keepsake/styles.ts`.
 

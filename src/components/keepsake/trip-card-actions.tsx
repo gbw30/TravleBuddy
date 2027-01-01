@@ -128,7 +128,7 @@ export function TripCardActions({
       >
         <h3
           id={`delete-${trip.id}`}
-          className="font-serif text-[26px] leading-tight"
+          className="font-headline text-[26px] leading-tight tracking-serif"
         >
           Delete this trip?
         </h3>

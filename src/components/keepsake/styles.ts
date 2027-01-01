@@ -35,10 +35,10 @@ export const stampLabel =
 /** A header link; the underlined span inside it marks the current page. */
 export const navLink = `inline-flex min-h-8 items-center justify-center font-sans text-[15px] font-medium whitespace-nowrap text-muted transition-colors ${settle} hover:text-ink pointer-coarse:min-h-11`;
 
-const display = "font-serif font-normal text-balance";
-export const pageTitle = `${display} text-[44px] leading-[1.02] tracking-[-0.035em] md:text-[72px]`;
-export const sectionTitle = `${display} text-[30px] leading-[1.06] tracking-[-0.03em] md:text-[44px]`;
-export const cardTitle = `${display} text-[24px] leading-[1.1] tracking-[-0.02em] md:text-[27px]`;
+const display = "font-headline font-normal text-balance";
+export const pageTitle = `${display} text-[44px] leading-headline tracking-headline md:text-[72px]`;
+export const sectionTitle = `${display} text-[30px] leading-none tracking-headline md:text-[44px]`;
+export const cardTitle = `${display} text-[24px] leading-[1.06] tracking-serif md:text-[27px]`;
 
 /** A sheet of paper lying on the page. */
 export const panel = "rounded-sheet bg-card shadow-sheet";

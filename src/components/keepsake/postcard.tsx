@@ -68,7 +68,7 @@ export function Postcard({
               {placeKind(place)}
             </span>
             <span className="block px-1.5 pt-4 pb-2">
-              <span className="block font-serif text-[23px] leading-[1.1] tracking-[-0.02em] [overflow-wrap:anywhere]">
+              <span className="block font-serif text-[23px] leading-[1.1] tracking-serif [overflow-wrap:anywhere]">
                 {place.name}
               </span>
               <span

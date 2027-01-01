@@ -696,7 +696,7 @@ function DayRows({
               data-qa="city-group"
               className="ml-0.5 border-l-[3px] border-terracotta pl-3"
             >
-              <h4 className="mb-2 font-serif text-[19px] leading-tight tracking-[-0.02em]">
+              <h4 className="mb-2 font-serif text-[19px] leading-tight tracking-serif">
                 {block.city}
                 {repeated.has(blockIndex) && (
                   <span className="ml-2 font-sans text-[13px] tracking-normal text-terracotta-deep">

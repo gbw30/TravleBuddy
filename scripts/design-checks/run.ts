@@ -680,7 +680,7 @@ async function screenRows(
           : [
               `the background is ${look.ground}, not the paper colour ${look.paper}`,
             ]),
-        ...(/fraunces|(^|,\s*)serif/i.test(look.heading)
+        ...(/besley/i.test(look.heading)
           ? []
           : [`the heading is set in ${look.heading || "no heading found"}`]),
       ],

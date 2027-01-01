@@ -6,7 +6,16 @@
   --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
 
   /* Keepsake design tokens (docs/prd.md section 15). Text pairs are contrast-checked in keepsake-tokens.test.ts. */
-  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-serif: var(--font-headline), Georgia, serif;
+  /* Besley is a large, wide face, so it is set by x-height (0.52 of its own
+     size): 91% wherever the serif is used, and 0.88 of that in a headline. */
+  --serif-x: 0.473;
+  --headline-x: 0.416;
+  /* Large headlines are set tight, as approved on 2026-12-31. In smaller serif
+     text that makes "al" and "ty" touch, so it is set looser. */
+  --tracking-headline: -0.032em;
+  --tracking-serif: -0.006em;
+  --leading-headline: 0.94;
   --color-paper: #f4eee3;
   --color-ink: #1d1a16;
   --color-muted: #6f665b;
@@ -67,11 +76,30 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+/* The size correction is inherited, so the sans and the mono switch it off. */
+@utility font-serif {
+  font-size-adjust: var(--serif-x);
+}
+@utility font-headline {
+  font-family: var(--font-serif);
+  font-size-adjust: var(--headline-x);
+}
+@utility font-sans {
+  font-size-adjust: none;
+}
+@utility font-mono {
+  font-size-adjust: none;
+}
 /* In the base layer so a utility on a heading (font-mono) still wins. */
 @layer base {
   .keepsake-paper :is(h1, h2, h3) {
     font-family: var(--font-serif);
+    font-size-adjust: var(--headline-x);
     font-weight: 400;
+  }
+  /* The small ones name an entry or a place: text to read, not a headline. */
+  .keepsake-paper h3 {
+    font-size-adjust: var(--serif-x);
   }
 }
 
@@ -194,6 +222,7 @@ body {
     0 0 0 1px rgb(164 80 44 / 0.4);
   color: var(--color-ink);
   font: 400 14px/1.15 var(--font-serif);
+  font-size-adjust: var(--serif-x);
   white-space: nowrap;
   text-overflow: ellipsis;
   pointer-events: none;

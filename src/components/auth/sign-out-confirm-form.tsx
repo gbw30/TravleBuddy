@@ -40,7 +40,7 @@ export function SignOutConfirmForm({
       >
         <h2
           id="sign-out-title"
-          className="font-serif text-[26px] leading-tight"
+          className="font-headline text-[26px] leading-tight tracking-serif"
         >
           Sign out of TravleBuddy?
         </h2>

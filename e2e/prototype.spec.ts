@@ -228,7 +228,7 @@ test.describe("prototype walkthrough", () => {
       await document.fonts.ready;
       return [...document.fonts].some(
         (face) =>
-          /fraunces/i.test(face.family) &&
+          /besley/i.test(face.family) &&
           face.style === "italic" &&
           face.status === "loaded",
       );

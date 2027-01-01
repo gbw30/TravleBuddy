@@ -190,7 +190,6 @@ Open:
 
 - The calm palette, detail and background on the other screens, with fewer accented headline words (TB-DSN-10), and Home's look at a started trip (TB-HOM-07). Each gets a mockup first (TB-DSN-12).
 - A signed-in trip on sample places does not say that its places are samples (TB-DSN-11).
-- The headline typeface: Fraunces is among the faces most used on generated pages. Three candidates (Besley, Libre Caslon Condensed, Castoro) were set on the real page on 2026-12-29 and wait for the developer's choice.
 - Two changes to one trip at the same moment, one to its dates and one a pick, can still block each other in the database: 10 of 96 tries in a test on 2026-12-28 ended in an error. Nothing is lost, and a retry works.
 - The new landing page on a real phone with Safari.
 

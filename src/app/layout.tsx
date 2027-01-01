@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { Besley, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,12 +12,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Headline face of the prototype. The optical-size axis keeps it fine at large sizes.
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
+// The headline face. globals.css sets its size by x-height, which brings Georgia
+// to the same size while this loads, so Next's own adjusted fallback stays off.
+const headline = Besley({
+  variable: "--font-headline",
   subsets: ["latin"],
   style: ["normal", "italic"],
-  axes: ["opsz"],
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
@@ -38,7 +39,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${headline.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

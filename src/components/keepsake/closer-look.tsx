@@ -101,7 +101,7 @@ export function CloserLook({
           />
           <h2
             id="closer-look-title"
-            className="mt-4 text-[32px] leading-[1.06] tracking-[-0.025em] [overflow-wrap:anywhere]"
+            className="mt-4 text-[32px] leading-[1.06] tracking-serif [overflow-wrap:anywhere]"
           >
             {shown.name}
           </h2>

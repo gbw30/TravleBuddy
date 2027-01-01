@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   eyebrow,
   field,
+  pageTitle,
   panel,
   stampLabel,
 } from "@/components/keepsake/styles";
@@ -94,6 +95,19 @@ describe("keepsake tokens", () => {
       expect(css).toContain(`--radius-${name}: ${px}px;`);
     expect(field).toContain("rounded-control");
     expect(panel).toContain("rounded-sheet");
+  });
+
+  it("sets the serif by x-height, smaller in a headline, and the sans not at all", () => {
+    const x = (name: string) =>
+      Number(css.match(new RegExp(`--${name}-x: ([\\d.]+);`))?.[1]);
+    const besley = 0.52;
+    expect(x("serif") / besley).toBeCloseTo(0.91, 2);
+    expect(x("headline") / x("serif")).toBeCloseTo(0.88, 2);
+    for (const face of ["sans", "mono"])
+      expect(css).toMatch(
+        new RegExp(`@utility font-${face} \\{\\s*font-size-adjust: none;`),
+      );
+    expect(pageTitle).toContain("font-headline");
   });
 
   it("keeps mono capitals for printed objects, not the line above a headline", () => {
