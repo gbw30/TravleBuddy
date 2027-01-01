@@ -118,6 +118,50 @@ describe("an empty shelf", () => {
   });
 });
 
+describe("a shelf with places", () => {
+  it("lists the latest saved first, with each card's kind and the reason it is there", () => {
+    const places: [CardDto, string | null][] = [
+      [card("s1", "Nezu Museum"), null],
+      [
+        { ...card("s2", "Sometaro"), kind: "restaurant" },
+        "Swapped out of day 1.",
+      ],
+      [
+        { ...card("s3", "Our picnic spot"), kind: "park", origin: "USER" },
+        null,
+      ],
+      [card("s4", "Mori Art Museum"), null],
+    ];
+    const html = show({
+      ...plan("d1-morning", []),
+      view: {
+        ...view,
+        shelf: places.map(([{ placeId }, reason]) => ({ placeId, reason })),
+      },
+      chosen: Object.fromEntries(places.map(([c]) => [c.placeId, c])),
+    });
+    expect(
+      [...html.matchAll(/aria-label="Place ([^"]+) in…"/g)].map((m) => m[1]),
+    ).toEqual([
+      "Mori Art Museum",
+      "Our picnic spot",
+      "Sometaro",
+      "Nezu Museum",
+    ]);
+    expect(
+      [...html.matchAll(/id="shelf-tab-([a-z]+)"/g)].map((m) => m[1]),
+    ).toEqual(["all", "museum", "park", "restaurant"]);
+    // Offered only when the reasons and the origin reach the shelf.
+    for (const filter of [
+      "Saved by you",
+      "Taken out of the plan",
+      "Added by you",
+    ]) {
+      expect(html).toContain(`>${filter}</button>`);
+    }
+  });
+});
+
 describe("what the plan still needs, while the conversation asks", () => {
   const blocked = {
     ...plan("d1-morning", []),

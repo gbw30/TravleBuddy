@@ -1,4 +1,4 @@
-import type { PlaceLinks } from "@/features/places/contracts";
+import type { PlaceKind, PlaceLinks } from "@/features/places/contracts";
 
 import type { SamplePhoto } from "./photo-credit";
 
@@ -20,6 +20,10 @@ export type CardPlace = {
   hoursDoubt: string | null;
   /** A place the traveller added by hand: the one kind they may remove. */
   own?: boolean;
+  /** Its kind in the data. Missing on the prototype's sample places. */
+  kind?: PlaceKind;
+  /** On the shelf only: why the plan put it there, or null when the traveller saved it. */
+  shelfReason?: string | null;
 };
 
 /** "Temple · 25 min by train" gives "Temple". */

@@ -113,3 +113,13 @@ export function cityKeyOf(city: Pick<City, "name" | "country">): string {
   return `${city.name}|${city.country}`.toLowerCase();
 }
 export { placeLinks, type PlaceLinks } from "./links";
+export {
+  EVERY_SAVED_PLACE,
+  savedView,
+  settledChoice,
+  toggledFilter,
+  type SavedChoice,
+  type SavedFilter,
+  type SavedPlace,
+  type SavedTab,
+} from "./saved-view";

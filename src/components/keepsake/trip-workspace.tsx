@@ -64,6 +64,7 @@ function toCardPlace(card: CardDto): CardPlace {
     links: card.links,
     hoursDoubt: card.hoursDoubt,
     own: card.origin === "USER",
+    kind: card.kind,
   };
 }
 
@@ -892,7 +893,12 @@ export function TripWorkspace({
                 <Shelf
                   places={view.shelf.flatMap((item) =>
                     plan.chosen[item.placeId]
-                      ? [toCardPlace(plan.chosen[item.placeId])]
+                      ? [
+                          {
+                            ...toCardPlace(plan.chosen[item.placeId]),
+                            shelfReason: item.reason,
+                          },
+                        ]
                       : [],
                   )}
                   showPhoto
