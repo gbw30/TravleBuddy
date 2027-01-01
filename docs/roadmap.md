@@ -198,7 +198,6 @@ Open:
 
 - The calm palette, detail and background on the other screens, with fewer accented headline words (TB-DSN-10), and Home's look at a started trip (TB-HOM-07). Each gets a mockup first (TB-DSN-12).
 - A signed-in trip on sample places does not say that its places are samples (TB-DSN-11).
-- Two changes to one trip at the same moment, one to its dates and one a pick, can still block each other in the database: 10 of 96 tries in a test on 2026-12-28 ended in an error. Nothing is lost, and a retry works.
 - The new landing page on a real phone with Safari.
 - The migration `20270101010000_trace_requests` on QA and on production, each before the code is deployed there.
 - In some runs of the design checks a picked card is not seen to fly to its slot (TB-DSN-02). The cause is not found.

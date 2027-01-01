@@ -7,7 +7,7 @@ import {
   type PlanningMutationKind,
   type PlanningTransaction,
 } from "@/features/planning";
-import { tripForAction, type Refused } from "@/features/trips";
+import type { Refused } from "@/features/trips";
 
 // One change to an existing trip. It spans two services: the Trips service
 // makes the change and the Conversation service's ledger records it, in one
@@ -30,9 +30,16 @@ export class Refusal {
 type Applied<T> = T | Refused | "too_many" | Refusal;
 
 /**
- * Runs `apply` once per operation id. A repeat returns the first result, a
- * different request under the same id is a conflict, and a request made
- * against an older revision is stale (TB-SYS-05 to TB-SYS-07).
+ * Time for a change that lays the plan out twice, or that first waits for
+ * another change to the same trip to be saved.
+ */
+const CHANGE_TIME = { maxWait: 10_000, timeout: 20_000 };
+
+/**
+ * Runs `apply` once per operation id, with the trip's row locked. A repeat
+ * returns the first result, a different request under the same id is a
+ * conflict, and a request made against an older revision is stale (TB-SYS-05
+ * to TB-SYS-07).
  */
 export async function runTripAction<T extends object>(input: {
   userId: string;
@@ -44,11 +51,13 @@ export async function runTripAction<T extends object>(input: {
   apply: (tx: PlanningTransaction) => Promise<Applied<T>>;
   /**
    * Refuses a trip that is archived or not the traveller's before `apply`, as
-   * findEditable does, from the ledger's own read of it. Archiving moves the
-   * revision, so a trip archived since then is refused as the ledger saves.
+   * findEditable does, from the ledger's own read of it. The trip is locked
+   * from then on, so it cannot be archived meanwhile.
    */
   editable?: boolean;
-  /** For a change that needs more than the default five seconds. */
+  /** Other trips of the traveller `apply` may write to. They are locked with this one. */
+  alsoChanges?: string[];
+  /** Another time limit than CHANGE_TIME. */
   transactionOptions?: { maxWait?: number; timeout?: number };
 }): Promise<TripActionOutcome<T>> {
   const control = bindPlanningMutationControl(
@@ -64,7 +73,8 @@ export async function runTripAction<T extends object>(input: {
       userId: input.userId,
       tripId: input.tripId,
       control,
-      transactionOptions: input.transactionOptions,
+      alsoChanges: input.alsoChanges,
+      transactionOptions: input.transactionOptions ?? CHANGE_TIME,
       transaction: async (tx, trip) => {
         if (input.editable && !trip) return { status: "not_found" };
         if (input.editable && trip?.status === "ARCHIVED") {
@@ -74,8 +84,11 @@ export async function runTripAction<T extends object>(input: {
         if (typeof applied === "string" || applied instanceof Refusal) {
           // The finalizer proves the revision of a change it records. This
           // answer, and what was saved with it, hold for that revision only.
-          const now = await tripForAction(tx, input.userId, input.tripId);
-          if (now && now.planningRevision !== input.control.expectedRevision) {
+          // The ledger leaves that to us for an archived trip.
+          if (
+            trip &&
+            trip.planningRevision !== input.control.expectedRevision
+          ) {
             throw new StalePlanningRevisionError();
           }
           return typeof applied === "string"

@@ -9,10 +9,8 @@ const mocks = vi.hoisted(() => {
     execute: vi.fn(),
     finalize: vi.fn(),
     bind: vi.fn(),
-    tripForAction: vi.fn(),
   };
 });
-vi.mock("@/features/trips", () => ({ tripForAction: mocks.tripForAction }));
 vi.mock("@/features/planning", () => ({
   StalePlanningRevisionError: mocks.StalePlanningRevisionError,
   PlanningMutationConflictError: mocks.PlanningMutationConflictError,
@@ -46,7 +44,6 @@ describe("runTripAction", () => {
       ...result,
       revision: 4,
     }));
-    mocks.tripForAction.mockResolvedValue({ planningRevision: 3 });
   });
 
   it("applies the change and records it in the ledger in the same transaction", async () => {
@@ -125,15 +122,14 @@ describe("runTripAction", () => {
     expect(mocks.finalize).not.toHaveBeenCalled();
   });
 
-  it.each([["not_found" as const], [new Refusal("Not there.")]])(
-    "is stale, with nothing kept, when the trip moved on while a change was refused: %o",
+  it.each([["archived" as const], [new Refusal("Not there.")]])(
+    "is stale, with nothing kept, when a refused change was made against an older revision: %o",
     async (refusal) => {
-      mocks.tripForAction.mockResolvedValue({ planningRevision: 4 });
       let kept = true;
       // The transaction is undone only when its callback throws.
       mocks.execute.mockImplementation(async ({ transaction }) => {
         try {
-          return await transaction(tx);
+          return await transaction(tx, { planningRevision: 4 });
         } catch (error) {
           kept = false;
           throw error;
@@ -143,9 +139,23 @@ describe("runTripAction", () => {
         await runTripAction({ ...base, apply: async () => refusal }),
       ).toEqual({ status: "stale" });
       expect(kept).toBe(false);
-      expect(mocks.tripForAction).toHaveBeenCalledWith(tx, "user-1", "trip-1");
     },
   );
+
+  it("hands the ledger every trip it changes, and time enough to wait for another change", async () => {
+    await runTripAction({
+      ...base,
+      alsoChanges: ["trip-2"],
+      apply: async () => ({}),
+    });
+    expect(mocks.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tripId: "trip-1",
+        alsoChanges: ["trip-2"],
+        transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+      }),
+    );
+  });
 
   it("returns a repeat's first result without applying again", async () => {
     const first = { status: "ok", data: { title: "Tokyo" }, revision: 4 };

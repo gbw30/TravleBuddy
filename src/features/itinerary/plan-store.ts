@@ -64,9 +64,9 @@ WHERE p."trip_id" = ${tripId}`;
  * The parts of the statement do not see each other's rows, so the plan row
  * takes its pointer from what the insert returns. That row may not exist yet:
  * the version's foreign key to it is checked when the whole statement is done.
- * Of two changes at once the key on (trip, version) lets one add the next
- * version. The other waits for it, then adds nothing and is refused as stale,
- * as every change that adds a version also moves its trip's revision.
+ * A change holds its trip's row by now (lockTripForAction), so two never add
+ * the next version at once. The key on (trip, version) is the guard behind
+ * that: the second would add nothing and be refused as stale.
  */
 export async function writePlanVersion(
   tx: Client,

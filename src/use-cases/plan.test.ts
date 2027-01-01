@@ -1628,6 +1628,10 @@ describe("removing a place the traveller added", () => {
       canUndo: false,
     }));
     await remove();
+    // Locked with the trip itself, before anything is written.
+    expect(mocks.runTripAction).toHaveBeenCalledWith(
+      expect.objectContaining({ alsoChanges: ["trip-2", "trip-3"] }),
+    );
     const written = mocks.writePlanVersion.mock.calls.map(([, id, next]) => [
       id,
       Object.keys(next.picks),

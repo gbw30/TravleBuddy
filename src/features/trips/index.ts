@@ -7,7 +7,11 @@ export {
   updateCommitment,
   type CommitmentsResult,
 } from "./commitment-store";
-export { advanceTripRevision, tripForAction } from "./revision";
+export {
+  advanceTripRevision,
+  lockTripForAction,
+  tripForAction,
+} from "./revision";
 export { placeName } from "./contracts";
 export { factsFromTickets, placeKey } from "./tickets";
 export { findEditable, type Refused } from "./trip-access";

@@ -1246,6 +1246,7 @@ export async function removeTripPlace(input: {
     kind: "place_remove",
     control: input.control,
     request: { placeId },
+    alsoChanges: others.map(({ id }) => id),
     apply: async (tx) => {
       const refused = await findEditable(tx, userId, tripId);
       if (refused) return refused;

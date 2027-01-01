@@ -1,5 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { advanceTripRevision, tripForAction } from "@/features/trips";
+import {
+  advanceTripRevision,
+  lockTripForAction,
+  tripForAction,
+} from "@/features/trips";
 import { db } from "@/lib/db";
 import type {
   PlanningMutationControl,
@@ -200,31 +204,38 @@ async function loadReplayForOwner<T>(
 }
 
 /**
- * The trip a bound request is for, and the first result when it is a repeat.
- * Both are read at once and outside the transaction, which would not protect
- * them: at READ COMMITTED a plain read holds nothing. A change that is saved
- * proves them at the end: one that has gone through since has moved the
- * revision or taken the operation id, and then the guarded update or the
- * ledger's key refuses this one. A first result never changes, and a refusal
- * reads the revision again (runTripAction).
+ * The trip a change is for, locked, and the first result when a bound request
+ * is a repeat. The result is read beside the start of the transaction, which
+ * saves a round trip: one that is there never changes. One that is saved after
+ * that read has moved the revision, so this request is found stale, and the
+ * result is then read again (executePlanningMutation).
  */
 async function checkRequest<T>(
-  userId: string,
-  tripId: string,
-  control: PlanningMutationControl,
+  tx: PlanningTransaction,
+  input: {
+    userId: string;
+    tripId: string;
+    alsoChanges?: string[];
+    control?: PlanningMutationControl;
+  },
+  replaying: Promise<T | null> | null,
 ): Promise<{ trip: LedgerTrip; replay: T | null }> {
-  const replaying = getPlanningMutationReplayTx<T>(db, tripId, control);
-  // Its answer, a conflict included, is only for the trip's owner.
-  replaying.catch(() => undefined);
-  const trip = await tripForAction(db, userId, tripId);
+  const trip = await lockTripForAction(
+    tx,
+    input.userId,
+    input.tripId,
+    input.alsoChanges,
+  );
 
   // Preserve each domain service's established not-found/archived
   // result without exposing replay data across the ownership boundary.
-  if (!trip || trip.status === "ARCHIVED") return { trip, replay: null };
+  if (!replaying || !trip || trip.status === "ARCHIVED") {
+    return { trip, replay: null };
+  }
 
   const replay = await replaying;
 
-  if (!replay && trip.planningRevision !== control.expectedRevision) {
+  if (!replay && trip.planningRevision !== input.control?.expectedRevision) {
     throw new StalePlanningRevisionError();
   }
 
@@ -258,15 +269,21 @@ async function oneOfFew<T>(change: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Runs one change to a trip. The trip's row is locked before `transaction` is
+ * called, so a change that reaches it has the trip to itself until it is saved.
+ */
 export async function executePlanningMutation<T>(input: {
   userId: string;
   tripId: string;
+  /** Other trips of the traveller the change may write to, locked with this one. */
+  alsoChanges?: string[];
   control?: PlanningMutationControl;
   transactionOptions?: {
     maxWait?: number;
     timeout?: number;
   };
-  /** `trip` is the trip of a bound request, null when it is not the traveller's. */
+  /** `trip` is null when it is not the traveller's. */
   transaction: (tx: PlanningTransaction, trip: LedgerTrip) => Promise<T>;
 }): Promise<T> {
   try {
@@ -275,17 +292,17 @@ export async function executePlanningMutation<T>(input: {
       control?.expectedRevision !== undefined &&
       Boolean(control.operationId && control.mutationKind) &&
       Boolean(control.requestFingerprint);
-    const checking = hasBoundRequest
-      ? checkRequest<T>(input.userId, input.tripId, control)
+    const replaying = hasBoundRequest
+      ? getPlanningMutationReplayTx<T>(db, input.tripId, control)
       : null;
-    // Awaited below, unless the transaction itself cannot start.
-    checking?.catch(() => undefined);
+    // Its answer, a conflict included, is only for the trip's owner.
+    replaying?.catch(() => undefined);
 
     return await oneOfFew(() =>
       db.$transaction(async (tx) => {
-        const checked = await checking;
+        const { trip, replay } = await checkRequest(tx, input, replaying);
 
-        return checked?.replay ?? input.transaction(tx, checked?.trip ?? null);
+        return replay ?? input.transaction(tx, trip);
       }, input.transactionOptions),
     );
   } catch (error) {
