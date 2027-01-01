@@ -517,4 +517,29 @@ describe("findClashes", () => {
       ]),
     ).toHaveLength(1);
   });
+
+  it("takes only the moment of leaving from a ticket that lands earlier on the clock than it left", () => {
+    const flight = at("flight", "23:00", "09:30", { kind: "TRANSPORT" });
+    expect(findClashes([flight, at("dinner", "22:30", "23:30")])).toEqual([
+      { first: "flight", second: "dinner" },
+    ]);
+    expect(
+      findClashes([
+        flight,
+        at("lunch", "12:00", "13:00"),
+        at("late", "23:15", "23:45"),
+      ]),
+    ).toEqual([]);
+    // The same for one that lands on the calendar day before it left.
+    expect(
+      findClashes([
+        at("flight", "01:00", "13:30", {
+          kind: "TRANSPORT",
+          endDate: "2027-05-10",
+        }),
+        at("dinner", "18:00", "20:00", { date: "2027-05-10" }),
+        at("transfer", "00:30", "01:30"),
+      ]),
+    ).toEqual([{ first: "flight", second: "transfer" }]);
+  });
 });
