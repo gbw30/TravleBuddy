@@ -69,3 +69,32 @@ export async function readWordings(
     },
   });
 }
+
+/** The words once shown on a place's card, with the sentences they were made from. */
+export type CardWording = {
+  shown: string;
+  sentences: Sentence[];
+  createdAt: Date;
+};
+
+/** What was recorded for a place's card in a trip, whatever slot it stood in, the newest first. */
+export async function readCardWordings(
+  client: Client,
+  tripId: string,
+  placeId: string,
+): Promise<CardWording[]> {
+  const rows = await client.wordingRecord.findMany({
+    // "card:<slotId>:<placeId>"
+    where: {
+      tripId,
+      subject: { startsWith: "card:", endsWith: `:${placeId}` },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { shown: true, sentences: true, createdAt: true },
+  });
+  // Written only by recordWordings, from sentences.
+  return rows.map((row) => ({
+    ...row,
+    sentences: row.sentences as unknown as Sentence[],
+  }));
+}

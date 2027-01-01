@@ -53,6 +53,7 @@ Operational constraints in `AGENTS.md` and [operating-constraints.md](operating-
 | Speed of planning                                 | Current status → roadmap, Milestone 10 → `src/use-cases/plan.ts` and `src/features/itinerary`                      |
 | Full or release QA                                | `qa/README.md` → generated run context → shared policy                                                             |
 | Infrastructure/deployment                         | Operating constraints → developer finish/setup guide                                                               |
+| Answering a traveller's trace request             | [Answering a trace request](answering-trace-requests.md)                                                           |
 
 Never infer implementation from a target requirement, permanent scope from a staged limitation, or current authority from a historical document. Inspect executable evidence before asserting current behavior.
 

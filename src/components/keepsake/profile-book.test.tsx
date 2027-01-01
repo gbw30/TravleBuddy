@@ -339,6 +339,23 @@ describe("ProfileBook", () => {
     expect(html).not.toMatch(/<legend[^>]*>Allergies<\/legend>/);
   });
 
+  it("places the question about a fact after telling and before forgetting, only when given", () => {
+    const html = renderToStaticMarkup(
+      <ProfileBook
+        initial={view({ entries: [told("e1", "interests", "views", "Views")] })}
+        trace={{ trips: [], email: "ana@example.com" }}
+      />,
+    );
+    const at = html.indexOf('data-qa="profile-trace"');
+    expect(at).toBeGreaterThan(html.indexOf('id="tell-heading"'));
+    expect(at).toBeLessThan(html.indexOf("Forget everything and start again"));
+    expect(render(view())).not.toContain("profile-trace");
+    // The empty line between the two takes no room.
+    expect(html.slice(0, at)).toMatch(
+      /<div aria-live="polite" class="font-sans text-\[15px\]"><p role="alert"/,
+    );
+  });
+
   it("asks before forgetting everything", () => {
     expect(render(view())).not.toContain("Forget everything and start again");
     const html = render(

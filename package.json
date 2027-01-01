@@ -17,6 +17,7 @@
     "qa:doctor": "tsx qa/cli/doctor.ts",
     "quality:design": "tsx scripts/design-checks/run.ts",
     "quality:samples": "tsx scripts/sample-travellers/run.ts",
+    "trace:requests": "tsx scripts/trace-requests.ts",
     "qa:validate": "tsx qa/cli/validate.ts",
     "qa:context": "tsx qa/cli/context.ts",
     "qa:reports:validate": "tsx qa/cli/validate-reports.ts",

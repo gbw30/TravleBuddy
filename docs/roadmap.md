@@ -178,8 +178,11 @@ Built so far:
 - **The signed-in screens:** a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons.
 - **Speed** (2026-12-28): reads go side by side, a plan version is written in one statement, and a built day reads its city's places once. On the development server a pick went from 1,187 to 387 ms, undo from 1,033 to 325, a Quick plan day from 1,475 to 469 and the trip page from 797 to 305. A change that another one overtook now answers `stale_revision` instead of a 500, and a process keeps at most five changes open at once.
 - **Four pieces of 2026-12-31:** tabs, search and filters on Saved for later (TB-ITN-28); Besley as the headline typeface; true words on who chose a place, with the trace of a fact kept internal (TB-RSN-05, TB-TRU-07); and the five-step brief in the look of Home and Create.
+- **Asking where a place fact comes from** (2027-01-01): a small form on the Profile page, and a command the developer reads the requests with and copies each answer from into an email ([how](answering-trace-requests.md), TB-TRU-07 to TB-TRU-10).
 
-Checked on 2026-12-31, after these four: the related unit tests, lint and type check, and the design checks in Chromium, 102 of 102. The sample travellers ran with 0 failed checks before the last fixes to the brief. The full run in three browsers, the build and `@critical` still have to be repeated.
+Checked on 2027-01-01, with the form: 1,526 unit tests, lint, type check and the build; the sample travellers with 0 failed checks; the design checks in three browsers on Windows, with the exceptions named in the [evidence](quality/requirements-evidence.md). `@critical` was not run.
+
+Checked on 2026-12-31, after the four pieces: the related unit tests, lint and type check, and the design checks in Chromium, 102 of 102. The sample travellers ran with 0 failed checks before the last fixes to the brief.
 
 Checked on 2026-12-29: 1,384 unit tests, lint, type check and the build; the design checks in three browsers ([report](quality/design-checks.md)); the landing page's own browser tests in Chromium, Firefox and phone-size Chrome. The local `@critical` browser tests, 7 of 7. On 2026-12-28, before the last landing page: the sample travellers with 0 failed checks.
 
@@ -188,6 +191,7 @@ Decided by the developer:
 - 2026-12-26: the look stays keepsake; a started trip leads Home, and a traveller with none sees what a started trip looks like; cities, trip length and firmness are edited in the trip brief only.
 - 2026-12-27: the landing page is a scroll story in one calm palette, with a plane that flies the whole page and no random colour fields or wave patterns.
 - 2026-12-31: Besley is the headline typeface. Saved for later gets tabs, search and filters. "You chose this" is said only when it is true, and the trace of a fact is internal, given on request through a separate process.
+- 2027-01-01: the trace of a fact is asked for with a small form on Profile and answered by the developer by email, by the five rules now in TB-TRU-08 to TB-TRU-10.
 - 2026-12-28: the new Keepsake version, with its sky from morning to night. Highlighted words are fine when they are few. Removing the patterns that look like AI must not make a page bland. "Features coming soon" replaces a list of limits.
 
 Open:
@@ -196,6 +200,8 @@ Open:
 - A signed-in trip on sample places does not say that its places are samples (TB-DSN-11).
 - Two changes to one trip at the same moment, one to its dates and one a pick, can still block each other in the database: 10 of 96 tries in a test on 2026-12-28 ended in an error. Nothing is lost, and a retry works.
 - The new landing page on a real phone with Safari.
+- The migration `20270101010000_trace_requests` on QA and on production, each before the code is deployed there.
+- In some runs of the design checks a picked card is not seen to fly to its slot (TB-DSN-02). The cause is not found.
 
 ## Later stages
 

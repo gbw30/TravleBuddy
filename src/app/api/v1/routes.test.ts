@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => {
     removeEntry: vi.fn(),
     removeNote: vi.fn(),
     forgetEverything: vi.fn(),
+    tracePlaces: vi.fn(),
+    askForTrace: vi.fn(),
     learnQuietly: vi.fn(),
     admit: vi.fn(),
     identify: vi.fn(),
@@ -98,6 +100,10 @@ vi.mock("@/use-cases/profile", () => ({
   removeNote: mocks.removeNote,
   forgetEverything: mocks.forgetEverything,
 }));
+vi.mock("@/use-cases/trace-requests", () => ({
+  tracePlaces: mocks.tracePlaces,
+  askForTrace: mocks.askForTrace,
+}));
 
 import * as addressRoute from "./places/addresses/route";
 import { GET as cities } from "./places/cities/route";
@@ -109,6 +115,10 @@ import { PUT as setBudget } from "./profile/budget/route";
 import { POST as tellProfile } from "./profile/entries/route";
 import { DELETE as deleteProfileNote } from "./profile/notes/[noteId]/route";
 import { DELETE as forgetProfile, GET as getProfile } from "./profile/route";
+import {
+  GET as tracePlaces,
+  POST as askForTrace,
+} from "./profile/trace-requests/route";
 import {
   DELETE as deleteCommitment,
   PATCH as patchCommitment,
@@ -266,6 +276,15 @@ describe("fair use", () => {
       "turns",
     ]);
     expect(await scopes(getConversation(url("/x"), trip))).toEqual(["api"]);
+    mocks.tracePlaces.mockResolvedValue([]);
+    expect(
+      await scopes(
+        tracePlaces(url("/profile/trace-requests?tripId=trip-1"), undefined),
+      ),
+    ).toEqual(["api"]);
+    expect(await scopes(askForTrace(request("POST", {}), undefined))).toEqual([
+      "api",
+    ]);
     // A plan build is the request that starts one; each next day is only an API call.
     expect(
       await scopes(
@@ -1300,5 +1319,81 @@ describe("the profile", () => {
     expect(mocks.loadProfile).not.toHaveBeenCalled();
     expect(mocks.forgetEverything).not.toHaveBeenCalled();
     expect(mocks.tellProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("asking where a place fact comes from", () => {
+  const url = (query: string) =>
+    new Request(`http://localhost/api/v1/profile/trace-requests${query}`);
+  const asked = {
+    tripId: "trip-1",
+    placeId: "p-1",
+    about: "hours",
+    note: "Closed on Mondays?",
+  };
+  const ask = (body: unknown) => askForTrace(request("POST", body), undefined);
+
+  it("answers the places of a trip, 404 for one that is not the traveller's and 422 without one", async () => {
+    const places = [{ id: "p-1", name: "Senso-ji" }];
+    mocks.tracePlaces.mockResolvedValueOnce(places).mockResolvedValueOnce(null);
+    const found = await tracePlaces(url("?tripId=trip-1"), undefined);
+    expect(found.status).toBe(200);
+    expect(await found.json()).toEqual({ places });
+    expect(mocks.tracePlaces).toHaveBeenCalledWith("user-1", "trip-1");
+    const gone = await tracePlaces(url("?tripId=trip-2"), undefined);
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toEqual({ error: "not_found" });
+    for (const query of ["", "?tripId=", `?tripId=${"x".repeat(81)}`])
+      expect((await tracePlaces(url(query), undefined)).status).toBe(422);
+    expect(mocks.tracePlaces).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes a question on for the signed-in traveller and answers 201, with no id", async () => {
+    mocks.askForTrace.mockResolvedValue("sent");
+    const answer = await ask({ ...asked, userId: "user-2" });
+    expect(answer.status).toBe(201);
+    expect(await answer.json()).toEqual({ sent: true });
+    expect(mocks.askForTrace).toHaveBeenCalledWith("user-1", asked);
+  });
+
+  it("answers 404 for a trip or place that is not there, and 409 with the reason for an account with no address", async () => {
+    mocks.askForTrace
+      .mockResolvedValueOnce("not_found")
+      .mockResolvedValueOnce("no_address");
+    const missing = await ask(asked);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "not_found" });
+    const refused = await ask(asked);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: "refused",
+      message:
+        "Your account has no email address, so nobody could answer a question from here.",
+    });
+  });
+
+  it("answers 422 for a kind it does not know, a long note or no place", async () => {
+    for (const body of [
+      { ...asked, about: "price" },
+      { ...asked, note: "x".repeat(301) },
+      { ...asked, placeId: "" },
+      {},
+    ])
+      expect((await ask(body)).status).toBe(422);
+    expect(mocks.askForTrace).not.toHaveBeenCalled();
+  });
+
+  it("answers 500 without details when the table is not there yet, and 401 signed out", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.askForTrace.mockRejectedValue(new Error("no table trace_requests"));
+    const broken = await ask(asked);
+    expect(broken.status).toBe(500);
+    expect(await broken.json()).toEqual({ error: "server_error" });
+    log.mockRestore();
+    mocks.user.mockRejectedValue(new mocks.UnauthorizedError());
+    expect((await ask(asked)).status).toBe(401);
+    expect((await tracePlaces(url("?tripId=trip-1"), undefined)).status).toBe(
+      401,
+    );
   });
 });

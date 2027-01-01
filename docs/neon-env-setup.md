@@ -21,7 +21,7 @@ The pooled host commonly contains `-pooler`. Prisma migration commands need a di
 
 ## Existing environments
 
-- **Local development:** one gitignored `.env` (see `.env.example`). `DATABASE_URL`/`DIRECT_URL` point at the Neon `development` branch, which the app, the worker and the Prisma command line use by default. `QA_*` and `PROD_*` hold the QA and production addresses; only `DB_TARGET=qa` or `DB_TARGET=prod` on a Prisma command uses them (`prisma.config.ts`). There is no `.env.local`.
+- **Local development:** one gitignored `.env` (see `.env.example`). `DATABASE_URL`/`DIRECT_URL` point at the Neon `development` branch, which the app, the worker and the Prisma command line use by default. `QA_*` and `PROD_*` hold the QA and production addresses; only `DB_TARGET=qa` or `DB_TARGET=prod` uses them, on a Prisma command (`prisma.config.ts`) or on `npm run trace:requests` ([answering a trace request](answering-trace-requests.md)). There is no `.env.local`.
 - **QA Vercel target:** use only the existing QA pooled URL and QA-scoped Auth/provider values.
 - **GitHub `qa-migrations` environment:** stores `QA_DATABASE_URL`, `QA_DIRECT_URL`, the credential-free QA fingerprint, and required authorization metadata.
 - **Production:** production credentials remain production-scoped and never enter QA configuration.

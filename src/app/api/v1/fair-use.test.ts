@@ -17,8 +17,15 @@ vi.mock("@/lib/authorization", () => ({
   assertAuthenticatedApiUser: async () => "user-1",
 }));
 
+const askForTrace = vi.hoisted(() => vi.fn());
+vi.mock("@/use-cases/trace-requests", () => ({
+  askForTrace,
+  tracePlaces: vi.fn(),
+}));
+
 import { withinShare } from "@/features/fair-use";
 
+import { POST as askTrace } from "./profile/trace-requests/route";
 import { withUser } from "./respond";
 
 /** The keys each counting statement wrote, in order. */
@@ -71,5 +78,27 @@ describe("a share spent inside a route", () => {
       undefined,
     );
     expect(await answer.json()).toEqual({ within: false });
+  });
+});
+
+describe("asking where a place fact comes from", () => {
+  const ask = () =>
+    askTrace(
+      new Request("http://localhost/api/v1/profile/trace-requests", {
+        method: "POST",
+        body: JSON.stringify({ tripId: "t", placeId: "p", about: "hours" }),
+      }),
+      undefined,
+    );
+
+  it("counts against the account, and is not passed on over the limit", async () => {
+    askForTrace.mockResolvedValue("sent");
+    expect((await ask()).status).toBe(201);
+    expect(keysWritten()[0]).toContain("api:a:user-1");
+
+    askForTrace.mockClear();
+    counts["api:a:user-1"] = 100_000;
+    expect((await ask()).status).toBe(429);
+    expect(askForTrace).not.toHaveBeenCalled();
   });
 });

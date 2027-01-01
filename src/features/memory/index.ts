@@ -36,3 +36,10 @@ export {
   type SavedEntry,
   type SavedNote,
 } from "./profile-store";
+export {
+  answerTraceRequest,
+  deleteOldTraceRequests,
+  listOpenTraceRequests,
+  saveTraceRequest,
+  type TraceRequest,
+} from "./trace-request-store";

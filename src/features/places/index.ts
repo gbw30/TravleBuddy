@@ -27,8 +27,10 @@ export {
   placesFor,
   placesInHand,
   readCityPlaces,
+  readPlaceTrace,
   removeOwnPlace,
   type CityPlaces,
   type GatherOutcome,
   type PlaceSearchOutcome,
+  type PlaceTrace,
 } from "./place-store";

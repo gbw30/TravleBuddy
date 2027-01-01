@@ -54,9 +54,11 @@ export {
   type Decision,
 } from "./turn";
 export {
+  readCardWordings,
   readWordings,
   recordWordings,
   RETRIED,
+  type CardWording,
   type ShownWording,
   type WordingRow,
 } from "./wording-store";

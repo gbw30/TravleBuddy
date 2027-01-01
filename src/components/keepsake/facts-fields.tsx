@@ -63,7 +63,7 @@ const marks =
   });
 
 /** A native select in the field style, with a chevron that is drawn, not typed. */
-function Select(props: ComponentProps<"select">) {
+export function Select(props: ComponentProps<"select">) {
   return (
     <span className="relative mt-1 block">
       <select

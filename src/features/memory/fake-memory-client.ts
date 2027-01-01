@@ -10,7 +10,12 @@ function matches(row: Row, where: Where = {}): boolean {
     if (wanted && typeof wanted === "object" && "in" in wanted) {
       return (wanted as { in: unknown[] }).in.includes(row[key]);
     }
-    return row[key] === wanted;
+    if (wanted && typeof wanted === "object" && "lt" in wanted) {
+      // As in SQL, null is before nothing.
+      return row[key] != null && row[key] < (wanted as { lt: Date }).lt;
+    }
+    // A column never written reads as null.
+    return wanted === null ? row[key] == null : row[key] === wanted;
   });
 }
 
@@ -31,21 +36,37 @@ function table(rows: Row[], uniqueName?: string) {
   return {
     findMany: async (args: { where?: Where; take?: number; orderBy?: Row }) => {
       const found = rows.filter((row) => matches(row, args?.where));
-      const newestFirst =
-        args?.orderBy && Object.values(args.orderBy)[0] === "desc";
-      return (newestFirst ? [...found].reverse() : found).slice(0, args?.take);
+      const [key, way] = Object.entries(args?.orderBy ?? {})[0] ?? [];
+      if (key) {
+        const at = (row: Row) => Number(row[key] ?? 0);
+        found.sort((a, b) => at(a) - at(b));
+        if (way === "desc") found.reverse();
+      }
+      return found.slice(0, args?.take);
     },
     findFirst: async (args: { where: Where }) =>
       rows.find((row) => matches(row, args.where)) ?? null,
     findUnique: async (args: { where: Where }) =>
       rows.find((row) => matches(row, unique(args.where))) ?? null,
     create: async (args: { data: Row }) => add(args.data),
-    createMany: async (args: { data: Row[] }) => {
-      args.data.forEach(add);
+    createMany: async (args: { data: Row[]; skipDuplicates?: boolean }) => {
+      args.data
+        .filter(
+          (data) =>
+            !args.skipDuplicates || !rows.some((row) => matches(row, data)),
+        )
+        .forEach(add);
     },
     deleteMany: async (args: { where: Where }) => {
       const kept = rows.filter((row) => !matches(row, args.where));
+      const count = rows.length - kept.length;
       rows.splice(0, rows.length, ...kept);
+      return { count };
+    },
+    updateMany: async (args: { where: Where; data: Row }) => {
+      const found = rows.filter((row) => matches(row, args.where));
+      found.forEach((row) => Object.assign(row, args.data));
+      return { count: found.length };
     },
     update: async (args: { where: Where; data: Row }) => {
       const row = rows.find((item) => matches(item, unique(args.where)));
@@ -74,6 +95,7 @@ export function fakeMemoryClient() {
     history: [] as Row[],
     forgotten: [] as Row[],
     tripProfiles: [] as Row[],
+    traceRequests: [] as Row[],
   };
   const client = {
     profile: table(rows.profiles),
@@ -82,6 +104,9 @@ export function fakeMemoryClient() {
     profileHistory: table(rows.history),
     forgottenEvidence: table(rows.forgotten, "userId_topic_value"),
     tripProfile: table(rows.tripProfiles),
+    traceRequest: table(rows.traceRequests),
+    // Only the lock a trace request takes on its trip's row.
+    $queryRaw: async () => [],
   };
   return { client: client as never, rows };
 }

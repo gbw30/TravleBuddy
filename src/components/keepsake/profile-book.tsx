@@ -9,6 +9,7 @@ import {
   sourceWords,
   TOPIC_NAMES,
   type ProfileTopic,
+  type TraceFormData,
 } from "@/features/memory/contracts";
 import type { Rates } from "@/lib/currency";
 import { callApi } from "@/lib/trip-api";
@@ -43,6 +44,7 @@ import {
   panel,
   quiet,
 } from "./styles";
+import { TraceForm } from "./trace-form";
 
 /**
  * Habits: topics that are a point on a scale, set by a slider. `stops` is
@@ -125,12 +127,15 @@ export function ProfileBook({
   initial,
   rates = null,
   shaped = null,
+  trace,
 }: {
   initial: ProfileView;
   /** The day's exchange rates for the daily budget; null when they cannot be had. */
   rates?: Rates | null;
   /** What the profile did to the traveller's latest trip, when there is one to show. */
   shaped?: ShapedView | null;
+  /** For the question about where a place fact comes from (TB-TRU-08). */
+  trace?: TraceFormData;
 }) {
   const [profile, setProfile] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null);
@@ -787,12 +792,18 @@ export function ProfileBook({
           </div>
         </form>
 
-        <div aria-live="polite" className="mt-4 min-h-6 font-sans text-[15px]">
+        {/* With nothing to say it takes no room, and stays for screen readers. */}
+        <div
+          aria-live="polite"
+          className={`${said || problem ? "mt-4 min-h-6 " : ""}font-sans text-[15px]`}
+        >
           {said && <p data-qa="profile-said">{said}</p>}
           <p role="alert" className="text-stamp">
             {problem}
           </p>
         </div>
+
+        {trace && <TraceForm {...trace} />}
 
         <ForgetDialog
           className="mt-6"

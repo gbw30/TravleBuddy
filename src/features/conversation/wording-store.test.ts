@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { readWordings, recordWordings, type WordingRow } from "./wording-store";
+import {
+  readCardWordings,
+  readWordings,
+  recordWordings,
+  type WordingRow,
+} from "./wording-store";
 
 type Row = WordingRow & { tripId: string; createdAt: Date };
 
@@ -112,5 +117,31 @@ describe("the wording record", () => {
       { ...row("k1", "A."), fallback: "timeout" },
     ]);
     expect(rows[0].fallback).toBe("claim");
+  });
+});
+
+describe("the recorded words of a place's card", () => {
+  it("are asked for by trip and place, whatever slot the card stood in, the newest first", async () => {
+    const asked: unknown[] = [];
+    const found = [{ shown: "A.", sentences: [], createdAt: new Date(0) }];
+    const client = {
+      wordingRecord: {
+        findMany: async (query: unknown) => {
+          asked.push(query);
+          return found;
+        },
+      },
+    };
+    expect(await readCardWordings(client as never, "t1", "p1")).toEqual(found);
+    expect(asked).toEqual([
+      {
+        where: {
+          tripId: "t1",
+          subject: { startsWith: "card:", endsWith: ":p1" },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { shown: true, sentences: true, createdAt: true },
+      },
+    ]);
   });
 });

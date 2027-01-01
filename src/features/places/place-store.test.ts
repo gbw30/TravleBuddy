@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   db: {
     $executeRaw: vi.fn(),
-    place: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+    place: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
+    },
     placeFetch: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
     providerCall: { upsert: vi.fn() },
   },
@@ -29,6 +34,7 @@ import {
   placesFor,
   placesInHand,
   readCityPlaces,
+  readPlaceTrace,
 } from "./place-store";
 
 const tokyo = {
@@ -558,6 +564,45 @@ describe("reading saved places", () => {
   it("reads an unknown kind in old data as a sight rather than failing", async () => {
     mocks.db.place.findMany.mockResolvedValue([row({ kind: "spaceport" })]);
     expect((await listSights(tokyo, "user-1"))[0].kind).toBe("sight");
+  });
+});
+
+describe("the trace of a place", () => {
+  it("is its source, record, tags, last edit and fetch time", async () => {
+    mocks.db.place.findFirst.mockResolvedValue(
+      row({
+        openingHours: "Mo-Su 06:00-17:00",
+        osmTags: { opening_hours: "Mo-Su 06:00-17:00", level: 3 },
+        lastEditedAt: new Date("2026-03-14T10:22:41Z"),
+        fetchedAt: new Date("2026-11-01T00:00:00Z"),
+      }),
+    );
+    expect(await readPlaceTrace("p1", "user-1")).toEqual({
+      origin: "OSM",
+      originRef: "node/1",
+      openingHours: "Mo-Su 06:00-17:00",
+      serves: [],
+      servesNot: [],
+      tags: { opening_hours: "Mo-Su 06:00-17:00" },
+      lastEditedAt: new Date("2026-03-14T10:22:41Z"),
+      fetchedAt: new Date("2026-11-01T00:00:00Z"),
+    });
+  });
+
+  it("tells tags that were never kept from a record that had none", async () => {
+    mocks.db.place.findFirst.mockResolvedValueOnce(row({ osmTags: null }));
+    expect((await readPlaceTrace("p1", "user-1"))?.tags).toBeNull();
+    mocks.db.place.findFirst.mockResolvedValueOnce(row({ osmTags: {} }));
+    expect((await readPlaceTrace("p1", "user-1"))?.tags).toEqual({});
+  });
+
+  it("is null for a place that is gone, and looks for another traveller's own place for nobody", async () => {
+    mocks.db.place.findFirst.mockResolvedValue(null);
+    expect(await readPlaceTrace("p1", "user-1")).toBeNull();
+    expect(mocks.db.place.findFirst.mock.calls.at(-1)?.[0].where).toEqual({
+      id: "p1",
+      OR: [{ origin: { not: "USER" } }, { addedByUserId: "user-1" }],
+    });
   });
 });
 

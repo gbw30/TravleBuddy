@@ -401,6 +401,46 @@ export async function getPlaces(
   return rows.map((row) => toDto(row, today));
 }
 
+/** Where a place's facts came from, as far as it was kept. Never shown on a screen (TB-TRU-07). */
+export type PlaceTrace = Pick<
+  PlaceRow,
+  | "origin"
+  | "originRef"
+  | "openingHours"
+  | "serves"
+  | "servesNot"
+  | "lastEditedAt"
+  | "fetchedAt"
+> & {
+  /** Null: saved before tags were kept. Empty: kept, and the record had none of them. */
+  tags: Record<string, string> | null;
+};
+
+/** The trace of a saved place, or null when it is gone. A traveller's own place answers only them. */
+export async function readPlaceTrace(
+  id: string,
+  userId: string,
+): Promise<PlaceTrace | null> {
+  const row = await db.place.findFirst({
+    where: {
+      id,
+      OR: [{ origin: { not: "USER" } }, { addedByUserId: userId }],
+    },
+  });
+  return (
+    row && {
+      origin: row.origin,
+      originRef: row.originRef,
+      openingHours: row.openingHours,
+      serves: row.serves,
+      servesNot: row.servesNot,
+      lastEditedAt: row.lastEditedAt,
+      fetchedAt: row.fetchedAt,
+      tags: row.osmTags === null ? null : savedTags(row.osmTags),
+    }
+  );
+}
+
 /**
  * What is saved of one city, with the requests that need no repeat yet. One
  * just finished is left out: its record can be seen here before its places.
