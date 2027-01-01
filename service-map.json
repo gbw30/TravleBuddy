@@ -32,7 +32,8 @@
         "ProfileEntry",
         "ProfileNote",
         "ProfileHistory",
-        "ForgottenEvidence"
+        "ForgottenEvidence",
+        "TraceRequest"
       ]
     },
     "places": {

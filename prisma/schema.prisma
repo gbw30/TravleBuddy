@@ -469,10 +469,37 @@ model TripProfile {
   said           String?  @db.VarChar(600)
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  trip    Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  history ProfileHistory[]
+  trip          Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  history       ProfileHistory[]
+  traceRequests TraceRequest[]
 
   @@map("trip_profiles")
+}
+
+/// A traveller asking where a fact about a place comes from (Memory service,
+/// TB-TRU-08). It is answered by hand, by email. It hangs from the trip's
+/// profile, so it goes when the trip goes, and the trip when the account goes.
+model TraceRequest {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tripId     String    @map("trip_id")
+  /// The trip's owner, who asked. The answer goes to that account's own address.
+  userId     String    @map("user_id")
+  placeId    String    @map("place_id")
+  /// The place as it was called when they asked, should it be removed since.
+  placeName  String    @map("place_name") @db.VarChar(160)
+  /// The kind of fact: "hours", "food", "reason" or "other".
+  about      String    @db.VarChar(10)
+  /// The traveller's own words, if any.
+  note       String?   @db.VarChar(300)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  /// Null while it waits. The request is deleted some time after this (TB-TRU-10).
+  answeredAt DateTime? @map("answered_at")
+
+  tripProfile TripProfile @relation(fields: [tripId], references: [tripId], onDelete: Cascade)
+
+  @@index([tripId, placeId])
+  @@index([answeredAt])
+  @@map("trace_requests")
 }
 
 /// Tokens spent on the AI model in one calendar month, for the spending cap.
