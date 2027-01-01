@@ -47,3 +47,25 @@ export function ProgressSteps({
     </ol>
   );
 }
+
+/** The same progress as one quiet line, for a page whose text already names the step. */
+export function ProgressLine({
+  count,
+  current,
+  className = "",
+}: {
+  count: number;
+  current: number;
+  className?: string;
+}) {
+  return (
+    <span aria-hidden className={`flex gap-1.5 ${className}`}>
+      {Array.from({ length: count }, (_, index) => (
+        <span
+          key={index}
+          className={`h-[2px] flex-1 ${index <= current ? "bg-ink" : "bg-ink/20"}`}
+        />
+      ))}
+    </span>
+  );
+}

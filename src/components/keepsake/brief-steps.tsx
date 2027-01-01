@@ -12,13 +12,14 @@ import {
 
 import type { TasteTopic } from "@/features/memory/contracts";
 import { positionedCities } from "@/features/places/contracts";
-import type { TripFacts } from "@/features/trips/contracts";
+import { NEW_TRIP_TITLE, type TripFacts } from "@/features/trips/contracts";
 import { changeTrip } from "@/lib/trip-api";
 import {
   BRIEF_STEPS,
   changedFacts,
   step1Problems,
   toggleStyle,
+  type BriefAnswer,
   type BriefProblem,
   type BriefSave,
   type BriefView,
@@ -27,16 +28,19 @@ import {
 import {
   BudgetFields,
   FirmnessChoice,
+  problemField,
   PURPOSES,
   WhenFields,
   WhereFields,
   WhoFields,
 } from "./facts-fields";
+import { ProgressLine } from "./progress-steps";
 import {
   buttonLarge,
   buttonSecond,
   cardTitle,
   chip,
+  chipLarge,
   eyebrow,
   field,
   pageTitle,
@@ -45,22 +49,57 @@ import {
   quietLarge,
 } from "./styles";
 import { TripCommitments } from "./trip-commitments";
+import { TripKeepsake } from "./trip-keepsake";
 
+// The question that leads a step, and the ones that follow it on "Your style".
 const legend = cardTitle;
+const legendSmall =
+  "font-headline text-[20px] leading-[1.15] font-normal tracking-headline text-balance";
 const aside = "mt-1 font-sans text-[13px] text-muted";
+const paper = `${panel} space-y-9 p-5 sm:p-8`;
 const sheet = "rounded-card border border-row-edge bg-card px-4 py-3";
 // Reading size for every field on the brief; 16 px on touch so an iPhone does not zoom.
 const readable =
   "[&_:is(input,select,textarea)]:min-h-11 [&_:is(input,select,textarea)]:text-[15px] pointer-coarse:[&_:is(input,select,textarea)]:text-base";
 
-/** Each step's question, the one headline on the screen. */
-const HEADLINES = [
-  ["Where, when and", "who?"],
-  ["What is already", "booked?"],
-  ["What shapes", "this trip?"],
-  ["How do you like to", "travel?"],
-  ["Have I got this", "right?"],
-] as const;
+// Below lg a long message makes the foot bar taller than the page's scroll
+// padding, so what takes focus keeps another 64 px clear of it.
+const clearOfBar =
+  "max-lg:[&_:is(a,button,input,select,textarea,summary)]:scroll-mb-16";
+
+/** Each step's question, the one headline on the screen, and what to know before answering. */
+const STEPS: { headline: string; intro?: string }[] = [
+  {
+    headline: "Where, when and who?",
+    intro:
+      "Only the first step is needed. I fill the rest from what I remember, and tell you what I assumed.",
+  },
+  {
+    headline: "What is already booked?",
+    intro:
+      "Anything already booked or decided. I plan around these and never move them. Skip this if nothing is fixed yet.",
+  },
+  { headline: "What shapes this trip?" },
+  {
+    headline: "How do you like to travel?",
+    intro:
+      "I have filled in what I remember. Changing an answer here affects only this trip.",
+  },
+  { headline: "Have I got this right?" },
+];
+
+/** "Your style" lies on three sheets: the days, then food, then getting around and money. */
+const NEW_SHEET_AT: TasteTopic[] = ["food", "getting_around"];
+function styleSheets(answers: BriefAnswer[]): BriefAnswer[][] {
+  const sheets: BriefAnswer[][] = [];
+  for (const answer of answers) {
+    if (sheets.length === 0 || NEW_SHEET_AT.includes(answer.topic)) {
+      sheets.push([]);
+    }
+    sheets.at(-1)!.push(answer);
+  }
+  return sheets;
+}
 
 type Group = "where" | "when" | "who";
 const GROUP_OF: Record<BriefProblem["field"], Group> = {
@@ -73,15 +112,17 @@ const GROUP_OF: Record<BriefProblem["field"], Group> = {
 function Question({
   asks,
   note,
+  small = false,
   children,
 }: {
   asks: string;
   note?: ReactNode;
+  small?: boolean;
   children: ReactNode;
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className={legend}>{asks}</legend>
+      <legend className={small ? legendSmall : legend}>{asks}</legend>
       {note && <p className={aside}>{note}</p>}
       <div className="mt-3">{children}</div>
     </fieldset>
@@ -91,10 +132,12 @@ function Question({
 function Chips({
   options,
   selected,
+  large = false,
   onToggle,
 }: {
   options: { value: string; label: string }[];
   selected: string[];
+  large?: boolean;
   onToggle: (value: string) => void;
 }) {
   return (
@@ -105,7 +148,7 @@ function Chips({
           type="button"
           aria-pressed={selected.includes(option.value)}
           onClick={() => onToggle(option.value)}
-          className={chip}
+          className={large ? chipLarge : chip}
         >
           {option.label}
         </button>
@@ -173,14 +216,31 @@ export function BriefSteps({
     marker.current?.focus();
   }, [step]);
 
+  // Next on an incomplete step 1 leads to the field to fill in. An effect, so
+  // the field's message is on the page before the field is announced.
+  const form = useRef<HTMLDivElement>(null);
+  const [sought, setSought] = useState<{ field: string } | null>(null);
+  useEffect(() => {
+    if (!sought) return;
+    const target = form.current?.querySelector<HTMLElement>(
+      `[data-field="${sought.field}"]`,
+    );
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
+  }, [sought]);
+
   const problems = step1Problems(facts);
-  const problemOf = (group: Group) =>
-    tried || touched.includes(group)
-      ? problems
-          .filter((problem) => GROUP_OF[problem.field] === group)
-          .map((problem) => problem.message)
-          .join(" ")
-      : undefined;
+  const problemOf = (group: Group) => {
+    if (!tried && !touched.includes(group)) return undefined;
+    // A group has one problem at a time.
+    const problem = problems.find(({ field }) => GROUP_OF[field] === group);
+    return (
+      problem && {
+        text: problem.message,
+        at: problemField(problem.field, facts),
+      }
+    );
+  };
   const setIn = (group: Group) => (change: Partial<TripFacts>) => {
     setFacts((current) => ({ ...current, ...change }));
     setTouched((current) =>
@@ -249,12 +309,22 @@ export function BriefSteps({
 
   const last = BRIEF_STEPS.length - 1;
 
+  /** In the review the route leads, and what I only assume is quieter. */
+  function lineClass(part: number, line: number): string | undefined {
+    if (part === 1 && line === 0) return `${cardTitle} mb-3`;
+    const from = part === 4 ? brief.style[line]?.from : undefined;
+    return from === "default" || from === "none" ? "text-muted" : undefined;
+  }
+
   async function go(target: number) {
     if (busy || !(await save())) return;
     // Only step 1 is required, and nothing after it opens without it.
     if (target > 0 && problems.length > 0) {
       setTried(true);
       setStep(0);
+      if (step === 0) {
+        setSought({ field: problemField(problems[0].field, facts) });
+      }
       return;
     }
     // The brief fills in what the profile knows: here, the usual daily
@@ -310,365 +380,387 @@ export function BriefSteps({
   }
 
   return (
-    <div data-qa="trip-brief" data-ready={ready} className="max-w-[640px]">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <p className={`${eyebrow} [overflow-wrap:anywhere]`}>
-          Quick plan · {brief.title}
-        </p>
-        {/* Saves first: nothing else on the site edits cities or firmness. */}
-        <button
-          type="button"
-          className={quiet}
-          disabled={busy}
-          onClick={async () => {
-            if (await save()) router.push(`/trips/${brief.tripId}`);
-          }}
-        >
-          Back to the trip
-        </button>
-      </div>
-      <p
-        ref={marker}
-        tabIndex={-1}
-        data-qa="brief-progress"
-        className={`${eyebrow} mt-6 outline-none`}
-      >
-        Step {step + 1} of {BRIEF_STEPS.length}: {BRIEF_STEPS[step]}
-      </p>
-      <h1 className={`mt-2 ${pageTitle}`}>
-        {HEADLINES[step]![0]} <em>{HEADLINES[step]![1]}</em>
-      </h1>
-      {step === 0 && (
-        <p className="mt-4 text-[17px] text-ink/80">
-          Only the first step is needed. I fill the rest from what I remember,
-          and tell you what I assumed.
-        </p>
-      )}
-
-      <div
-        className={`mt-8 space-y-9 ${readable} ${step === last ? "" : `${panel} p-5 sm:p-8`}`}
-      >
-        {step === 0 && (
-          <>
-            <Question asks="Where are you going?">
-              <WhereFields
-                facts={facts}
-                set={setIn("where")}
-                problem={problemOf("where")}
-              />
-            </Question>
-            <Question asks="When?">
-              <WhenFields
-                facts={facts}
-                set={setIn("when")}
-                problem={problemOf("when")}
-              />
-            </Question>
-            <Question asks="Who is travelling?">
-              <WhoFields
-                facts={facts}
-                set={setIn("who")}
-                problem={problemOf("who")}
-              />
-            </Question>
-          </>
-        )}
-
-        {step === 1 && (
-          <>
-            <p className="text-[17px] text-ink/80">
-              Anything already booked or decided. I plan around these and never
-              move them. Skip this if nothing is fixed yet.
-            </p>
-            <TripCommitments
-              tripId={brief.tripId}
-              revision={brief.revision}
-              initial={{
-                commitments: brief.commitments,
-                clashes: brief.clashes,
-              }}
-              cities={positionedCities(brief.facts.cities)}
-              readOnly={false}
-            />
-          </>
-        )}
-
-        {step === 2 && (
-          <>
-            <Question asks="What is this trip for?">
-              <Chips
-                options={[
-                  ...PURPOSES,
-                  // A purpose given elsewhere in the traveller's own words.
-                  ...(facts.purpose && !PURPOSES.includes(facts.purpose)
-                    ? [facts.purpose]
-                    : []),
-                ].map((purpose) => ({ value: purpose, label: purpose }))}
-                selected={facts.purpose ? [facts.purpose] : []}
-                onToggle={(purpose) =>
-                  setFact({
-                    purpose: facts.purpose === purpose ? null : purpose,
-                  })
-                }
-              />
-            </Question>
-            <Question
-              asks="What is the budget?"
-              note={
-                budgetFromMemory && remembered
-                  ? `What I remember (${remembered.source}). Change it here and only this trip changes.`
-                  : "Leave it empty and I will leave costs for you to judge."
-              }
+    <div
+      data-qa="trip-brief"
+      data-ready={ready}
+      className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-x-20"
+    >
+      <div ref={form} className="min-w-0">
+        <div className={`max-w-[640px] ${clearOfBar}`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p
+              ref={marker}
+              tabIndex={-1}
+              data-qa="brief-progress"
+              className={`${eyebrow} [overflow-wrap:anywhere] outline-none`}
             >
-              <BudgetFields facts={facts} set={setFact} />
-              <FirmnessChoice
-                name="budget-firmness"
-                value={facts.budgetFirmness}
-                words={{
-                  FIXED: "The budget is fixed",
-                  FLEXIBLE: "The budget can stretch",
-                }}
-                onChange={(budgetFirmness) => setFact({ budgetFirmness })}
-              />
-            </Question>
-            <Question asks="How firm are the dates?">
-              <FirmnessChoice
-                name="dates-firmness"
-                value={facts.datesFirmness}
-                words={{
-                  FIXED: "The dates are fixed",
-                  FLEXIBLE: "The dates can move",
-                }}
-                onChange={(datesFirmness) => setFact({ datesFirmness })}
-              />
-            </Question>
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <p className="text-[17px] text-ink/80">
-              I have filled in what I remember. Changing an answer here affects
-              only this trip.
+              Step {step + 1} of {BRIEF_STEPS.length}: {BRIEF_STEPS[step]}
+              {brief.title !== NEW_TRIP_TITLE && ` · ${brief.title}`}
             </p>
-            {brief.style.map((answer) => {
-              const changed = style[answer.topic];
-              return (
-                <Question
-                  key={answer.topic}
-                  asks={answer.asks}
-                  note={
-                    changed || answer.from === "trip"
-                      ? "For this trip."
-                      : answer.from === "profile"
-                        ? `What I remember (${answer.source}).`
-                        : `If you leave this: ${answer.assumes}`
-                  }
-                >
+            {/* Saves first: nothing else on the site edits cities or firmness. */}
+            <button
+              type="button"
+              className={quiet}
+              disabled={busy}
+              onClick={async () => {
+                if (await save()) router.push(`/trips/${brief.tripId}`);
+              }}
+            >
+              Back to the trip
+            </button>
+          </div>
+          <ProgressLine
+            count={BRIEF_STEPS.length}
+            current={step}
+            className="mt-2"
+          />
+          <h1 className={`mt-7 ${pageTitle}`}>{STEPS[step]!.headline}</h1>
+          {STEPS[step]!.intro && (
+            <p className="mt-4 text-[17px] text-pretty text-ink/75">
+              {STEPS[step]!.intro}
+            </p>
+          )}
+
+          <div className={`mt-8 ${readable}`}>
+            {step === 0 && (
+              <div className={paper}>
+                <Question asks="Where are you going?">
+                  <WhereFields
+                    facts={facts}
+                    set={setIn("where")}
+                    problem={problemOf("where")}
+                  />
+                </Question>
+                <Question asks="When?">
+                  <WhenFields
+                    facts={facts}
+                    set={setIn("when")}
+                    problem={problemOf("when")}
+                  />
+                </Question>
+                <Question asks="Who is travelling?">
+                  <WhoFields
+                    facts={facts}
+                    set={setIn("who")}
+                    problem={problemOf("who")}
+                  />
+                </Question>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className={paper}>
+                <TripCommitments
+                  tripId={brief.tripId}
+                  revision={brief.revision}
+                  initial={{
+                    commitments: brief.commitments,
+                    clashes: brief.clashes,
+                  }}
+                  cities={positionedCities(brief.facts.cities)}
+                  readOnly={false}
+                />
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className={paper}>
+                <Question asks="What is this trip for?">
                   <Chips
-                    options={answer.choices}
-                    selected={changed ?? answer.values}
-                    onToggle={(value) =>
-                      setStyle((current) => ({
-                        ...current,
-                        [answer.topic]: toggleStyle(
-                          answer,
-                          current[answer.topic] ?? answer.values,
-                          value,
-                        ),
-                      }))
+                    large
+                    options={[
+                      ...PURPOSES,
+                      // A purpose given elsewhere in the traveller's own words.
+                      ...(facts.purpose && !PURPOSES.includes(facts.purpose)
+                        ? [facts.purpose]
+                        : []),
+                    ].map((purpose) => ({ value: purpose, label: purpose }))}
+                    selected={facts.purpose ? [facts.purpose] : []}
+                    onToggle={(purpose) =>
+                      setFact({
+                        purpose: facts.purpose === purpose ? null : purpose,
+                      })
                     }
                   />
-                  {answer.topic === "food" && (
-                    <p className={`${aside} mt-3`}>
-                      Dietary rules and allergies on your profile hold for every
-                      trip; a trip can add to them.
-                      {brief.allergies.length > 0 &&
-                        ` Allergies I respect: ${brief.allergies.join(", ")}.`}{" "}
-                      <Link href="/profile" className={quiet}>
-                        Open your profile
-                      </Link>
-                    </p>
-                  )}
                 </Question>
-              );
-            })}
-          </>
-        )}
+                <Question
+                  asks="What is the budget?"
+                  note={
+                    budgetFromMemory && remembered
+                      ? `What I remember (${remembered.source}). Change it here and only this trip changes.`
+                      : "Leave it empty and I will leave costs for you to judge."
+                  }
+                >
+                  <BudgetFields facts={facts} set={setFact} />
+                  <FirmnessChoice
+                    name="budget-firmness"
+                    value={facts.budgetFirmness}
+                    words={{
+                      FIXED: "The budget is fixed",
+                      FLEXIBLE: "The budget can stretch",
+                    }}
+                    onChange={(budgetFirmness) => setFact({ budgetFirmness })}
+                  />
+                </Question>
+                <Question asks="How firm are the dates?">
+                  <FirmnessChoice
+                    name="dates-firmness"
+                    value={facts.datesFirmness}
+                    words={{
+                      FIXED: "The dates are fixed",
+                      FLEXIBLE: "The dates can move",
+                    }}
+                    onChange={(datesFirmness) => setFact({ datesFirmness })}
+                  />
+                </Question>
+              </div>
+            )}
 
-        {step === 4 && (
-          <>
-            <div className="space-y-3">
-              {brief.review.map((part) => (
-                <section key={part.step} className={sheet}>
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className={eyebrow}>{part.title}</h2>
-                    <button
-                      type="button"
-                      className={quiet}
-                      onClick={() => go(part.step - 1)}
-                    >
-                      Edit<span className="sr-only"> {part.title}</span>
-                    </button>
+            {step === 3 && (
+              <div className="space-y-5">
+                {styleSheets(brief.style).map((answers) => (
+                  <div key={answers[0].topic} className={paper}>
+                    {answers.map((answer) => {
+                      const leads = answer === brief.style[0];
+                      const changed = style[answer.topic];
+                      return (
+                        <Question
+                          key={answer.topic}
+                          asks={answer.asks}
+                          small={!leads}
+                          note={
+                            changed || answer.from === "trip"
+                              ? "For this trip."
+                              : answer.from === "profile"
+                                ? `What I remember (${answer.source}).`
+                                : `If you leave this: ${answer.assumes}`
+                          }
+                        >
+                          <Chips
+                            large={leads}
+                            options={answer.choices}
+                            selected={changed ?? answer.values}
+                            onToggle={(value) =>
+                              setStyle((current) => ({
+                                ...current,
+                                [answer.topic]: toggleStyle(
+                                  answer,
+                                  current[answer.topic] ?? answer.values,
+                                  value,
+                                ),
+                              }))
+                            }
+                          />
+                          {answer.topic === "food" && (
+                            <p className={`${aside} mt-3`}>
+                              Dietary rules and allergies on your profile hold
+                              for every trip; a trip can add to them.
+                              {brief.allergies.length > 0 &&
+                                ` Allergies I respect: ${brief.allergies.join(", ")}.`}{" "}
+                              <Link href="/profile" className={quiet}>
+                                Open your profile
+                              </Link>
+                            </p>
+                          )}
+                        </Question>
+                      );
+                    })}
                   </div>
-                  <ul className="mt-2 space-y-1 text-[15px]">
-                    {part.lines.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
-            <div>
-              <label htmlFor="brief-said" className={legend}>
-                Anything else I should know?
-              </label>
-              <p className={aside}>
-                I show you how I understood it before I use any of it.
-              </p>
-              <textarea
-                id="brief-said"
-                rows={3}
-                maxLength={600}
-                value={said}
-                onChange={(event) => setSaid(event.target.value)}
-                className={`${field} mt-3 block w-full text-[15px]`}
-              />
-              <button
-                type="button"
-                className={`${buttonSecond} mt-3`}
-                disabled={busy || said.trim() === (brief.said?.text ?? "")}
-                onClick={save}
-              >
-                Show me how you understood it
-              </button>
-
-              {brief.said && (
-                <div data-qa="brief-said" className="mt-5 space-y-4">
-                  {brief.said.understood.length > 0 && (
-                    <div>
-                      <p className={eyebrow}>How I understood it</p>
-                      <ul className="mt-2 space-y-2">
-                        {brief.said.understood.map((item) => (
-                          <li
-                            key={`${item.topic}-${item.value}`}
-                            className={`${sheet} flex flex-wrap items-center justify-between gap-x-4 gap-y-1`}
-                          >
-                            <span className="text-[15px]">
-                              {item.name}: {item.label}
-                            </span>
-                            {item.inUse ? (
-                              <span className="font-sans text-[13px] text-muted">
-                                In use for this trip
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                className={quiet}
-                                disabled={busy}
-                                onClick={() => {
-                                  const answer = brief.style.find(
-                                    (entry) => entry.topic === item.topic,
-                                  );
-                                  if (!answer) return;
-                                  send({
-                                    style: {
-                                      [item.topic]: toggleStyle(
-                                        answer,
-                                        answer.values,
-                                        item.value,
-                                      ),
-                                    },
-                                  });
-                                }}
-                              >
-                                Use this
-                                <span className="sr-only">
-                                  {" "}
-                                  for {item.name}: {item.label}
-                                </span>
-                              </button>
-                            )}
+            {step === 4 && (
+              <>
+                {/* One letter about the trip: where, when and who lead it, the rest follows. */}
+                <div className={`${panel} px-5 sm:px-8`}>
+                  {brief.review.map((part, index) => (
+                    <section
+                      key={part.step}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 border-t border-ink/12 py-6 first:border-t-0 sm:py-7"
+                    >
+                      <h2 className={`${eyebrow} self-center`}>{part.title}</h2>
+                      <button
+                        type="button"
+                        className={quiet}
+                        onClick={() => go(part.step - 1)}
+                      >
+                        Edit<span className="sr-only"> {part.title}</span>
+                      </button>
+                      <ul
+                        className={`col-span-2 mt-1.5 space-y-1.5 [overflow-wrap:anywhere] ${index === 0 ? "text-[17px]" : "text-[15px]"}`}
+                      >
+                        {part.lines.map((line, at) => (
+                          <li key={line} className={lineClass(part.step, at)}>
+                            {line}
                           </li>
                         ))}
                       </ul>
+                    </section>
+                  ))}
+                </div>
+
+                <div className="mt-10">
+                  <label htmlFor="brief-said" className={legend}>
+                    Anything else I should know?
+                  </label>
+                  <p className={aside}>
+                    I show you how I understood it before I use any of it.
+                  </p>
+                  <textarea
+                    id="brief-said"
+                    rows={3}
+                    maxLength={600}
+                    value={said}
+                    onChange={(event) => setSaid(event.target.value)}
+                    className={`${field} mt-3 block w-full text-[15px]`}
+                  />
+                  <button
+                    type="button"
+                    className={`${buttonSecond} mt-3`}
+                    disabled={busy || said.trim() === (brief.said?.text ?? "")}
+                    onClick={save}
+                  >
+                    Show me how you understood it
+                  </button>
+
+                  {brief.said && (
+                    <div data-qa="brief-said" className="mt-5 space-y-4">
+                      {brief.said.understood.length > 0 && (
+                        <div>
+                          <p className={eyebrow}>How I understood it</p>
+                          <ul className="mt-2 space-y-2">
+                            {brief.said.understood.map((item) => (
+                              <li
+                                key={`${item.topic}-${item.value}`}
+                                className={`${sheet} flex flex-wrap items-center justify-between gap-x-4 gap-y-1`}
+                              >
+                                <span className="text-[15px]">
+                                  {item.name}: {item.label}
+                                </span>
+                                {item.inUse ? (
+                                  <span className="font-sans text-[13px] text-muted">
+                                    In use for this trip
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={quiet}
+                                    disabled={busy}
+                                    onClick={() => {
+                                      const answer = brief.style.find(
+                                        (entry) => entry.topic === item.topic,
+                                      );
+                                      if (!answer) return;
+                                      send({
+                                        style: {
+                                          [item.topic]: toggleStyle(
+                                            answer,
+                                            answer.values,
+                                            item.value,
+                                          ),
+                                        },
+                                      });
+                                    }}
+                                  >
+                                    Use this
+                                    <span className="sr-only">
+                                      {" "}
+                                      for {item.name}: {item.label}
+                                    </span>
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {brief.said.unused.length > 0 && (
+                        <div>
+                          <p className={eyebrow}>Kept as you said it</p>
+                          <p className={aside}>
+                            I could not turn this into an answer, so it does not
+                            affect suggestions yet.
+                          </p>
+                          <ul className="mt-2 space-y-1 text-[15px]">
+                            {brief.said.unused.map((sentence) => (
+                              <li key={sentence}>“{sentence}”</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {brief.said.allergies.length > 0 && (
+                        <p className="text-[15px]">
+                          An allergy holds for every trip, so it belongs on your
+                          profile: {brief.said.allergies.join(", ")}.{" "}
+                          <Link href="/profile" className={quiet}>
+                            Add it to your profile
+                          </Link>
+                        </p>
+                      )}
                     </div>
-                  )}
-                  {brief.said.unused.length > 0 && (
-                    <div>
-                      <p className={eyebrow}>Kept as you said it</p>
-                      <p className={aside}>
-                        I could not turn this into an answer, so it does not
-                        affect suggestions yet.
-                      </p>
-                      <ul className="mt-2 space-y-1 text-[15px]">
-                        {brief.said.unused.map((sentence) => (
-                          <li key={sentence}>“{sentence}”</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {brief.said.allergies.length > 0 && (
-                    <p className="text-[15px]">
-                      An allergy holds for every trip, so it belongs on your
-                      profile: {brief.said.allergies.join(", ")}.{" "}
-                      <Link href="/profile" className={quiet}>
-                        Add it to your profile
-                      </Link>
-                    </p>
                   )}
                 </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Below lg the step's main action stays at the foot of the screen;
+            there the wrapper steps aside so the bar can stick in the long column. */}
+        <div className="max-lg:contents lg:mt-8 lg:flex lg:max-w-[640px] lg:items-end lg:justify-between lg:gap-x-5">
+          <div
+            data-foot-bar
+            className="sticky bottom-0 z-10 -mx-5 mt-8 border-t border-ink/12 bg-paper px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-10 md:px-10 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 [@media(height<30rem)]:static"
+          >
+            <p
+              role="status"
+              className={`font-sans text-[15px] not-empty:mb-3 ${failure ? "text-stamp" : "text-ink"}`}
+            >
+              {failure ?? moved}
+            </p>
+            <div className="flex items-center gap-x-5">
+              {step > 0 && (
+                <button
+                  type="button"
+                  className={quietLarge}
+                  disabled={busy}
+                  onClick={() => go(step - 1)}
+                >
+                  Back
+                </button>
               )}
+              <button
+                type="button"
+                className={`${buttonLarge} max-sm:flex-1`}
+                disabled={busy}
+                onClick={step < last ? () => go(step + 1) : buildTrip}
+              >
+                {step < last
+                  ? busy
+                    ? "Saving…"
+                    : "Next"
+                  : busy
+                    ? "Building day 1…"
+                    : "Build my trip"}
+              </button>
             </div>
-          </>
-        )}
+          </div>
+          <button
+            type="button"
+            className={`${quietLarge} shrink-0 max-lg:mt-3`}
+            disabled={busy}
+            onClick={talkInstead}
+          >
+            Talk it through instead
+          </button>
+        </div>
       </div>
 
-      <p
-        role="status"
-        className={`mt-6 min-h-5 font-sans text-[15px] ${failure ? "text-stamp" : "text-ink"}`}
-      >
-        {failure ?? moved}
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
-        {step > 0 && (
-          <button
-            type="button"
-            className={quietLarge}
-            disabled={busy}
-            onClick={() => go(step - 1)}
-          >
-            Back
-          </button>
-        )}
-        {step < last ? (
-          <button
-            type="button"
-            className={buttonLarge}
-            disabled={busy}
-            onClick={() => go(step + 1)}
-          >
-            {busy ? "Saving…" : "Next"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={buttonLarge}
-            disabled={busy}
-            onClick={buildTrip}
-          >
-            {busy ? "Building day 1…" : "Build my trip"}
-          </button>
-        )}
-        <button
-          type="button"
-          className={`${quietLarge} max-sm:w-full sm:ml-auto`}
-          disabled={busy}
-          onClick={talkInstead}
-        >
-          Talk it through instead
-        </button>
+      <div className="hidden lg:block">
+        <div className="sticky top-8">
+          <TripKeepsake tripId={brief.tripId} facts={facts} />
+        </div>
       </div>
     </div>
   );

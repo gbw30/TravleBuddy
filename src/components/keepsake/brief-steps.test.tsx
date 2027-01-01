@@ -5,8 +5,15 @@ import { tasteInUse } from "@/features/memory";
 import type { ProfileEntry } from "@/features/memory/contracts";
 import type { TripDetail, TripFacts } from "@/features/trips/contracts";
 import { briefOf } from "@/use-cases/brief";
+import { step1Problems } from "@/use-cases/brief-view";
 
 import { BriefSteps } from "./brief-steps";
+import {
+  problemField,
+  WhenFields,
+  WhereFields,
+  WhoFields,
+} from "./facts-fields";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -96,6 +103,46 @@ describe("the trip brief on screen", () => {
       expect(html).toContain("Back to the trip</button>");
       expect(html.includes("Only the first step is needed")).toBe(step === 0);
     }
+  });
+
+  it("highlights no word of a headline, and shows progress once, in one row", () => {
+    for (const step of [0, 1, 2, 3, 4]) {
+      const html = at(step);
+      expect(html, `step ${step + 1}`).not.toContain("<em>");
+      expect(html.match(/Step \d of 5/g), `step ${step + 1}`).toHaveLength(1);
+      // A trip with its own name says it here; the default title is no name.
+      expect(html).toContain("· Tokyo in May</p>");
+      expect(at(step, { ...brief, title: "New trip" })).not.toContain(
+        "New trip",
+      );
+    }
+  });
+
+  it("ends each step with one main action, and the keepsake after it", () => {
+    for (const [step, action] of [
+      [0, "Next"],
+      [3, "Next"],
+      [4, "Build my trip"],
+    ] as const) {
+      const html = at(step);
+      const order = [
+        "<h1",
+        `>${action}</button>`,
+        ">Talk it through instead</button>",
+        'data-qa="trip-keepsake"',
+      ].map((part) => html.indexOf(part));
+      expect(order, `step ${step + 1}`).toEqual(
+        [...order].sort((a, b) => a - b),
+      );
+      expect(order[0]).toBeGreaterThan(-1);
+    }
+  });
+
+  it("asks every question of step 4 once, in its order, on three sheets", () => {
+    const html = at(3);
+    const asked = [...html.matchAll(/<legend[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect(asked).toEqual(brief.style.map((answer) => answer.asks));
+    expect(html.match(/rounded-sheet/g)).toHaveLength(3);
   });
 
   it("asks where, when and who in step 1, filled in from the trip", () => {
@@ -203,5 +250,69 @@ describe("the trip brief on screen", () => {
     expect(html).toContain("In use for this trip");
     expect(html).toContain("“Not too many temples”");
     expect(html).toContain("it belongs on your profile: peanuts.");
+  });
+});
+
+describe("the field a problem of step 1 leads to", () => {
+  const stay = (name: string, nights: number | null) => ({
+    city: { ...facts.cities[0].city, name },
+    nights,
+  });
+  const leadsTo = (change: Partial<TripFacts>) => {
+    const draft = { ...facts, ...change };
+    return step1Problems(draft).map((problem) =>
+      problemField(problem.field, draft),
+    );
+  };
+
+  it("is the city without nights, not the first city", () => {
+    expect(
+      leadsTo({ cities: [stay("Rome", 3), stay("Florence", null)] }),
+    ).toEqual(["nights-1"]);
+  });
+
+  it("is the last day when only that is missing, or comes too early", () => {
+    expect(leadsTo({ cities: [stay("Rome", null)], endDate: null })).toEqual([
+      "last-day",
+    ]);
+    expect(leadsTo({ endDate: "2027-05-01" })).toEqual(["last-day"]);
+  });
+
+  it("is the other half of a rough time, or the first day with neither", () => {
+    const noDates = { startDate: null, endDate: null };
+    expect(leadsTo({ ...noDates, lengthNights: 7 })).toEqual(["month"]);
+    expect(leadsTo({ ...noDates, timeOfYear: 6 })).toEqual(["length"]);
+    expect(leadsTo(noDates)).toEqual(["first-day"]);
+  });
+
+  it("is the city search and the adults when those are empty", () => {
+    expect(leadsTo({ cities: [], adults: null })).toEqual(["city", "adults"]);
+  });
+
+  it("has the message as its description, and no other field does", () => {
+    const draft = {
+      ...facts,
+      cities: [stay("Rome", 3), stay("Florence", null)],
+      endDate: null,
+      adults: null,
+    };
+    const set = () => {};
+    for (const [Fields, at] of [
+      [WhereFields, "nights-1"],
+      [WhereFields, "city"],
+      [WhenFields, "last-day"],
+      [WhenFields, "month"],
+      [WhenFields, "length"],
+      [WhoFields, "adults"],
+    ] as const) {
+      const html = renderToStaticMarkup(
+        <Fields facts={draft} set={set} problem={{ text: "Say this.", at }} />,
+      );
+      const described = html.match(/<[^>]*aria-describedby[^>]*>/g) ?? [];
+      expect(described, at).toHaveLength(1);
+      expect(described[0]).toContain(`data-field="${at}"`);
+      const id = described[0]!.match(/aria-describedby="([^"]+)"/)![1];
+      expect(html).toMatch(new RegExp(`<p id="${id}"[^>]*>Say this\\.</p>`));
+    }
   });
 });

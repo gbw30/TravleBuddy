@@ -5,6 +5,7 @@ import { useId, type ComponentProps } from "react";
 import { cityLabel } from "@/features/places/contracts";
 import type { Firmness, TripFacts } from "@/features/trips/contracts";
 import { CURRENCIES } from "@/lib/currency";
+import type { BriefProblem } from "@/use-cases/brief-view";
 
 import { CityPicker } from "./city-picker";
 import { field, fieldControl, fieldLabel, quiet } from "./styles";
@@ -35,6 +36,32 @@ type Fields = {
   set: (change: Partial<TripFacts>) => void;
 };
 
+/** The field a problem of step 1 is about, by its `data-field`. */
+export function problemField(
+  problem: BriefProblem["field"],
+  facts: TripFacts,
+): string {
+  if (problem === "cities") return "city";
+  if (problem === "nights") {
+    return `nights-${facts.cities.findIndex((entry) => entry.nights === null)}`;
+  }
+  if (problem === "who") return "adults";
+  // With a first day, the end is missing or too early.
+  if (facts.startDate) return "last-day";
+  if (facts.lengthNights) return "month";
+  return facts.timeOfYear ? "length" : "first-day";
+}
+
+/** What is wrong in a group of fields, and the `data-field` it is about. */
+export type ShownProblem = { text: string; at: string };
+
+/** Names a field, and ties the group's message to the one it is about. */
+const marks =
+  (problem: ShownProblem | undefined, messageId: string) => (name: string) => ({
+    "data-field": name,
+    "aria-describedby": problem?.at === name ? messageId : undefined,
+  });
+
 /** A native select in the field style, with a chevron that is drawn, not typed. */
 function Select(props: ComponentProps<"select">) {
   return (
@@ -52,9 +79,10 @@ function Select(props: ComponentProps<"select">) {
 }
 
 /** What is wrong with the fields above it, said as soon as it is (TB-QPL-05). */
-export function Problem({ text }: { text?: string }) {
+export function Problem({ id, text }: { id?: string; text?: string }) {
   return (
     <p
+      id={id}
       aria-live="polite"
       className="mt-2 font-sans text-[13px] font-semibold text-stamp empty:hidden"
     >
@@ -100,7 +128,9 @@ export function WhereFields({
   facts,
   set,
   problem,
-}: Fields & { problem?: string }) {
+}: Fields & { problem?: ShownProblem }) {
+  const messageId = useId();
+  const mark = marks(problem, messageId);
   const setCities = (cities: TripFacts["cities"]) => set({ cities });
   function moveCity(index: number, by: -1 | 1) {
     const cities = [...facts.cities];
@@ -130,6 +160,7 @@ export function WhereFields({
               <label className={`${fieldLabel} w-20`}>
                 Nights
                 <input
+                  {...mark(`nights-${index}`)}
                   type="number"
                   min={1}
                   max={90}
@@ -180,10 +211,11 @@ export function WhereFields({
           ))}
         </ol>
       )}
-      <Problem text={problem} />
+      <Problem id={messageId} text={problem?.text} />
       {facts.cities.length < 12 && (
         <div className="mt-4">
           <CityPicker
+            inputProps={mark("city")}
             onPick={(city) =>
               setCities([...facts.cities, { city, nights: null }])
             }
@@ -199,7 +231,9 @@ export function WhenFields({
   facts,
   set,
   problem,
-}: Fields & { problem?: string }) {
+}: Fields & { problem?: ShownProblem }) {
+  const messageId = useId();
+  const mark = marks(problem, messageId);
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -207,6 +241,7 @@ export function WhenFields({
           First day
           <input
             type="date"
+            {...mark("first-day")}
             value={facts.startDate ?? ""}
             onChange={(event) => set({ startDate: event.target.value || null })}
             className={fieldControl}
@@ -216,6 +251,7 @@ export function WhenFields({
           Last day
           <input
             type="date"
+            {...mark("last-day")}
             value={facts.endDate ?? ""}
             min={facts.startDate ?? undefined}
             onChange={(event) => set({ endDate: event.target.value || null })}
@@ -233,6 +269,7 @@ export function WhenFields({
             type="number"
             min={1}
             max={365}
+            {...mark("length")}
             value={facts.lengthNights ?? ""}
             onChange={(event) =>
               set({ lengthNights: whole(event.target.value) })
@@ -243,6 +280,7 @@ export function WhenFields({
         <label className={fieldLabel}>
           Around which month
           <Select
+            {...mark("month")}
             value={facts.timeOfYear ?? ""}
             onChange={(event) => set({ timeOfYear: whole(event.target.value) })}
           >
@@ -255,7 +293,7 @@ export function WhenFields({
           </Select>
         </label>
       </div>
-      <Problem text={problem} />
+      <Problem id={messageId} text={problem?.text} />
     </>
   );
 }
@@ -264,7 +302,9 @@ export function WhoFields({
   facts,
   set,
   problem,
-}: Fields & { problem?: string }) {
+}: Fields & { problem?: ShownProblem }) {
+  const messageId = useId();
+  const mark = marks(problem, messageId);
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -274,6 +314,7 @@ export function WhoFields({
             type="number"
             min={1}
             max={20}
+            {...mark("adults")}
             value={facts.adults ?? ""}
             onChange={(event) => set({ adults: whole(event.target.value) })}
             className={fieldControl}
@@ -291,7 +332,7 @@ export function WhoFields({
           />
         </label>
       </div>
-      <Problem text={problem} />
+      <Problem id={messageId} text={problem?.text} />
     </>
   );
 }

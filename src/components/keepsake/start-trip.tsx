@@ -31,6 +31,7 @@ import {
   stampLabel,
 } from "./styles";
 import { TicketStub } from "./ticket-stub";
+import { BlankPostcard, PostalMarks } from "./trip-keepsake";
 
 /** Where the sample prototype goes instead of saving a trip. */
 export type SampleLinks = { together: string; brief: string; back: string };
@@ -418,22 +419,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
         className="rise relative hidden h-[600px] lg:block"
         style={rise(2)}
       >
-        <svg
-          aria-hidden
-          viewBox="0 0 560 640"
-          fill="none"
-          className="absolute -inset-x-10 -top-5 bottom-0 stroke-terracotta/35"
-        >
-          {[120, 138, 156, 174, 192].map((y) => (
-            <path
-              key={y}
-              d={`M0 ${y}c70-30 140 30 210 0s140-30 210 0 140 30 210 0`}
-            />
-          ))}
-          <circle cx="470" cy="150" r="62" />
-          <circle cx="470" cy="150" r="54" />
-          <path d="M20 600C140 470 300 440 520 520" strokeDasharray="3 7" />
-        </svg>
+        <PostalMarks />
         <div className="absolute top-2 left-14 w-[330px] rotate-[2.5deg] rounded-photo bg-card p-2.5 shadow-print">
           {/* eslint-disable-next-line @next/next/no-img-element -- static sample photos */}
           <img
@@ -451,20 +437,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
         >
           <Stamp label="PAR AVION" spoken="" />
         </span>
-        <div
-          aria-hidden
-          className="absolute bottom-6 left-0 w-[300px] -rotate-[4deg] rounded-photo bg-stamp-paper px-6 pt-6 pb-8 shadow-print"
-        >
-          <span className="absolute top-[18px] right-[18px] grid h-[62px] w-[52px] place-items-center rounded-photo border-[1.5px] border-dashed border-ink/30 text-center font-mono text-[11px] leading-snug text-muted">
-            PLACE STAMP HERE
-          </span>
-          <p className="font-serif text-[28px] leading-[1.12] italic">
-            Your next trip
-            <br />
-            starts here.
-          </p>
-          <span className="mt-4 block h-7 w-[62%] border-y border-ink/10 bg-[linear-gradient(var(--color-row-edge),var(--color-row-edge))] bg-[length:100%_1px] bg-center bg-no-repeat" />
-        </div>
+        <BlankPostcard className="absolute bottom-6 left-0 w-[300px] -rotate-[4deg]" />
       </aside>
     </div>
   );

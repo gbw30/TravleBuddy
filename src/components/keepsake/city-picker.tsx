@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 
 import { cityLabel, type City } from "@/features/places/contracts";
 import { callApi } from "@/lib/trip-api";
@@ -11,7 +11,13 @@ import { buttonSecond, field } from "./styles";
  * Finds a city by name. It searches when asked, never while typing: the
  * lookup service does not allow search-as-you-type (ADR-009).
  */
-export function CityPicker({ onPick }: { onPick: (city: City) => void }) {
+export function CityPicker({
+  onPick,
+  inputProps,
+}: {
+  onPick: (city: City) => void;
+  inputProps?: ComponentProps<"input">;
+}) {
   const [text, setText] = useState("");
   const [found, setFound] = useState<City[] | null>(null);
   const [status, setStatus] = useState("");
@@ -46,6 +52,7 @@ export function CityPicker({ onPick }: { onPick: (city: City) => void }) {
         <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
           Add a city
           <input
+            {...inputProps}
             value={text}
             maxLength={80}
             onChange={(event) => setText(event.target.value)}
