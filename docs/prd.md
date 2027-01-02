@@ -49,6 +49,8 @@ The app has four areas, in the manner of a social app:
 
 On a wide screen these sit in a top or side bar. On a phone they sit in a bottom bar. **(builder's call)**
 
+**Questions and answers.** One page says in short answers how the site behaves: what counts as the traveller's own choice, what happens to bookings, what the site remembers, whether the places are real. A visitor reaches it from the landing page and the sign-in page, a traveller from the foot of every page. An answer says only what is true of the product today. (Developer, 2027-01-02.)
+
 ## 4. Home
 
 - Lists the traveller's trips as cards: destination, dates, a picture, and a state of **planning**, **upcoming** or **past**.
@@ -345,6 +347,7 @@ Two limits on what this can promise:
 ### 12.4 How it learns
 
 - Something the traveller states about themselves in general ("I'm vegetarian") is added at once, after a one-tap confirmation.
+- A choice is a place the traveller found or entered, or a suggestion they picked. A place a Quick plan chose is not one, even after the traveller moves it. (Developer, 2027-01-02.)
 - Tastes shown through choices and discards are recorded on the trip profile. When the same pattern shows across two or more ordinary trips, it is added to the personal profile, or its sureness rises.
 - A trip counts toward learning once its plan is marked as finished.
 - A trip the traveller has marked as different, with a reason such as a honeymoon, teaches the personal profile nothing through behaviour. A general statement made during such a trip ("I'm vegetarian") is still added.

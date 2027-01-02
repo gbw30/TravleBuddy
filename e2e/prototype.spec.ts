@@ -404,12 +404,12 @@ test.describe("prototype walkthrough", () => {
 
 // The pages anyone can open without signing in.
 test.describe("public pages", () => {
-  test("fit a phone and have no serious accessibility violations", async ({
-    page,
-  }) => {
-    // Sections rise in one after another; axe must not read them half faded.
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const route of ["/", "/login"]) {
+  for (const route of ["/", "/login", "/questions"]) {
+    test(`${route} fits a phone and has no serious accessibility violations`, async ({
+      page,
+    }) => {
+      // Sections rise in one after another; axe must not read them half faded.
+      await page.emulateMedia({ reducedMotion: "reduce" });
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 700 });
         await page.goto(route);
@@ -423,8 +423,8 @@ test.describe("public pages", () => {
         .filter((v) => v.impact === "serious" || v.impact === "critical")
         .map((v) => `${route}: ${v.id} (${v.nodes.length})`);
       expect(serious).toEqual([]);
-    }
-  });
+    });
+  }
 
   test("the landing page's samples work by keyboard", async ({ page }) => {
     await page.goto("/");

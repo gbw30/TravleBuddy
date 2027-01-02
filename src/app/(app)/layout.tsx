@@ -1,9 +1,10 @@
 import type { Viewport } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/auth-buttons";
 import { KeepsakeNav } from "@/components/keepsake/keepsake-nav";
-import { navOnPhoto, skyBar } from "@/components/keepsake/styles";
+import { navOnPhoto, quiet, skyBar } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
 
 export const viewport: Viewport = skyBar;
@@ -29,6 +30,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       </header>
       <div className="mx-auto max-w-[1240px] px-5 pb-24 md:px-10">
         {children}
+        <footer className="mt-12 border-t border-ink/12 pt-3">
+          <Link href="/questions" className={quiet}>
+            Questions and answers
+          </Link>
+        </footer>
       </div>
     </div>
   );

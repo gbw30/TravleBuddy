@@ -2651,6 +2651,7 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
     },
     { name: "Brief", path: `/trips/${data.quick}/brief` },
     { name: "Profile", path: "/profile" },
+    { name: "Questions", path: "/questions" },
     {
       name: "Asking when",
       path: `/trips/${data.askingWhen}`,

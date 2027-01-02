@@ -9,6 +9,7 @@ import { PhotoCredit } from "@/components/keepsake/photo-credit";
 import {
   buttonLarge,
   headlineCard,
+  quiet,
   quietLarge,
   skyBar,
 } from "@/components/keepsake/styles";
@@ -149,9 +150,14 @@ export default async function LoginPage({
             )}
           </section>
         </div>
-        <p className="mt-5 text-xs text-muted min-[701px]:mt-[26px]">
-          Photo: <PhotoCredit photo={photo.photo} />, via Wikimedia Commons
-        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 text-xs text-muted min-[701px]:mt-[26px]">
+          <p>
+            Photo: <PhotoCredit photo={photo.photo} />, via Wikimedia Commons
+          </p>
+          <Link href="/questions" className={quiet}>
+            Questions and answers
+          </Link>
+        </div>
       </div>
     </main>
   );

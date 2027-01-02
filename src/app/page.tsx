@@ -193,6 +193,13 @@ export default async function Landing() {
       >
         <Wordmark href="/" />
         <nav aria-label="Main" className={styles.nav}>
+          {/* On a phone there is no room beside the others: it is in the footer, and on the sign-in page. */}
+          <Link
+            href="/questions"
+            className={`${navLink} ${styles.navLink} max-md:hidden`}
+          >
+            Questions
+          </Link>
           <Link
             href="/prototype"
             prefetch={false}
@@ -490,6 +497,14 @@ export default async function Landing() {
       </main>
 
       <footer className={styles.footer}>
+        <p className="mb-4 text-[15px]">
+          <Link
+            href="/questions"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Questions and answers
+          </Link>
+        </p>
         <p>Photographs, via Wikimedia Commons, resized and cropped:</p>
         <ul>
           {credits.map(([subject, photo]) => (
