@@ -26,7 +26,7 @@ import {
   calendarOf,
   dayIds,
   fliesInto,
-  daysBetween,
+  isJourney,
   isOn,
   mayBeOn,
   staysOf,
@@ -46,7 +46,7 @@ import {
   type PlanView,
   type SlotKind,
 } from "./contracts";
-import { offsetAt, ticketMinutes } from "./local-time";
+import { offsetAt, ticketLength, ticketMinutes } from "./local-time";
 
 // Lays a plan out from the traveller's choices and the trip's facts, and
 // checks it against the rules of PRD 9.3. Pure: no clock, no randomness, no
@@ -172,6 +172,8 @@ type Fixed = {
   commitment: CommitmentDto;
   start: number;
   end: number;
+  /** How long it lasts when it ends on a later day; null when that isn't known. */
+  length?: number | null;
   /** Set on a step laid inside a window of the day, not at a set time. `to` null: open-ended. */
   window?: { shape: TimeShape; from: number; to: number | null };
 };
@@ -238,26 +240,47 @@ export const morningStayOf = (
   city: City,
 ) => stayForNight(commitments, addDays(date, -1), city);
 
-/**
- * Whether a ticket has the traveller on board all day: it left before `date`
- * and lands after it. Two days by the clock or more is no journey but a rail
- * pass, or a return trip typed as one ticket; it takes no day, and neither
- * does a ticket with no time.
- */
+/** Whether a ticket has the traveller on board all day: it left before `date` and lands after it. */
 const aboardAllDay = (c: CommitmentDto, date: string) =>
-  c.kind === "TRANSPORT" &&
   c.date !== null &&
   c.endDate !== null &&
-  c.startTime !== null &&
   c.date < date &&
   date < c.endDate &&
-  daysBetween(c.date, c.endDate) * 24 * 60 +
-    toMinutes(c.endTime ?? "00:00") -
-    toMinutes(c.startTime) <
-    2 * 24 * 60;
+  isJourney(c);
+
+/** Whether something decided starts before the trip's first day and ends on it or later. */
+const startsBefore = (c: CommitmentDto, first: string) =>
+  c.date !== null && c.date < first && (c.endDate ?? c.date) >= first;
+
+/** Why something that starts before the trip and ends after it is on no day. */
+const aroundTrip = ({ kind }: CommitmentDto) =>
+  kind === "STAY"
+    ? "It starts before the trip and ends after it, so no day has its check-in or check-out. Its nights count as booked."
+    : "It starts before the trip and ends after it. Check its dates.";
+
+/**
+ * Minutes from the start of a booking to its end on a later day, by the clock
+ * of the city it is in. Null when its end has no time.
+ */
+function lengthToLaterDay(
+  c: CommitmentDto,
+  timeZone: string | null,
+): number | null {
+  const zone = timeZone ?? "UTC";
+  const length = ticketLength({
+    ...c,
+    originZone: zone,
+    destinationZone: zone,
+  });
+  return length !== null && length > 0 ? length : null;
+}
 
 /** When a commitment with a time starts and ends on one day. */
-function fixedOn(commitment: CommitmentDto, date: string): Fixed | null {
+function fixedOn(
+  commitment: CommitmentDto,
+  date: string,
+  timeZone: string | null,
+): Fixed | null {
   // A ticket that left on an earlier day shows where it lands. So does one
   // into the first city that leaves, by the calendar, after it lands.
   if (
@@ -304,7 +327,14 @@ function fixedOn(commitment: CommitmentDto, date: string): Fixed | null {
           : sameDay
             ? start + 60
             : DAY_END;
-  return { commitment, start, end };
+  return {
+    commitment,
+    start,
+    end,
+    ...(sameDay || isTicket || commitment.kind === "STAY"
+      ? {}
+      : { length: lengthToLaterDay(commitment, timeZone) }),
+  };
 }
 
 export function buildPlanView(
@@ -331,6 +361,7 @@ export function buildPlanView(
     first,
     context.facts.startDate && context.facts.endDate,
     context.commitments,
+    context.facts.lengthNights,
   );
   const ids = dayIds(calendar);
 
@@ -346,6 +377,15 @@ export function buildPlanView(
         commitmentId: commitment.id,
         title: commitment.title,
         reason: "Its date is outside the trip's days.",
+      });
+    } else if (
+      startsBefore(commitment, first) &&
+      commitment.endDate! > lastDate
+    ) {
+      unplaced.push({
+        commitmentId: commitment.id,
+        title: commitment.title,
+        reason: aroundTrip(commitment),
       });
     }
   }
@@ -431,7 +471,18 @@ export function buildPlanView(
     const timed = here.filter((c) =>
       startsTrip(c) ? on.first : !notLeftYet(c, on),
     );
-    const fixed = timed.flatMap((c) => fixedOn(c, date) ?? []);
+    const fixed = timed.flatMap(
+      (c) => fixedOn(c, date, morningCity.timeZone) ?? [],
+    );
+    // What started before the trip and ends today, at a time not given. With
+    // no times at all only a stay or a ticket is a note: the rest gets a slot.
+    const endsSometime = here.filter(
+      (c) =>
+        startsBefore(c, first) &&
+        c.endDate === date &&
+        !c.endTime &&
+        (c.startTime || c.kind === "STAY" || c.kind === "TRANSPORT"),
+    );
     // Neither has a day cut by a flight over the date line whose time isn't known.
     const aboard = here.find((c) => aboardAllDay(c, date));
     const noTime =
@@ -670,6 +721,7 @@ export function buildPlanView(
       // A window in a city the traveller does not reach today has no time today.
       notes: [
         ...landsSometime,
+        ...endsSometime,
         ...(stayIn === -1
           ? fixed
               .filter((f) => f.window && f.window.shape !== "BEFORE")
@@ -694,12 +746,12 @@ export function buildPlanView(
   for (const commitment of context.commitments) {
     if (commitment.startTime || windowOf(commitment)) continue;
     if (startsTrip(commitment)) continue;
+    // What started before the trip is on the day it ends.
+    const before = startsBefore(commitment, first);
+    const date = before ? commitment.endDate : commitment.date;
     if (unplaced.some((u) => u.commitmentId === commitment.id)) continue;
     const dated = drafts
-      .filter(
-        (draft) =>
-          draft.date === commitment.date && mayBeOn(draft.on, commitment),
-      )
+      .filter((draft) => draft.date === date && mayBeOn(draft.on, commitment))
       // On a date lived twice: the day in the city it is in, or assumed in, first.
       .sort(
         (a, b) =>
@@ -707,7 +759,7 @@ export function buildPlanView(
       );
     if (commitment.kind === "STAY" || commitment.kind === "TRANSPORT") {
       // A stay or a ticket with no time takes no part of the day.
-      (dated[0] ?? drafts[0]).notes.push(commitment);
+      if (!before) (dated[0] ?? drafts[0]).notes.push(commitment);
       continue;
     }
     const candidates = commitment.date ? dated : drafts;
@@ -856,7 +908,10 @@ export function buildPlanView(
         type: "commitment",
         commitmentId: commitment.id,
         commitmentKind: commitment.kind,
-        title: commitment.title,
+        title:
+          commitment.kind === "STAY" && startsBefore(commitment, first)
+            ? `Check out of ${commitment.title}`
+            : commitment.title,
         start: null,
         minutes: null,
         slotId: null,
@@ -982,7 +1037,7 @@ export function buildPlanView(
         return;
       }
       if ("fixed" in step) {
-        const { commitment, start, end } = step.fixed;
+        const { commitment, start, end, length } = step.fixed;
         // A ticket seen on its departure day; one landing today is a point.
         const ticketBound =
           commitment.kind === "TRANSPORT" && commitment.date === draft.date;
@@ -1003,7 +1058,11 @@ export function buildPlanView(
               }
             : {}),
           start: toClock(start),
-          minutes: ticketBound ? ticketMinutes(commitment) : end - start,
+          minutes: ticketBound
+            ? ticketMinutes(commitment)
+            : length !== undefined
+              ? length
+              : end - start,
           slotId: null,
           ticket:
             ticketBound && commitment.transport

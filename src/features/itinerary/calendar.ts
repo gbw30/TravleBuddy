@@ -319,6 +319,20 @@ function spanOn(
   };
 }
 
+/**
+ * Whether a ticket is one journey. Two days by the clock or more is a rail
+ * pass, or a return trip typed as one ticket; nor is a ticket with no time.
+ */
+export const isJourney = (c: CommitmentDto) =>
+  c.kind === "TRANSPORT" &&
+  c.date !== null &&
+  c.endDate !== null &&
+  c.startTime !== null &&
+  daysBetween(c.date, c.endDate) * 24 * 60 +
+    toMinutes(c.endTime ?? "00:00") -
+    toMinutes(c.startTime) <
+    2 * 24 * 60;
+
 /** How many times the trip changes city on a day when a ticket leaves. */
 const ticketed = (days: CalendarDay[], commitments: CommitmentDto[]) =>
   days.filter(
@@ -328,20 +342,96 @@ const ticketed = (days: CalendarDay[], commitments: CommitmentDto[]) =>
   ).length;
 
 /**
+ * Of two ways to lay out a trip with no end date, the second a night or more
+ * longer, the one its tickets and stays bear out. No day is added after the
+ * ticket out of the last city. Then come the changes of city on a day a ticket
+ * leaves, that last ticket, the last check-out, and the trip's own length.
+ */
+function withoutEnd(
+  shared: CalendarDay[],
+  aboard: CalendarDay[],
+  commitments: CommitmentDto[],
+  whole: boolean,
+): CalendarDay[] {
+  const [early, late] = [shared, aboard].map((days) => days.at(-1)!.date);
+  const city = aboard.at(-1)!.evening;
+  const changes = aboard.filter((day) => !sameCity(day.morning, day.evening));
+  const tickets = commitments.filter((c) => c.kind === "TRANSPORT" && c.date);
+  const into = tickets.filter((c) => endsAt(c, city, "destination"));
+  const onward = (c: CommitmentDto) =>
+    changes.some((day) => connects(c, day.morning, day.evening));
+  // Out of the city for good: a day trip comes back.
+  const out = tickets.findLast(
+    (c) =>
+      endsAt(c, city, "origin") &&
+      !onward(c) &&
+      !into.some((back) => back.date! >= c.date! && !onward(back)),
+  );
+  // One that doesn't say that it leaves from there ("Flight to Lisbon", "KIX
+  // to LHR") counts on the last day only, after the last change of city.
+  const unnamed = (days: CalendarDay[], date: string) =>
+    date > days.findLast((day) => !sameCity(day.morning, day.evening))!.date &&
+    tickets.some(
+      (c) =>
+        c.date === date &&
+        !into.includes(c) &&
+        (c.transport
+          ? [null, city.timeZone].includes(c.transport.originZone)
+          : !endsAt(c, city, "origin")),
+    );
+  const leavesLate = unnamed(aboard, late);
+  if (out ? out.date! < late : unnamed(shared, early) && !leavesLate)
+    return shared;
+  const more = ticketed(aboard, commitments) - ticketed(shared, commitments);
+  if (more !== 0) return more > 0 ? aboard : shared;
+  if (out?.date === late || leavesLate) return aboard;
+  const checkOut = commitments
+    .flatMap((c) => (c.kind === "STAY" && c.endDate ? [c.endDate] : []))
+    .sort()
+    .at(-1);
+  if (checkOut === early) return shared;
+  return whole && checkOut !== late ? shared : aboard;
+}
+
+/**
  * The days of a trip, from its first. The facts may share the nights over the
  * dates of the trip, or count those slept: one more for a flight back over the
  * date line, and from tickets none for a night on board. The trip's end date
  * tells which. Where the two cancel out, so that more than one way ends on it,
  * the tickets do: the way with the most changes of city on a day one leaves.
+ * Without an end date a night on board is added where nothing speaks against
+ * it (`withoutEnd`).
  */
 export function calendarOf(
   stays: Stay[],
   first: string,
   end: string | null,
   commitments: CommitmentDto[],
+  lengthNights: number | null = null,
 ): CalendarDay[] {
   const shared = walk(stays, first, commitments);
-  if (!end) return shared;
+  if (!end) {
+    // A pass is no night on board beside a ticket that gets there the same day.
+    const byDay = commitments.filter(
+      (c) =>
+        c.kind === "TRANSPORT" &&
+        (c.endDate ?? c.date) === c.date &&
+        stays.some(
+          ({ city }, at) => at > 0 && connects(c, stays[at - 1].city, city),
+        ),
+    );
+    const journeys = commitments.filter(
+      (c) => isJourney(c) && !byDay.some((day) => day.date === c.date),
+    );
+    const aboard = walk(stays, first, journeys, { aboard: true });
+    // With a flight back over the date line the nights are read as counted.
+    if ([...shared, ...aboard].some((day) => day.into)) return shared;
+    if (shared.length === aboard.length) return shared;
+    const whole =
+      lengthNights !== null &&
+      shared[shared.length - 1].date === addDays(first, lengthNights);
+    return withoutEnd(shared, aboard, commitments, whole);
+  }
   const [best = shared, ...others] = [
     shared,
     walk(stays, first, commitments, { slept: true }),

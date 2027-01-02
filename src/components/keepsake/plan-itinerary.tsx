@@ -183,7 +183,7 @@ const hours = (minutes: number) =>
     ? `${minutes} min`
     : `${Math.round((minutes / 60) * 2) / 2} h`.replace(".5", "½");
 
-/** A stretch of free time, to the minute: "1 h 15 min". */
+/** A length that is known, or a stretch of free time, to the minute: "1 h 15 min". */
 const span = (minutes: number) =>
   [
     minutes >= 60 && `${Math.floor(minutes / 60)} h`,
@@ -394,7 +394,7 @@ export function PlanItinerary({
                               entry.ticket.arrives &&
                                 `arrives ${entry.ticket.arrivesOn ? `${shortDayLabel(entry.ticket.arrivesOn)} ` : ""}${entry.ticket.arrives} ${entry.ticket.to} time`,
                               entry.minutes
-                                ? hours(entry.minutes)
+                                ? span(entry.minutes)
                                 : "length unknown",
                             ]
                               .filter(Boolean)
@@ -403,7 +403,7 @@ export function PlanItinerary({
                               kindWord[entry.commitmentKind],
                               entry.start
                                 ? entry.minutes
-                                  ? hours(entry.minutes)
+                                  ? span(entry.minutes)
                                   : null
                                 : "time to be set, I plan around it",
                             ]

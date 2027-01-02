@@ -294,6 +294,35 @@ describe("PlanItinerary", () => {
     expect(render(false, flight(1620, "2026-07-11"))).toContain(
       "arrives Sat 11 Jul 13:00 Rome time, 27 h",
     );
+    // To the minute: a length worked out from a ticket is not rounded.
+    expect(render(false, flight(140))).toContain("Rome time, 2 h 20 min");
+    expect(render(false, flight(610))).toContain("Rome time, 10 h 10 min");
+  });
+
+  it("gives a booking its length to the minute, and none when it isn't known", () => {
+    const booking = (minutes: number | null): PlanView => ({
+      ...view,
+      days: [
+        {
+          ...view.days[0],
+          entries: [
+            {
+              type: "commitment",
+              city: "Tokyo",
+              commitmentId: "b",
+              commitmentKind: "RESERVATION",
+              title: "Club",
+              start: "22:30",
+              minutes,
+              slotId: null,
+              ticket: null,
+            },
+          ],
+        },
+      ],
+    });
+    expect(render(false, booking(140))).toContain("Reservation, 2 h 20 min");
+    expect(render(false, booking(null))).toMatch(/Reservation</);
   });
 
   it("shows a place with its estimated travel and visit length, its flag, and its controls", () => {
