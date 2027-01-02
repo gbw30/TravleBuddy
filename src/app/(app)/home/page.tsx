@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CityCover, coverFor } from "@/components/keepsake/city-cover";
+import { FirstTrip } from "@/components/keepsake/first-trip";
 import {
   dateRange,
   longDayLabel,
@@ -15,7 +16,6 @@ import {
   cardTitle,
   eyebrow,
   headlineCard,
-  pageTitle,
   quiet,
   quietLarge,
   sectionTitle,
@@ -23,6 +23,7 @@ import {
 import { TicketStub } from "@/components/keepsake/ticket-stub";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
 import { TripPhoto, tripPhoto } from "@/components/keepsake/trip-photo";
+import { usesSamplePlaces } from "@/features/places";
 import { getTrip, listTrips } from "@/features/trips";
 import {
   NEW_TRIP_TITLE,
@@ -152,19 +153,10 @@ export default async function HomePage() {
   if (!current) {
     return (
       <main>
-        <section className="py-16 md:py-24">
-          <p className={eyebrow}>Welcome</p>
-          <h1 className={`mt-4 max-w-[13ch] ${pageTitle}`}>
-            Where to <em>first?</em>
-          </h1>
-          <p className="mt-5 max-w-[30rem] text-lg text-ink/80 md:text-xl">
-            You have no trips yet. Start one with the tickets you already hold,
-            or with nothing booked at all.
-          </p>
-          <Link href="/trips/new" className={`${buttonLarge} mt-8`}>
-            New trip
-          </Link>
-        </section>
+        <FirstTrip
+          hasArchived={archived.length > 0}
+          samplePlaces={usesSamplePlaces()}
+        />
         <ArchivedTrips trips={archived} />
       </main>
     );

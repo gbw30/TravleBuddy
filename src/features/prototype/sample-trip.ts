@@ -465,6 +465,7 @@ add(
 
 export const sampleTrip: SampleTrip = {
   title: "Three slow days in Tokyo",
+  startDate: "2027-05-10",
   days: [
     { day: 1, city: "Tokyo", date: "Mon 10 May" },
     { day: 2, city: "Tokyo", date: "Tue 11 May" },

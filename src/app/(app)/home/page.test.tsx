@@ -5,6 +5,8 @@ import HomePage from "./page";
 
 const mocks = vi.hoisted(() => ({ listTrips: vi.fn(), getTrip: vi.fn() }));
 vi.mock("@/features/trips", () => mocks);
+const places = vi.hoisted(() => ({ usesSamplePlaces: vi.fn(() => true) }));
+vi.mock("@/features/places", () => places);
 vi.mock("@/lib/authorization", () => ({ requireUser: async () => "user" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
@@ -33,6 +35,45 @@ describe("Home wording", () => {
     expect(html).toMatch(/href="\/trips\/b">Lisbon<\/a>/);
     // The title stays the rename field's value only; no visible "New trip".
     expect(html).not.toMatch(/>New trip[.<]/);
+  });
+});
+
+describe("Home without a trip", () => {
+  const draft = {
+    ...trip("x", []),
+    missingFacts: ["where", "when", "who", "budget"],
+  };
+  const home = async (trips: unknown[]) => {
+    mocks.listTrips.mockResolvedValue(trips);
+    return renderToStaticMarkup(await HomePage());
+  };
+
+  it("shows the sample day and calls for the first trip, twice", async () => {
+    const html = await home([]);
+    expect(html).toContain('data-qa="sample-day"');
+    expect(
+      html.match(/href="\/trips\/new">Plan your first trip<\/a>/g),
+    ).toHaveLength(2);
+  });
+
+  it("does not call it the first trip when others are archived", async () => {
+    const html = await home([{ ...trip("a", ["Lisbon"]), archived: true }]);
+    expect(html.match(/>Plan a trip<\/a>/g)).toHaveLength(2);
+    expect(html).not.toContain("first trip");
+    expect(html).toContain("Archived trips (1)");
+  });
+
+  it("warns about sample places only while the site uses them", async () => {
+    const warning = "For now the places are samples";
+    expect(await home([])).toContain(warning);
+    places.usesSamplePlaces.mockReturnValueOnce(false);
+    expect(await home([])).not.toContain(warning);
+  });
+
+  it("leaves someone with only an empty draft where they were", async () => {
+    const html = await home([draft]);
+    expect(html).not.toContain('data-qa="sample-day"');
+    expect(html).toContain("Your next trip is waiting on");
   });
 });
 

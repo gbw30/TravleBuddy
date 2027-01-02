@@ -56,7 +56,7 @@ On a wide screen these sit in a top or side bar. On a phone they sit in a bottom
 - A trip that is still being planned shows how far along it is and opens where the traveller left off.
 - A clear **New trip** button.
 - The trip being planned leads the page, ahead of the other trips. Trips started and left empty are folded away as drafts.
-- With no started trip yet, Home shows a welcome, the New trip button and what a started trip looks like, labelled as a sample, so that a new traveller wants to start one. (Developer, 2026-12-26.)
+- With no trip yet, Home shows what the traveller's own trip can look like, to give them confidence and a better idea of what they are getting into: one day of the sample trip, labelled as a sample, with its booked ticket, its open parts and three suggested places; short answers to likely doubts; and one call, **Plan your first trip**, at the top and again at the end. (Developer, 2027-01-01.)
 - A traveller can rename, archive and delete a trip. Delete asks for confirmation.
 
 ## 5. Starting a trip

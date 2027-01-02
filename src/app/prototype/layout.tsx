@@ -20,8 +20,9 @@ export default function PrototypeLayout({ children }: { children: ReactNode }) {
       >
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 px-5 py-1 md:px-10">
           <p>A sample trip. Nothing here is saved.</p>
+          {/* Sign-in sends whoever is signed in on to Home. */}
           <Link href="/login" className={quiet}>
-            Sign in to plan your own
+            Plan your own trip
           </Link>
         </div>
       </div>

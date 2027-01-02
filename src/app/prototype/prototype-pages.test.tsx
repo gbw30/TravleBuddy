@@ -38,7 +38,7 @@ describe("prototype pages", () => {
     const html = renderToStaticMarkup(PrototypeLayout({ children: null }));
     expect(html).toContain('role="note"');
     expect(html).toContain("A sample trip. Nothing here is saved.");
-    expect(html).toMatch(/href="\/login"[^>]*>Sign in to plan your own</);
+    expect(html).toMatch(/href="\/login"[^>]*>Plan your own trip</);
     expect(html).toContain('href="/prototype/new"');
     expect(html).not.toContain("Discover");
   });

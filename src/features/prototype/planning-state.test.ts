@@ -37,6 +37,7 @@ const place = (id: string): SamplePlace => ({
 const ids = ["hotel", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
 const t: SampleTrip = {
   title: "Fixture",
+  startDate: "2027-05-10",
   days: [{ day: 1, city: "Tokyo", date: "Mon 10 May" }],
   slots: [
     { id: "a", day: 1, start: "09:00", label: "Hotel", travelIn: null },

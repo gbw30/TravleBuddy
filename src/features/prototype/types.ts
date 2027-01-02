@@ -32,6 +32,8 @@ export type Commitment = {
 
 export type SampleTrip = {
   title: string;
+  /** The date of day 1, for a page that needs the year. */
+  startDate: string;
   days: { day: number; city: string; date: string }[];
   /** In time order across the trip. */
   slots: Slot[];

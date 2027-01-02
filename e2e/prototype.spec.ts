@@ -348,7 +348,7 @@ test.describe("prototype walkthrough", () => {
         "A sample trip. Nothing here is saved.",
       );
       const signIn = page.getByRole("link", {
-        name: "Sign in to plan your own",
+        name: "Plan your own trip",
       });
       await expect(signIn).toHaveAttribute("href", "/login");
       expect((await signIn.boundingBox())!.height).toBeGreaterThanOrEqual(24);
