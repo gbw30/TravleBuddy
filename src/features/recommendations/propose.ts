@@ -5,6 +5,7 @@ import {
 } from "@/features/itinerary/contracts";
 import {
   distanceKm,
+  isMealKind,
   isOpenFor,
   kindLabel,
   legOf,
@@ -175,11 +176,7 @@ function rank(input: ProposeInput): Ranked[] {
       // the traveller's dietary rules (TB-MEM-05).
       const rules = isMeal(slot.kind) ? (taste.food ?? []) : [];
       if (rules.some((rule) => place.servesNot.includes(rule))) return [];
-      // A traveller's own place has no listing to confirm a diet.
-      const dietConfirmed =
-        place.origin !== "USER" &&
-        rules.length > 0 &&
-        rules.every((rule) => place.serves.includes(rule));
+      const dietConfirmed = confirmsDiet(place, rules);
 
       const point =
         place.latitude === null || place.longitude === null
@@ -257,22 +254,26 @@ const words = (items: string[]) =>
     ? items.join(" and ")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
-/**
- * What about the traveller the place rests on (TB-RSN-02). It comes from a
- * factor that ranked the place when one applies; otherwise it says plainly
- * what the traveller has or has not told, with what the place adds.
- */
-function travellerSentence(ranked: Ranked, input: ProposeInput): Sentence {
-  const { place, travel } = ranked;
-  const { history, taste } = input;
-  const meal = isMeal(input.slot.kind);
+/** The traveller's hard limits on a place to eat, in the form the ranking has them. */
+export type HardLimits = Pick<CardTaste, "food" | "allergies" | "limitEntries">;
 
-  // A hard limit is always named on a place to eat. A listing can confirm a
-  // dietary rule; nothing can confirm an allergy, and no card says a place
-  // is safe for one (PRD 12.2, TB-MEM-05).
-  const rules = meal ? (taste.food ?? []) : [];
-  const allergies = meal ? (taste.allergies ?? []) : [];
-  const limits = taste.limitEntries ?? {};
+/** Whether the listing says it serves every rule. A traveller's own place has no listing. */
+const confirmsDiet = (place: PlaceDto, rules: string[]) =>
+  place.origin !== "USER" &&
+  rules.length > 0 &&
+  rules.every((rule) => place.serves.includes(rule));
+
+/**
+ * What is known of a place to eat against the traveller's hard limits; null
+ * when they have none. A listing can confirm a dietary rule; nothing can
+ * confirm an allergy, and no card says a place is safe for one (PRD 12.2,
+ * TB-MEM-05).
+ */
+function limitSentence(place: PlaceDto, given: HardLimits): Sentence | null {
+  const rules = given.food ?? [];
+  const allergies = given.allergies ?? [];
+  const limits = given.limitEntries ?? {};
+  const confirmed = confirmsDiet(place, rules);
   const ruleFact = fromTraveller(
     "rules",
     words(rules),
@@ -292,7 +293,7 @@ function travellerSentence(ranked: Ranked, input: ProposeInput): Sentence {
   const listedFact = () =>
     fromPlace("listed", words(listedWords(place, rules)), place, "diet:*");
   if (rules.length > 0 && allergies.length > 0) {
-    return ranked.dietConfirmed
+    return confirmed
       ? isSample(place)
         ? fixedSentence(
             "diet-allergy-confirmed-sample",
@@ -311,7 +312,7 @@ function travellerSentence(ranked: Ranked, input: ProposeInput): Sentence {
         );
   }
   if (rules.length > 0) {
-    return ranked.dietConfirmed
+    return confirmed
       ? isSample(place)
         ? fixedSentence(
             "diet-confirmed-sample",
@@ -323,11 +324,18 @@ function travellerSentence(ranked: Ranked, input: ProposeInput): Sentence {
             "You eat {rules} food, and its listing says it has {listed} options.",
             [ruleFact, listedFact()],
           )
-      : fixedSentence(
-          "diet-unconfirmed",
-          "You eat {rules} food, and the place data does not say whether this place serves it, so check with the venue.",
-          [ruleFact],
-        );
+      : rules.some((rule) => place.servesNot.includes(rule))
+        ? // Never suggested, but it can be found by name or picked before the rule.
+          fixedSentence(
+            "diet-not-confirmed",
+            "You eat {rules} food, and the place data does not confirm that this place serves it, so check with the venue.",
+            [ruleFact],
+          )
+        : fixedSentence(
+            "diet-unconfirmed",
+            "You eat {rules} food, and the place data does not say whether this place serves it, so check with the venue.",
+            [ruleFact],
+          );
   }
   if (allergies.length > 0) {
     return fixedSentence(
@@ -336,6 +344,22 @@ function travellerSentence(ranked: Ranked, input: ProposeInput): Sentence {
       [allergyFact],
     );
   }
+  return null;
+}
+
+/**
+ * What about the traveller the place rests on (TB-RSN-02). It comes from a
+ * factor that ranked the place when one applies; otherwise it says plainly
+ * what the traveller has or has not told, with what the place adds.
+ */
+function travellerSentence(ranked: Ranked, input: ProposeInput): Sentence {
+  const { place, travel } = ranked;
+  const { history, taste } = input;
+  const meal = isMeal(input.slot.kind);
+
+  // A hard limit is always named on a place to eat.
+  const limit = meal ? limitSentence(place, taste) : null;
+  if (limit) return limit;
   // A memory from another trip names that trip (TB-MEM-06).
   const recalled = (
     trip: string | undefined,
@@ -528,7 +552,7 @@ const doubtShown = (place: PlaceDto): string | null =>
     ? "These hours may be out of date. Check before you go."
     : place.hoursDoubt;
 
-/** A place as a card, with a reason. Used for proposals and for places already chosen. */
+/** A place as a card, with a reason. */
 export function toCard(
   place: PlaceDto,
   cityName: string,
@@ -571,14 +595,46 @@ export function toCard(
 }
 
 /** The traveller's hard limits a place to eat's listing cannot confirm. */
-function unconfirmedFor(ranked: Ranked, input: ProposeInput): string[] {
-  if (!isMeal(input.slot.kind)) return [];
+function unconfirmedOf(place: PlaceDto, limits: HardLimits): string[] {
   return [
-    ...(input.taste.food ?? []).filter(
-      (rule) => !ranked.place.serves.includes(rule),
-    ),
-    ...(input.taste.allergies ?? []).map((item) => `${item} allergy`),
+    ...(limits.food ?? []).filter((rule) => !confirmsDiet(place, [rule])),
+    ...(limits.allergies ?? []).map((item) => `${item} allergy`),
   ];
+}
+
+/**
+ * Somewhere the traveller may eat. Bars and markets are never suggested for a
+ * meal, but the traveller can put one there.
+ */
+export const mayEatAt = (kind: PlaceKind) =>
+  isMealKind(kind) || kind === "bar" || kind === "market";
+
+/**
+ * A card for a place the traveller found, saved or has in the plan. On a place
+ * to eat it says what is known against their limits as they are now, as a
+ * suggestion does (TB-MEM-05). `eating` is whether it counts as one.
+ */
+export function toOwnCard(
+  place: PlaceDto,
+  cityName: string,
+  reason: string,
+  limits: HardLimits,
+  eating: boolean,
+  travel: CardDto["travel"] = null,
+): CardDto {
+  const note = eating ? limitSentence(place, limits) : null;
+  if (!note) return toCard(place, cityName, reason, travel);
+  const ruleNote = fillAll([note]);
+  return {
+    ...toCard(
+      place,
+      cityName,
+      `${reason} ${ruleNote}`,
+      travel,
+      unconfirmedOf(place, limits),
+    ),
+    ruleNote,
+  };
 }
 
 /**
@@ -613,7 +669,7 @@ export function proposeCards(
         input.cityName,
         fillAll(sentences[ranked.place.id]),
         ranked.travel ? legOf(ranked.travel) : null,
-        unconfirmedFor(ranked, input),
+        isMeal(input.slot.kind) ? unconfirmedOf(ranked.place, input.taste) : [],
       ),
     ),
     short: best.length < 3,

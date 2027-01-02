@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   runTripAction: vi.fn(),
   findEditable: vi.fn(),
   findPlacesByName: vi.fn(),
+  addOwnPlace: vi.fn(),
   wordingMode: vi.fn(),
   modelCall: vi.fn(),
   readWordings: vi.fn(),
@@ -93,7 +94,7 @@ vi.mock("@/features/places", () => ({
       : null,
   gatherSights: mocks.gatherSights,
   gatherFoodNear: vi.fn(),
-  addOwnPlace: vi.fn(),
+  addOwnPlace: mocks.addOwnPlace,
   findPlacesByName: mocks.findPlacesByName,
   usesSamplePlaces: mocks.usesSamplePlaces,
   removeOwnPlace: mocks.removeOwnPlace,
@@ -130,6 +131,7 @@ vi.mock("./trip-action", () => ({
 }));
 
 import {
+  addTripPlace,
   findTripPlaces,
   loadPlan,
   removeTripPlace,
@@ -1403,6 +1405,182 @@ describe("what the plan says of its chosen places", () => {
     expect(plan?.proposal?.slotId).toBe(slot);
     expect(plan?.proposal?.cards[0].travel).toBeNull();
     expect(plan?.proposal?.cards[0].reason).toMatch(/^It fits your afternoon/);
+  });
+});
+
+describe("a place to eat against the traveller's rules (TB-MEM-05, TB-TRU-05)", () => {
+  const limit = (topic: string, value: string) => ({
+    id: `${topic}-${value}`,
+    topic,
+    value,
+    sureness: "always",
+    source: { type: "told" },
+  });
+  const rules = (...entries: ReturnType<typeof limit>[]) =>
+    mocks.readProfile.mockResolvedValue({ entries });
+  const shellfish = limit("allergies", "shellfish");
+  const vegetarian = limit("dietary_rules", "vegetarian");
+  const ALLERGY =
+    "You have a shellfish allergy, and place data cannot tell whether a place is safe for it, so check with the venue.";
+  const pick = (placeId: string) => ({ placeId, minutes: null });
+  const planWith = (over: Partial<PlanState>, places: PlaceDto[]) => {
+    mocks.readPlanState.mockResolvedValue({
+      state: state(over),
+      canUndo: false,
+    });
+    mocks.getPlaces.mockResolvedValue(places);
+  };
+  const find = async (place: PlaceDto) => {
+    mocks.findPlacesByName.mockResolvedValue({ status: "ok", places: [place] });
+    const result = await findTripPlaces("user-1", "trip-1", "d1-lunch", "soba");
+    if (result.status !== "ok") throw new Error(result.status);
+    return result.cards[0];
+  };
+
+  it("marks a place found by name, and says to check with the venue", async () => {
+    rules(shellfish);
+    const card = await find(food[0]);
+    expect(card.essentials).toBe(
+      "Restaurant · not confirmed: shellfish allergy",
+    );
+    expect(card.unconfirmed).toEqual(["shellfish allergy"]);
+    expect(card.ruleNote).toBe(ALLERGY);
+  });
+
+  it("marks a place on the shelf", async () => {
+    rules(shellfish);
+    planWith({ shelf: [{ placeId: "f1", reason: null }] }, [food[0]]);
+    const card = (await load())!.chosen.f1;
+    expect(card.unconfirmed).toEqual(["shellfish allergy"]);
+    expect(card.reason).toBe(`You saved this for later. ${ALLERGY}`);
+  });
+
+  it("marks a place already in the plan, by the rules as they are at each read", async () => {
+    planWith({ picks: { "d1-lunch": pick("f1") } }, [food[0]]);
+    const before = (await load())!.chosen.f1;
+    expect(before.unconfirmed).toBeUndefined();
+    expect(before.reason).toBe("This is in your plan for day 1.");
+
+    rules(shellfish);
+    // A rule given for this trip alone counts as well.
+    mocks.readTripTaste.mockResolvedValue({
+      food: { values: ["vegan"], source: "told" },
+    });
+    const card = (await load())!.chosen.f1;
+    expect(card.unconfirmed).toEqual(["vegan", "shellfish allergy"]);
+    expect(card.essentials).toContain(
+      "not confirmed: vegan, shellfish allergy",
+    );
+    expect(card.reason).toBe(
+      "This is in your plan for day 1. You eat vegan food and have a shellfish allergy, and the place data confirms neither, so check with the venue.",
+    );
+    // Worked out at each read, never kept: only who chose it is on record.
+    const kept = mocks.recordWordings.mock.calls
+      .flatMap(([, , rows]) => rows)
+      .filter((row) => row.subject === "card:d1-lunch:f1");
+    expect(kept.length).toBeGreaterThan(0);
+    for (const row of kept) {
+      expect(JSON.stringify(row)).not.toMatch(/shellfish|vegan/);
+    }
+
+    rules();
+    mocks.readTripTaste.mockResolvedValue({});
+    expect((await load())!.chosen.f1.unconfirmed).toBeUndefined();
+  });
+
+  it("has no mark when the listing confirms the rule, and still names it", async () => {
+    rules(vegetarian);
+    const green = { ...food[0], serves: ["vegetarian"] };
+    planWith({ picks: { "d1-lunch": pick("f1") } }, [green]);
+    for (const card of [(await load())!.chosen.f1, await find(green)]) {
+      expect(card.unconfirmed).toBeUndefined();
+      expect(card.essentials).not.toContain("not confirmed");
+      expect(card.ruleNote).toBe(
+        "You eat vegetarian food, and the sample data says it serves it.",
+      );
+      expect(card.reason).toContain(card.ruleNote);
+    }
+  });
+
+  it("says nothing of food on a place that is not for eating", async () => {
+    rules(vegetarian, shellfish);
+    planWith({ picks: { "d1-morning": pick("s1") } }, [sights[0]]);
+    for (const card of [(await load())!.chosen.s1, await find(sights[0])]) {
+      expect(card.unconfirmed).toBeUndefined();
+      expect(card.ruleNote).toBeUndefined();
+      expect(card.reason).not.toMatch(/vegetarian|allergy/);
+    }
+  });
+
+  it("marks a market that stands in a meal slot, is found or is on the shelf, and not one among the sights", async () => {
+    rules(shellfish);
+    const market = place("m1", "market", "Nishiki Market");
+    planWith({ picks: { "d1-lunch": pick("m1") } }, [market]);
+    const lunch = (await load())!.chosen.m1;
+    expect(lunch.unconfirmed).toEqual(["shellfish allergy"]);
+    expect(lunch.reason).toBe(`This is in your plan for day 1. ${ALLERGY}`);
+    expect((await find(market)).unconfirmed).toEqual(["shellfish allergy"]);
+    planWith({ shelf: [{ placeId: "m1", reason: null }] }, [market]);
+    expect((await load())!.chosen.m1.unconfirmed).toEqual([
+      "shellfish allergy",
+    ]);
+
+    planWith({ picks: { "d1-morning": pick("m1") } }, [market]);
+    expect((await load())!.chosen.m1.unconfirmed).toBeUndefined();
+  });
+
+  it("never offers a shelved place whose listing breaks a rule for a meal", async () => {
+    rules(vegetarian);
+    const shelf = [
+      { placeId: "f1", reason: null },
+      { placeId: "f2", reason: null },
+    ];
+    const grill = { ...food[0], servesNot: ["vegetarian"] };
+    planWith({ shelf: shelf.slice(0, 1) }, [grill]);
+    expect((await load("d1-lunch"))!.shelfOffer).toBeNull();
+    // The next one that fits is offered instead.
+    planWith({ shelf }, [grill, food[1]]);
+    expect((await load("d1-lunch"))!.shelfOffer?.placeId).toBe("f2");
+  });
+
+  it("saves no place by hand when the rules can't be read, and reads them once", async () => {
+    const add = () =>
+      addTripPlace("user-1", "trip-1", "d1-lunch", {
+        name: "Soba House",
+        kind: "restaurant",
+      });
+    mocks.addOwnPlace.mockResolvedValue({ ...food[0], origin: "USER" });
+    await add();
+    expect(mocks.readProfile).toHaveBeenCalledTimes(1);
+    expect(mocks.readTripTaste).toHaveBeenCalledTimes(1);
+
+    mocks.addOwnPlace.mockClear();
+    mocks.readProfile.mockRejectedValue(new Error("down"));
+    await expect(add()).rejects.toThrow("down");
+    expect(mocks.addOwnPlace).not.toHaveBeenCalled();
+  });
+
+  it("marks a place the traveller added by hand", async () => {
+    rules(vegetarian);
+    mocks.addOwnPlace.mockResolvedValue({ ...food[0], origin: "USER" });
+    const card = await addTripPlace("user-1", "trip-1", "d1-lunch", {
+      name: "Soba House",
+      kind: "restaurant",
+    });
+    expect(card?.unconfirmed).toEqual(["vegetarian"]);
+    expect(card?.ruleNote).toContain("so check with the venue.");
+  });
+
+  it("never says the data is silent when the listing breaks the rule", async () => {
+    rules(vegetarian);
+    planWith({ picks: { "d1-lunch": pick("f1") } }, [
+      { ...food[0], servesNot: ["vegetarian"] },
+    ]);
+    const card = (await load())!.chosen.f1;
+    expect(card.unconfirmed).toEqual(["vegetarian"]);
+    expect(card.ruleNote).toBe(
+      "You eat vegetarian food, and the place data does not confirm that this place serves it, so check with the venue.",
+    );
   });
 });
 

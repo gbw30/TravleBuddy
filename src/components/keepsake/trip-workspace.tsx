@@ -15,6 +15,7 @@ import { PACES, type PlanAction } from "@/features/itinerary/contracts";
 import { PLACE_KINDS, kindLabel } from "@/features/places/contracts";
 import {
   discardReason,
+  unconfirmedWords,
   type CardDto,
 } from "@/features/recommendations/contracts";
 import { callApi, changeTrip, patiently } from "@/lib/trip-api";
@@ -56,6 +57,22 @@ import {
   sectionTitle,
 } from "./styles";
 import { essentialFacts, type CardPlace } from "./types";
+
+/** What the list of places found by name says of one, under its name. */
+export function FoundFacts({ card }: { card: CardDto }) {
+  return (
+    <>
+      <span className="block font-sans text-[13px] text-muted">
+        {[...essentialFacts(card), card.address].filter(Boolean).join(". ")}
+      </span>
+      {card.ruleNote && (
+        <span className="block font-sans text-[13px] text-muted">
+          {card.ruleNote}
+        </span>
+      )}
+    </>
+  );
+}
 
 /** A card's data in the shape the postcard draws. Unknown facts stay null. */
 function toCardPlace(
@@ -718,7 +735,10 @@ export function TripWorkspace({
                         <div data-qa="shelf-offer">
                           <AgentMessage>
                             {plan.shelfOffer.name} is on your shelf and fits
-                            this slot.
+                            this slot.{" "}
+                            {unconfirmedWords(
+                              plan.chosen[plan.shelfOffer.placeId]?.unconfirmed,
+                            )}
                           </AgentMessage>
                           <button
                             type="button"
@@ -896,11 +916,7 @@ export function TripWorkspace({
                                   <span className="block font-serif text-[19px] leading-tight">
                                     {card.name}
                                   </span>
-                                  <span className="block font-sans text-[13px] text-muted">
-                                    {[...essentialFacts(card), card.address]
-                                      .filter(Boolean)
-                                      .join(". ")}
-                                  </span>
+                                  <FoundFacts card={card} />
                                 </span>
                                 <button
                                   type="button"
@@ -972,6 +988,8 @@ export function TripWorkspace({
                             {
                               ...toCardPlace(plan.chosen[item.placeId]),
                               shelfReason: item.reason,
+                              unconfirmed:
+                                plan.chosen[item.placeId].unconfirmed,
                             },
                           ]
                         : [],

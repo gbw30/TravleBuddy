@@ -50,11 +50,26 @@ export type CardDto = {
    * no card ever says a place is safe for an allergy. Absent or empty: none.
    */
   unconfirmed?: string[];
+  /**
+   * What is known of the place against those limits, in a sentence. On a place
+   * to eat the traveller found or chose; a suggestion has it in its reason.
+   */
+  ruleNote?: string;
   /** Where to check the place for oneself. Null for a sample place. */
   links: PlaceLinks | null;
   /** A quiet line under the hours when they may not be true. */
   hoursDoubt: string | null;
 };
+
+/** The mark of a place to eat in words, where its card has no room for more. Null without one. */
+export function unconfirmedWords(unconfirmed: string[] = []): string | null {
+  if (unconfirmed.length === 0) return null;
+  const limits =
+    unconfirmed.length === 1
+      ? unconfirmed[0]
+      : `${unconfirmed.slice(0, -1).join(", ")} and ${unconfirmed.at(-1)}`;
+  return `Not confirmed for ${limits}. Check with the venue.`;
+}
 
 /** The proposal for one slot. */
 export type CardSet = {

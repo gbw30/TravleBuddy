@@ -1451,6 +1451,53 @@ async function keyboardActions(
   return rows;
 }
 
+/** An allergy told after a place to eat was picked shows on its row, in words, at 320 px. */
+async function ruleOnRow(page: Page, call: Call, data: Data): Promise<Row> {
+  const problems: string[] = [];
+  const told = (
+    await call("post", "/profile/entries", { text: "Allergic to shellfish" })
+  ).json.profile.entries.find(
+    (entry: { topic: string }) => entry.topic === "allergies",
+  );
+  try {
+    const plan: PlanSnapshot = (await call("get", `/trips/${data.kyoto}/plan`))
+      .json.plan;
+    const meal = plan.view.days
+      .flatMap((day) => day.entries)
+      .find((entry) => entry.type === "place" && isMeal(entry.kind));
+    if (meal?.type !== "place") {
+      problems.push("the plan has no meal picked");
+    } else {
+      await page.setViewportSize(NARROW);
+      await open(page, `/trips/${data.kyoto}`);
+      await page.locator("[data-qa='itinerary-toggle']").click();
+      await unfoldDays(page);
+      const said = page
+        .locator(`[data-slot="${meal.slotId}"]`)
+        .getByText(/Not confirmed for .*allergy\. Check with the venue\./);
+      if (!(await said.isVisible())) {
+        problems.push("the row does not say the allergy is not confirmed");
+      }
+      const found = await page.evaluate(scanWidth);
+      if (found.scroll > found.width + 1) {
+        problems.push(
+          `the page is ${found.scroll} px wide: ${found.wide.join(", ")}`,
+        );
+      }
+    }
+  } finally {
+    await page.setViewportSize(DESKTOP);
+    if (told) await call("delete", `/profile/entries/${told.id}`);
+  }
+  return row(
+    "Trip",
+    "An allergy told after a place to eat was picked is on its row in the itinerary, at 320 px",
+    "TB-MEM-05",
+    problems,
+    "the row says in words that it is not confirmed; no sideways scrolling",
+  );
+}
+
 // ---- The trips the screens show ----
 
 async function setUp(call: Call): Promise<Data> {
@@ -2500,6 +2547,8 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   rows.push(...(await dragMove(desktop.page, admin, data)));
   rows.push(...(await checkItYourself(desktop.page, admin, data)));
   rows.push(...(await stayAddress(desktop.page, admin, data)));
+  // After the stay, whose check fills a day, meals included.
+  rows.push(await ruleOnRow(desktop.page, admin, data));
   rows.push(...(await drawerWalk(desktop.page, admin, data)));
 
   const phone = await (await context({ viewport: PHONE })).newPage();

@@ -7,7 +7,7 @@ import type { PlanSnapshot } from "@/use-cases/plan-snapshot";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
-import { onNewPage, TripWorkspace } from "./trip-workspace";
+import { FoundFacts, onNewPage, TripWorkspace } from "./trip-workspace";
 
 const card = (placeId: string, name: string): CardDto => ({
   placeId,
@@ -172,6 +172,55 @@ describe("an empty shelf", () => {
     expect(html).not.toContain("Nothing saved yet");
     expect(html.indexOf("Pace of the days")).toBeGreaterThan(
       html.indexOf('id="itinerary-sheet"'),
+    );
+  });
+});
+
+describe("a place to eat under the traveller's rules (TB-MEM-05)", () => {
+  const note =
+    "You have a shellfish allergy, and place data cannot tell whether a place is safe for it, so check with the venue.";
+  const soba: CardDto = {
+    ...card("f1", "Soba House"),
+    kind: "restaurant",
+    essentials: "Restaurant · not confirmed: shellfish allergy",
+    address: "1 Ueno",
+    unconfirmed: ["shellfish allergy"],
+    ruleNote: note,
+  };
+
+  it("found by name, names the rule and says to check with the venue", () => {
+    const html = renderToStaticMarkup(<FoundFacts card={soba} />);
+    expect(html).toContain(
+      "Restaurant. Not confirmed: shellfish allergy. 1 Ueno",
+    );
+    expect(html).toContain(note);
+    // Nothing to say: no empty line.
+    expect(
+      renderToStaticMarkup(<FoundFacts card={card("s1", "Senso-ji")} />),
+    ).toBe(
+      '<span class="block font-sans text-[13px] text-muted">Museum</span>',
+    );
+  });
+
+  it("offered from the shelf, says what is not confirmed", () => {
+    const html = show({
+      ...plan("d1-morning", []),
+      chosen: { f1: soba },
+      shelfOffer: { placeId: "f1", name: "Soba House", slotId: "d1-morning" },
+    });
+    expect(html).toMatch(
+      /this slot\. Not confirmed for shellfish allergy\. Check with the venue\./,
+    );
+  });
+
+  it("on the shelf, carries its mark there", () => {
+    const html = show({
+      ...plan("d1-morning", []),
+      view: { ...view, shelf: [{ placeId: "f1", reason: null }] },
+      chosen: { f1: soba },
+    });
+    expect(html).toContain(
+      "Not confirmed for shellfish allergy. Check with the venue.",
     );
   });
 });

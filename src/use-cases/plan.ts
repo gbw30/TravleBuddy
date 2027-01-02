@@ -64,6 +64,7 @@ import {
   type TravelMeans,
 } from "@/features/places/contracts";
 import {
+  mayEatAt,
   OWN_SEARCH,
   proposeCards,
   readCardRecord,
@@ -72,10 +73,11 @@ import {
   recordCard,
   recordDiscards,
   recordPresented,
-  toCard,
+  toOwnCard,
   whoChose,
   type CardHistory,
   type CardTaste,
+  type HardLimits,
   type WhoChose,
 } from "@/features/recommendations";
 import {
@@ -239,6 +241,23 @@ function focusSlot(
 /** The trip's taste in the form the ranking understands (TB-RSN-02). */
 export type Limits = ReturnType<typeof limitsInUse>;
 
+/** The hard limits in force on a trip: the remembered ones, and those told for it (TB-MEM-05). */
+const limitsFor = (
+  personal: RememberedEntry[],
+  said: Awaited<ReturnType<typeof readTripTaste>>,
+): Limits =>
+  limitsInUse(personal, said.food?.source === "told" ? said.food.values : []);
+
+const hardLimits = (limits: Limits) =>
+  ({
+    food: limits.dietaryRules,
+    allergies: limits.allergies,
+    limitEntries: {
+      food: limits.entryIds.dietaryRules,
+      allergies: limits.entryIds.allergies,
+    },
+  }) satisfies HardLimits;
+
 function cardTaste(taste: TasteInUse, limits: Limits): CardTaste {
   // The trip a remembered value was learned from, so a reason can name it (TB-MEM-06).
   const entryOf = (entries: RememberedEntry[] = [], value?: string) =>
@@ -266,10 +285,9 @@ function cardTaste(taste: TasteInUse, limits: Limits): CardTaste {
       atmosphere === "lively" || atmosphere === "quiet" ? atmosphere : null,
     onFoot: taste.getting_around?.values[0] === "walk",
     means: meansOf(taste),
-    // The dietary rules are hard limits: those remembered always apply,
-    // with any given for this trip (TB-MEM-05).
+    ...hardLimits(limits),
+    // Null while the food question is open.
     food: taste.food ? limits.dietaryRules : null,
-    allergies: limits.allergies,
     rememberedFrom: {
       atmosphere: tripOf(taste.atmosphere?.entries),
       onFoot: tripOf(taste.getting_around?.entries),
@@ -277,10 +295,6 @@ function cardTaste(taste: TasteInUse, limits: Limits): CardTaste {
     rememberedEntry: {
       atmosphere: entryOf(taste.atmosphere?.entries)?.id,
       onFoot: entryOf(taste.getting_around?.entries)?.id,
-    },
-    limitEntries: {
-      food: limits.entryIds.dietaryRules,
-      allergies: limits.entryIds.allergies,
     },
   };
 }
@@ -706,6 +720,8 @@ async function chosenCards(
   trip: TripDetail,
   /** Who chose the place in each filled slot. */
   who: Record<string, WhoChose>,
+  /** The traveller's limits as they are now: what a card says of them is never kept. */
+  limits: HardLimits,
   options: Words,
 ): Promise<Record<string, CardDto>> {
   const cityName = (key: string) =>
@@ -725,16 +741,6 @@ async function chosenCards(
           { day: day.day, entry },
         ]);
   for (const [placeId, chosen] of rows) {
-    const place = places[placeId];
-    const legs = new Set(
-      chosen.map(({ entry }) => JSON.stringify(entry.travelIn)),
-    );
-    cards[placeId] = toCard(
-      place,
-      cityName(place.cityKey),
-      "",
-      legs.size === 1 ? chosen[0].entry.travelIn : null,
-    );
     // One sentence for each way it was chosen, with its days.
     const sentences = WAYS_CHOSEN.flatMap(([way, text]) => {
       const mine = chosen.filter(({ entry }) => who[entry.slotId] === way);
@@ -763,14 +769,32 @@ async function chosenCards(
     ids.map((id) => words[id]),
     options,
   );
-  ids.forEach((id, i) => (cards[id] = { ...cards[id], reason: shown[i] }));
+  ids.forEach((id, i) => {
+    const entries = rows.get(id)!.map(({ entry }) => entry);
+    const legs = entries.map((entry) => entry.travelIn);
+    const { kind } = places[id];
+    cards[id] = toOwnCard(
+      places[id],
+      cityName(places[id].cityKey),
+      shown[i],
+      limits,
+      // A market counts only where it stands for a meal.
+      entries.some((entry) => isMeal(entry.kind)) ||
+        (kind !== "market" && mayEatAt(kind)),
+      new Set(legs.map((leg) => JSON.stringify(leg))).size === 1
+        ? legs[0]
+        : null,
+    );
+  });
   for (const item of view.shelf) {
     const place = places[item.placeId];
     if (!place) continue;
-    cards[place.id] = toCard(
+    cards[place.id] = toOwnCard(
       place,
       cityName(place.cityKey),
       item.reason ?? "You saved this for later.",
+      limits,
+      mayEatAt(place.kind),
     );
   }
   return cards;
@@ -780,10 +804,12 @@ async function chosenCards(
 export async function planDays(
   userId: string,
   trip: TripDetail,
+  /** Passed by a caller that has already read it. */
+  read?: TasteInUse,
 ): Promise<PlanDay[]> {
   const [saved, taste] = await Promise.all([
     readPlanState(db, trip.id),
-    tasteOf(userId, trip.id),
+    read ?? tasteOf(userId, trip.id),
   ]);
   const state = startingState(saved, trip, taste);
   return buildPlanView(state, await contextFor(trip, state, userId, [], taste))
@@ -910,10 +936,7 @@ async function readPlan(
   const view = buildPlanView(state, context);
   const focus = trip.archived ? null : focusSlot(view, wanted);
   const progress = view.days.length > 0 ? saved.build : null;
-  const limits = limitsInUse(
-    personal,
-    said.food?.source === "told" ? said.food.values : [],
-  );
+  const limits = limitsFor(personal, said);
   const holding = focus !== null && waitsForFood(focus);
   const proposing = focus !== null && !holding;
   const words: Words = { word, known, deadline };
@@ -921,7 +944,7 @@ async function readPlan(
   // message, the report) each make their own model call, so they are read
   // together: the read waits for the slowest, not their sum.
   const [chosen, proposal, build] = await Promise.all([
-    chosenCards(view, context.places, trip, who, words),
+    chosenCards(view, context.places, trip, who, hardLimits(limits), words),
     proposing
       ? proposalFor(
           trip,
@@ -962,7 +985,7 @@ async function readPlan(
     proposal,
     holding: holding ? "food" : null,
     shelfOffer: proposing
-      ? shelfOffer(view, context.places, focus.entry)
+      ? shelfOffer(view, context.places, focus.entry, limits.dietaryRules)
       : null,
     canUndo: saved.canUndo,
     build,
@@ -991,6 +1014,8 @@ function shelfOffer(
   view: PlanView,
   places: Record<string, PlaceDto>,
   entry: SlotEntry,
+  /** A place whose listing breaks one is never offered for a meal (TB-MEM-05). */
+  rules: string[],
 ): PlanSnapshot["shelfOffer"] {
   if (entry.type !== "open") return null;
   const place = view.shelf
@@ -999,7 +1024,11 @@ function shelfOffer(
       (place) =>
         place &&
         place.cityKey === entry.cityKey &&
-        kindSuitsSlot(place.kind, entry.kind),
+        kindSuitsSlot(place.kind, entry.kind) &&
+        !(
+          isMeal(entry.kind) &&
+          rules.some((rule) => place.servesNot.includes(rule))
+        ),
     );
   return place
     ? { placeId: place.id, name: place.name, slotId: entry.slotId }
@@ -1117,25 +1146,32 @@ export async function runPlanAction(input: {
   });
 }
 
-/** The city a slot is in, or the trip's first city when no slot is named. */
-async function cityFor(
+/**
+ * The city a slot is in, or the trip's first city when no slot is named, with
+ * the traveller's hard limits as they are now: what a card outside a plan's
+ * read needs.
+ */
+async function cityAndLimits(
   userId: string,
   tripId: string,
   slotId: string | undefined,
-): Promise<City | null> {
+): Promise<{ city: City; limits: HardLimits } | null> {
   const trip = await getTrip(userId, tripId);
   if (!trip) return null;
+  const [{ entries }, said] = await Promise.all([
+    readProfile(db, userId),
+    readTripTaste(db, tripId),
+  ]);
   // The days alone: a full read would record proposals nobody is shown here.
-  const entry = (await planDays(userId, trip))
+  const entry = (await planDays(userId, trip, tasteInUse(entries, said)))
     .flatMap((day) => day.entries)
     .filter(isSlot)
     .find((e) => e.slotId === slotId);
   const cities = trip.facts.cities.map(({ city }) => city);
-  return (
+  const city =
     cities.find((city) => entry && cityKeyOf(city) === entry.cityKey) ??
-    cities[0] ??
-    null
-  );
+    cities[0];
+  return city ? { city, limits: hardLimits(limitsFor(entries, said)) } : null;
 }
 
 /**
@@ -1171,15 +1207,22 @@ export async function findTripPlaces(
   text: string,
   deadline?: Deadline,
 ): Promise<PlaceSearch> {
-  const city = await cityFor(userId, tripId, slotId);
-  if (!city) return { status: "not_found" };
+  const at = await cityAndLimits(userId, tripId, slotId);
+  if (!at) return { status: "not_found" };
+  const { city, limits } = at;
   const found = await findPlacesByName(city, text, deadline);
   if (found.status !== "ok") return found;
   await recordFound(tripId, found.places);
   return {
     status: "ok",
     cards: found.places.map((place) =>
-      toCard(place, city.name, "You searched for this place by name."),
+      toOwnCard(
+        place,
+        city.name,
+        "You searched for this place by name.",
+        limits,
+        mayEatAt(place.kind),
+      ),
     ),
   };
 }
@@ -1191,11 +1234,20 @@ export async function addTripPlace(
   slotId: string | undefined,
   input: { name: string; kind: PlaceKind },
 ): Promise<CardDto | null> {
-  const city = await cityFor(userId, tripId, slotId);
-  if (!city) return null;
+  // The limits come first: a failed read after the place is saved would have
+  // a retry add it twice.
+  const at = await cityAndLimits(userId, tripId, slotId);
+  if (!at) return null;
+  const { city, limits } = at;
   const place = await addOwnPlace(userId, city, input);
   await recordFound(tripId, [place]);
-  return toCard(place, city.name, "You added this place yourself.");
+  return toOwnCard(
+    place,
+    city.name,
+    "You added this place yourself.",
+    limits,
+    mayEatAt(place.kind),
+  );
 }
 
 type OtherTrip = { id: string; title: string };

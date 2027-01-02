@@ -13,11 +13,14 @@ export {
 export { OWN_SEARCH, whoChose, type WhoChose } from "./who-chose";
 export {
   INTEREST_KINDS,
+  mayEatAt,
   noHistory,
   noTaste,
   proposeCards,
   toCard,
+  toOwnCard,
   type CardHistory,
   type CardTaste,
+  type HardLimits,
   type ProposeInput,
 } from "./propose";

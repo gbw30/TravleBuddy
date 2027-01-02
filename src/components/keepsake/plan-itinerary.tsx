@@ -9,7 +9,10 @@ import {
 } from "@/features/itinerary/contracts";
 import { kindLabel, walkWords } from "@/features/places/contracts";
 import { windowWords } from "@/features/trips/contracts";
-import type { CardDto } from "@/features/recommendations/contracts";
+import {
+  unconfirmedWords,
+  type CardDto,
+} from "@/features/recommendations/contracts";
 
 import type { ReactNode } from "react";
 
@@ -533,15 +536,16 @@ export function PlanItinerary({
                     title={card?.name ?? "A place"}
                     variant="item"
                     flag={
-                      entry.flags.length > 0
-                        ? entry.flags
-                            .map((flag) =>
-                              [flag.message, flag.fix]
-                                .filter(Boolean)
-                                .join(" "),
-                            )
-                            .join(" ")
-                        : null
+                      // The rules not confirmed come last; Details says why.
+                      [
+                        ...entry.flags.flatMap(({ message, fix }) => [
+                          message,
+                          fix,
+                        ]),
+                        unconfirmedWords(card?.unconfirmed),
+                      ]
+                        .filter(Boolean)
+                        .join(" ") || null
                     }
                   >
                     <RowTools name={card?.name ?? "this place"}>

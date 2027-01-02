@@ -238,6 +238,43 @@ describe("PlanItinerary", () => {
     }
   });
 
+  it("says in words, under the place, which rule is not confirmed (TB-MEM-05)", () => {
+    const row = (unconfirmed: string[] | undefined, flagged: boolean) =>
+      renderToStaticMarkup(
+        <PlanItinerary
+          view={{
+            ...view,
+            days: view.days.map((day) => ({
+              ...day,
+              entries: day.entries.map((entry) =>
+                entry.type === "place" && !flagged
+                  ? { ...entry, flags: [] }
+                  : entry,
+              ),
+            })),
+          }}
+          chosen={{
+            p1: {
+              ...card("p1", "Soba House"),
+              kind: "restaurant",
+              unconfirmed,
+            },
+          }}
+          focusSlotId="d1-dinner"
+          readOnly={false}
+          {...handlers}
+        />,
+      );
+    expect(row(["shellfish allergy"], false)).toContain(
+      "Needs a look: Not confirmed for shellfish allergy. Check with the venue.",
+    );
+    // It joins what else the row has to say.
+    expect(row(["vegan", "halal", "shellfish allergy"], true)).toContain(
+      "Needs a look: Opening hours are not known. Check before you go. Not confirmed for vegan, halal and shellfish allergy. Check with the venue.",
+    );
+    expect(row(undefined, false)).not.toContain("Needs a look");
+  });
+
   it("keeps a place's row compact: its changes wait behind one button, still in the page", () => {
     const html = render();
     expect(html).toContain("Museum, 2 h (estimate)");

@@ -8,14 +8,13 @@ import {
   type SavedChoice,
 } from "@/features/places/contracts";
 
-import { Shelf, ShelfView, tabAfterKey } from "./shelf";
-import type { CardPlace } from "./types";
+import { Shelf, ShelfView, tabAfterKey, type ShelfPlace } from "./shelf";
 
 const place = (
   name: string,
   kind: PlaceKind,
-  over: Partial<CardPlace> = {},
-): CardPlace => ({
+  over: Partial<ShelfPlace> = {},
+): ShelfPlace => ({
   id: name,
   name,
   essentials: kind,
@@ -41,7 +40,7 @@ const four = [
   place("Yanaka Ginza", "market", { own: true }),
 ];
 
-const props = (places: CardPlace[], choice: Partial<SavedChoice> = {}) => ({
+const props = (places: ShelfPlace[], choice: Partial<SavedChoice> = {}) => ({
   places,
   showPhoto: false,
   openSlots: [{ value: "d1-lunch", label: "Day 1 lunch" }],
@@ -50,7 +49,7 @@ const props = (places: CardPlace[], choice: Partial<SavedChoice> = {}) => ({
   choice: { ...EVERY_SAVED_PLACE, ...choice },
   onChoice: vi.fn(),
 });
-const html = (places: CardPlace[], choice: Partial<SavedChoice> = {}) =>
+const html = (places: ShelfPlace[], choice: Partial<SavedChoice> = {}) =>
   renderToStaticMarkup(<ShelfView {...props(places, choice)} />);
 const names = (markup: string) =>
   [...markup.matchAll(/aria-label="Place ([^"]+) in…"/g)].map((m) => m[1]);
@@ -154,6 +153,16 @@ describe("a short shelf", () => {
     expect(tabs(museums)).toEqual([]);
     expect(museums).not.toContain('role="tabpanel"');
     expect(museums).not.toContain('role="status"');
+  });
+
+  it("says which rule a place to eat is not confirmed for (TB-MEM-05)", () => {
+    const soba = place("Soba House", "restaurant");
+    expect(
+      html([{ ...soba, unconfirmed: ["vegan", "shellfish allergy"] }]),
+    ).toContain(
+      "Not confirmed for vegan and shellfish allergy. Check with the venue.",
+    );
+    expect(html([soba])).not.toContain("Not confirmed");
   });
 
   it("keeps its sentence when nothing is saved", () => {

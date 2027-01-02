@@ -13,14 +13,19 @@ import {
   type SavedTab,
 } from "@/features/places/contracts";
 
+import { unconfirmedWords } from "@/features/recommendations/contracts";
+
 import { MoveMenu } from "./move-menu";
 import { PlaceArt } from "./place-art";
 import { chip, eyebrow, field, quiet } from "./styles";
 import { placeKind, type CardPlace } from "./types";
 
+/** A saved place, with the traveller's rules its listing cannot confirm (TB-MEM-05). */
+export type ShelfPlace = CardPlace & { unconfirmed?: string[] };
+
 type ShelfProps = {
   /** Oldest saved first, as the plan keeps them. Shown latest first. */
-  places: CardPlace[];
+  places: ShelfPlace[];
   showPhoto: boolean;
   openSlots: { value: string; label: string }[];
   onPlace: (placeId: string, slotId: string) => void;
@@ -248,6 +253,11 @@ export function ShelfView({
                       <p className="font-sans text-[13px] text-muted">
                         {placeKind(place)}
                       </p>
+                      {place.unconfirmed && (
+                        <p className="font-sans text-[13px] text-muted [overflow-wrap:anywhere]">
+                          {unconfirmedWords(place.unconfirmed)}
+                        </p>
+                      )}
                       <MoveMenu
                         label={`Place ${place.name} in…`}
                         placeholder="Place in…"
