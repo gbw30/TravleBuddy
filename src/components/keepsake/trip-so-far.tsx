@@ -76,9 +76,9 @@ export function TripSoFar({
     .sort((a, b) =>
       `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`),
     );
-  const nights = cityNights(facts);
+  const nights = cityNights(facts, commitments);
   const rows: [string, string, string | null][] = [
-    ["when", "When", whenWords(facts)],
+    ["when", "When", whenWords(facts, commitments)],
     ["who", "Who", whoWords(facts)],
     ["budget", "Budget", budgetWords(facts)],
     ["purpose", "For", facts.purpose],

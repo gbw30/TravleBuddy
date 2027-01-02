@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { allowedValues, QUESTIONS } from "@/features/conversation";
+import { nightsOf } from "@/features/itinerary/contracts";
 import type { TasteInUse } from "@/features/memory";
 import {
   dailyBudgetOf,
@@ -16,6 +17,7 @@ import {
 import { fill, fromTraveller, sentence, type Sentence } from "@/lib/wording";
 import {
   tripFactsSchema,
+  type CommitmentDto,
   type TripDetail,
   type TripFacts,
 } from "@/features/trips/contracts";
@@ -79,14 +81,22 @@ function styleOf(taste: TasteInUse): BriefAnswer[] {
   });
 }
 
-function whereAndWhen(facts: TripFacts): string[] {
+function whereAndWhen(
+  facts: TripFacts,
+  commitments: CommitmentDto[],
+): string[] {
+  // The nights slept, where a flight back over the date line repeats one.
+  const slept = nightsOf(facts, commitments);
   const lines: string[] = [];
   if (facts.cities.length > 0) {
     lines.push(
       `${facts.cities
         .map(
-          ({ city, nights }) =>
-            city.name + (nights ? ` for ${count(nights, "night")}` : ""),
+          ({ city }, at) =>
+            city.name +
+            (slept.cities[at]
+              ? ` for ${count(slept.cities[at], "night")}`
+              : ""),
         )
         .join(", then ")}.`,
     );
@@ -304,7 +314,11 @@ export function briefOf(
     rememberedBudget,
     said: readSaid(typed, taste),
     review: [
-      { step: 1, title: BRIEF_STEPS[0], lines: whereAndWhen(trip.facts) },
+      {
+        step: 1,
+        title: BRIEF_STEPS[0],
+        lines: whereAndWhen(trip.facts, trip.commitments),
+      },
       {
         step: 2,
         title: BRIEF_STEPS[1],

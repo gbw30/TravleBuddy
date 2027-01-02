@@ -81,9 +81,10 @@ const displaced = (
   after: PlanState,
   to: PlanContext,
 ) =>
-  displacedPicks(before, from, after, to).map(
-    ({ slotId, reason }) => [slotId, reason],
-  );
+  displacedPicks(before, from, after, to).map(({ slotId, reason }) => [
+    slotId,
+    reason,
+  ]);
 
 describe("the picks a change displaces", () => {
   it("names the picks whose part of a day moves to another city, or whose slot is gone, and only those", () => {
@@ -245,8 +246,12 @@ describe("the picks a change displaces", () => {
       "d9-morning": "l3", // the trip ends before day 9
     });
     const moved = displacedPicks(picks, blocked, picks, to);
-    const named = (slotId: string, placeId: string, day: number, reason: string) =>
-      ({ slotId, placeId, day, date: null, reason, stays: null });
+    const named = (
+      slotId: string,
+      placeId: string,
+      day: number,
+      reason: string,
+    ) => ({ slotId, placeId, day, date: null, reason, stays: null });
     expect(moved).toEqual([
       named("d5-morning", "l2", 5, "Day 5's morning is now in Porto."),
       named("d9-morning", "l3", 9, "The trip now ends before day 9."),

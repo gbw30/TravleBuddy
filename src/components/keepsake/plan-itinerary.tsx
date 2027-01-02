@@ -14,6 +14,7 @@ import { limitWords, type CardDto } from "@/features/recommendations/contracts";
 
 import type { ReactNode } from "react";
 
+import { AssumedCityLine, useMovedRow } from "./assumed-city";
 import { BackADay, EarlierClock } from "./back-a-day";
 import { DayStamp } from "./day-stamp";
 import { dayLabel, longDayLabel, shortDayLabel, weekdayName } from "./format";
@@ -75,6 +76,30 @@ function TravelLine({
         </>
       )}
     </p>
+  );
+}
+
+/** The row of something already decided. */
+function DecidedRow({
+  commitmentId,
+  date = null,
+  assumed = false,
+  className,
+  children,
+}: {
+  commitmentId: string;
+  /** The day it is on. Null where it has none. */
+  date?: string | null;
+  /** Its city is the plan's own guess. */
+  assumed?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const row = useMovedRow(commitmentId, date, assumed);
+  return (
+    <li ref={row} className={className}>
+      {children}
+    </li>
   );
 }
 
@@ -307,12 +332,15 @@ export function PlanItinerary({
           </p>
           <ul className="mt-1 space-y-1 text-[15px]">
             {view.unplaced.map((item) => (
-              <li key={item.commitmentId}>
+              <DecidedRow
+                key={item.commitmentId}
+                commitmentId={item.commitmentId}
+              >
                 <span className="[overflow-wrap:anywhere]">{item.title}</span>
                 <span className="block font-sans text-[13px] text-muted">
                   {item.reason}
                 </span>
-              </li>
+              </DecidedRow>
             ))}
           </ul>
         </div>
@@ -329,8 +357,11 @@ export function PlanItinerary({
           const row = (entry: PlanEntry, index: number, travel: boolean) => {
             if (entry.type === "commitment") {
               return (
-                <li
+                <DecidedRow
                   key={`c-${entry.commitmentId}`}
+                  commitmentId={entry.commitmentId}
+                  date={day.date}
+                  assumed={entry.assumed !== undefined}
                   className={
                     spread ? "my-2" : entry.travelIn ? "" : "mt-2.5 first:mt-0"
                   }
@@ -381,6 +412,14 @@ export function PlanItinerary({
                       }
                     />
                   )}
+                  {entry.assumed && (
+                    <AssumedCityLine
+                      {...entry.assumed}
+                      commitmentId={entry.commitmentId}
+                      ticket={entry.commitmentKind === "TRANSPORT"}
+                      readOnly={readOnly}
+                    />
+                  )}
                   {entry.backADay && (
                     <BackADay
                       {...entry.backADay}
@@ -403,7 +442,7 @@ export function PlanItinerary({
                     entry.ticket.arrives < entry.start && (
                       <EarlierClock lands={entry.ticket.arrives} />
                     )}
-                </li>
+                </DecidedRow>
               );
             }
             if (entry.type === "transfer") {

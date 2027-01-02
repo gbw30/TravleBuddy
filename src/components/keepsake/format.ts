@@ -42,6 +42,11 @@ export function dayAndMonth(date: string): string {
   return part(date, { day: "numeric", month: "short" });
 }
 
+/** "10 May", the month in full: "2 March". */
+export function longDayAndMonth(date: string): string {
+  return part(date, { day: "numeric", month: "long" });
+}
+
 /** "Monday 10 May", with the year where `year` is set. */
 export function longDayLabel(date: string, year = false): string {
   return part(date, {

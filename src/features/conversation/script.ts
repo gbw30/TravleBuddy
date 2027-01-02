@@ -4,7 +4,8 @@ import {
   TOPIC_NAMES,
   type ProfileEntry,
 } from "@/features/memory/contracts";
-import type { TripFacts } from "@/features/trips/contracts";
+import { extraNightWords, nightsOf } from "@/features/itinerary/contracts";
+import type { CommitmentDto, TripFacts } from "@/features/trips/contracts";
 
 import {
   FACT_TOPICS,
@@ -252,25 +253,18 @@ export const QUESTIONS: Record<Topic, Question> = {
 
 export type ScriptState = {
   facts: TripFacts;
-  /** How many fixed commitments the trip has, and whether one is a stay. */
-  commitments: { count: number; hasStay: boolean };
+  /** How many fixed commitments the trip has, whether one is a stay, and its tickets. */
+  commitments: {
+    count: number;
+    hasStay: boolean;
+    tickets?: CommitmentDto[];
+  };
   profile: TripProfile;
   /** The traveller's personal profile: what is remembered from before this trip. */
   remembered?: ProfileEntry[];
   /** Whether the traveller marked this trip as different. Null or absent: not asked yet. */
   differs?: boolean | null;
 };
-
-/** The trip's nights: from its dates, else its length. */
-export function tripNights(facts: TripFacts): number | null {
-  return facts.startDate && facts.endDate
-    ? Math.round(
-        (Date.parse(`${facts.endDate}T00:00:00Z`) -
-          Date.parse(`${facts.startDate}T00:00:00Z`)) /
-          86_400_000,
-      )
-    : facts.lengthNights;
-}
 
 /** Whether a fact is already known from the trip, its tickets or what was typed (TB-AGT-03). */
 function factKnown(topic: FactTopic, state: ScriptState): boolean {
@@ -285,7 +279,7 @@ function factKnown(topic: FactTopic, state: ScriptState): boolean {
     case "nights": {
       // Asked only when it can be answered: several cities, a known length
       // with a night for each, and a city still without nights (2B).
-      const total = tripNights(facts);
+      const { total } = nightsOf(facts, state.commitments.tickets ?? []);
       return !(
         facts.cities.length > 1 &&
         total !== null &&
@@ -326,7 +320,10 @@ export function nextQuestion(state: ScriptState): Question | null {
     );
     const step = { at: asked.indexOf(fact) + 1, of: asked.length };
     return fact === "nights"
-      ? { ...nightsQuestion(state.facts), step }
+      ? {
+          ...nightsQuestion(state.facts, state.commitments.tickets ?? []),
+          step,
+        }
       : { ...QUESTIONS[fact], step };
   }
   const difference = state.differs == null ? differenceQuestion(state) : null;
@@ -336,12 +333,20 @@ export function nextQuestion(state: ScriptState): Question | null {
 }
 
 /** "How many nights in each city? Lisbon and Porto share 6 nights." */
-function nightsQuestion(facts: TripFacts): Question {
-  const total = tripNights(facts)!;
+function nightsQuestion(facts: TripFacts, tickets: CommitmentDto[]): Question {
+  const nights = nightsOf(facts, tickets);
+  const total = nights.total!;
+  // Why there is one more than between the dates, said as it is asked.
+  const why = extraNightWords(nights)?.why;
+  const { cities, startDate, endDate, lengthNights } = facts;
   const names = facts.cities.map(({ city }) => city.name);
   return {
     ...QUESTIONS.nights,
-    prompt: `${QUESTIONS.nights.prompt} ${words(names)} share ${total} nights.`,
+    ...(why && {
+      skipSays:
+        "I will share the nights by your ticket. Change them under the facts.",
+    }),
+    prompt: `${QUESTIONS.nights.prompt} ${words(names)} share ${total} nights.${why ? ` ${why}` : ""}`,
     share: {
       cities: facts.cities.map(({ city, nights }) => ({
         name: city.name,
@@ -349,6 +354,12 @@ function nightsQuestion(facts: TripFacts): Question {
       })),
       total,
       startDate: facts.startDate,
+      ...(why && {
+        flown: {
+          facts: { cities, startDate, endDate, lengthNights },
+          tickets,
+        },
+      }),
     },
   };
 }

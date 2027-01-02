@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   planningMode: "QUICK",
   cities: [] as object[],
   archived: false,
+  facts: {} as object,
+  commitments: [] as object[],
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -27,7 +29,7 @@ vi.mock("@/features/trips", () => ({
     startDate: null,
     endDate: null,
     clashes: [],
-    commitments: [],
+    commitments: mocks.commitments,
     facts: {
       cities: mocks.cities,
       startDate: null,
@@ -37,6 +39,7 @@ vi.mock("@/features/trips", () => ({
       adults: null,
       budgetAmount: null,
       purpose: null,
+      ...mocks.facts,
     },
   }),
 }));
@@ -134,5 +137,48 @@ describe("the top of the trip page", () => {
       /data-qa="luggage-tag".*>Ljubljana<\/p><\/div>/,
     );
     expect(await page("Tokyo")).not.toContain('data-qa="luggage-tag"');
+  });
+
+  it("counts a night that a flight back over the date line repeats, with a stamp that says why", async () => {
+    const city = (name: string, timeZone: string) => ({
+      name,
+      country: name,
+      timeZone,
+      latitude: null,
+      longitude: null,
+    });
+    const flight = (endDate: string) => ({
+      id: "flight",
+      kind: "TRANSPORT",
+      title: "Flight · Auckland → Honolulu",
+      date: "2027-03-03",
+      startTime: "10:00",
+      endDate,
+      endTime: "20:00",
+      transport: null,
+    });
+    const header = async (endDate: string) => {
+      mocks.facts = {
+        cities: [
+          { city: city("Auckland", "Pacific/Auckland"), nights: 2 },
+          { city: city("Honolulu", "Pacific/Honolulu"), nights: 3 },
+        ],
+        startDate: "2027-03-01",
+        endDate: "2027-03-06",
+      };
+      mocks.commitments = [flight(endDate)];
+      return (await page("Auckland")).split("</header>")[0];
+    };
+    const back = await header("2027-03-02");
+    expect(back).toContain(", 6 nights</p>");
+    expect(back).toMatch(
+      /data-qa="date-line-stamp".*You fly back over the date line, so 2 and 3 March come twice\. That is one night more than the calendar shows\./,
+    );
+    // The same trip with a flight that lands on the day it leaves.
+    const plain = await header("2027-03-03");
+    expect(plain).toContain(", 5 nights</p>");
+    expect(plain).not.toContain("date-line-stamp");
+    mocks.facts = {};
+    mocks.commitments = [];
   });
 });

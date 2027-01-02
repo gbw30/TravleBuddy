@@ -3,6 +3,11 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { shareNights, type Question } from "@/features/conversation/contracts";
+import {
+  nightsOf,
+  nightsToSave,
+  type TripNights,
+} from "@/features/itinerary/contracts";
 import { DATES_ORDER_MESSAGE } from "@/features/trips/contracts";
 
 import { addDays, nightsBetween, shortDayLabel } from "./format";
@@ -46,6 +51,37 @@ export function stepNights(
 }
 
 /**
+ * The nights after one press that gives city `at` more (`by` 1) or fewer. On a
+ * trip that lives dates twice some nights would show as those on the screen,
+ * or the other way round for that city: a press goes past them. Null when
+ * there is nothing to go to.
+ */
+export function pressNights(
+  nights: number[],
+  at: number,
+  by: 1 | -1,
+  step: (nights: number[]) => number[] | null,
+  slept?: TripNights,
+  read?: (nights: number[]) => TripNights,
+): number[] | null {
+  let next = step(nights);
+  if (!slept?.twice.length || !read) return next;
+  for (let last = nights; next; ) {
+    const shows = read(next).cities;
+    if (
+      shows.join() !== slept.cities.join() &&
+      (shows[at]! - slept.cities[at]!) * by >= 0
+    )
+      return next;
+    // A line at its end stays where it is.
+    if (next.join() === last.join()) return null;
+    last = next;
+    next = step(next);
+  }
+  return null;
+}
+
+/**
  * The line after city `at` moved to `boundary` nights from the start of the
  * trip. Only the two cities beside the line change, and each keeps a night.
  */
@@ -61,6 +97,24 @@ export function moveLine(
   next[at] = left;
   next[at + 1] = pair - left;
   return next;
+}
+
+/**
+ * The line after city `at` dragged to `share` of the strip's width, where the
+ * strip shows `shown` nights. The night that the flight on this very line
+ * repeats is left out: moved off the flight's date and back, when that night
+ * goes and comes again, the line stays under the pointer.
+ */
+export function dragLine(
+  nights: number[],
+  shown: number[],
+  at: number,
+  share: number,
+): number[] {
+  const repeated = (city: number) => shown[city] - nights[city];
+  const width = sum(shown) - repeated(at + 1);
+  const before = sum(shown.slice(0, at + 1)) - sum(nights.slice(0, at + 1));
+  return moveLine(nights, at, Math.round(share * width) - before);
 }
 
 /**
@@ -158,8 +212,30 @@ export function Stepper({
  * have (saved in the trip facts drawer while the question waits) draws it afresh.
  */
 export function nightsSlipKey(share: NonNullable<Question["share"]>): string {
-  return `${share.total}:${share.cities.map((city) => `${city.name}=${city.nights ?? ""}`).join("|")}`;
+  const { flown } = share;
+  return [
+    share.total,
+    share.cities.map((city) => `${city.name}=${city.nights ?? ""}`).join("|"),
+    ...(flown ? nightsOf(flown.facts, flown.tickets).twice : []),
+  ].join(":");
 }
+
+/** The nights slept on a trip if its facts kept these. */
+export const nightsAs = (
+  facts: Parameters<typeof nightsOf>[0],
+  tickets: Parameters<typeof nightsOf>[1],
+  nights: number[],
+) =>
+  nightsOf(
+    {
+      ...facts,
+      cities: facts.cities.map(({ city }, at) => ({
+        city,
+        nights: nights[at],
+      })),
+    },
+    tickets,
+  );
 
 /**
  * How many nights in each city: the trip's nights as a strip, divided by
@@ -171,6 +247,7 @@ export function NightsSlip({
   cities,
   total,
   startDate,
+  flown,
   busy,
   onConfirm,
 }: {
@@ -179,30 +256,42 @@ export function NightsSlip({
   /** The trip's nights; at least one per city. */
   total: number;
   startDate: string | null;
+  /** The trip, where a flight back over the date line repeats a night of it. */
+  flown?: NonNullable<Question["share"]>["flown"];
   busy: boolean;
   onConfirm: (nights: number[]) => void;
 }) {
   const [nights, setNights] = useState(
     () =>
-      shareNights(
-        cities.map((entry) => entry.nights),
-        total,
-      ) ?? [],
+      (flown
+        ? (nightsOf(flown.facts, flown.tickets).saved as number[])
+        : shareNights(
+            cities.map((entry) => entry.nights),
+            total,
+          )) ?? [],
   );
+  const kept = (moved: number[]) =>
+    (flown && nightsToSave(flown.facts, flown.tickets, moved, true)) ?? moved;
+  const read =
+    flown &&
+    ((moved: number[]) => nightsAs(flown.facts, flown.tickets, kept(moved)));
+  const slept = flown && nightsAs(flown.facts, flown.tickets, nights);
   return (
     <Slip>
       <NightsControl
         names={cities.map((entry) => entry.name)}
         startDate={startDate}
         nights={nights}
-        onNights={setNights}
+        slept={slept}
+        read={read}
+        onNights={(next) => setNights(kept(next))}
       />
       <div>
         <button
           type="button"
           className={button}
           disabled={busy}
-          onClick={() => onConfirm(nights)}
+          onClick={() => onConfirm((slept?.cities as number[]) ?? nights)}
         >
           Confirm
         </button>
@@ -214,24 +303,49 @@ export function NightsSlip({
 /**
  * The nights strip and its steppers, on the answer slip and in the trip
  * facts drawer (F2). The total is the sum of `nights` and never changes here.
+ * Where a flight back over the date line repeats a night, it shows the nights
+ * slept: one more in the city the flight reaches, while the line before that
+ * city stands on the flight's date.
  */
 export function NightsControl({
   names,
   startDate,
-  nights,
+  nights: kept,
+  slept,
+  read,
   onNights,
 }: {
   names: string[];
   startDate: string | null;
   /** Every city's nights, at least one each. */
   nights: number[];
+  slept?: TripNights;
+  /** What nights moved here would show. Left out where that is what they are. */
+  read?: (nights: number[]) => TripNights;
+  /** Nights moved here fill the calendar: `nightsToSave` with `moved`. */
   onNights: (nights: number[]) => void;
 }) {
   const strip = useRef<HTMLDivElement>(null);
-  const total = sum(nights);
-  const setNights = (next: (current: number[]) => number[]) =>
-    onNights(next(nights));
+  // Everything moves in the nights of the calendar, however they are kept.
+  const nights = (slept?.shared as number[]) ?? kept;
+  const shown = slept?.twice.length ? (slept.cities as number[]) : nights;
+  /** The repeated nights of city `at`. */
+  const extra = (at: number) => shown[at] - nights[at];
+  const total = sum(shown);
+  const dateOf = (night: number) =>
+    shown === nights || !slept?.dates.length
+      ? addDays(startDate!, night)
+      : slept.dates[night];
   const change = (next: number[] | null) => next && onNights(next);
+  const press = (index: number, by: 1 | -1) =>
+    pressNights(
+      nights,
+      index,
+      by,
+      (on) => stepNights(on, index, by),
+      slept,
+      read,
+    );
 
   // The line after city `at`, where `boundary` nights of the trip are behind it.
   // The gap between nights narrows on a long trip, so all its gaps together
@@ -239,20 +353,17 @@ export function NightsControl({
   const gap = total <= 30 ? 4 : total <= 100 ? 1 : 0;
   const lineAt = (boundary: number) =>
     `calc((100% - ${(total - 1) * gap}px) * ${boundary / total} + ${boundary * gap - gap / 2}px)`;
-  const owner = nights.flatMap((count, index) =>
+  const owner = shown.flatMap((count, index) =>
     Array<number>(count).fill(index),
   );
 
   function drag(at: number, x: number) {
     const box = strip.current?.getBoundingClientRect();
     if (!box) return;
-    setNights((current) =>
-      moveLine(current, at, Math.round(((x - box.left) / box.width) * total)),
-    );
+    onNights(dragLine(nights, shown, at, (x - box.left) / box.width));
   }
 
   function keys(at: number, event: KeyboardEvent) {
-    const before = sum(nights.slice(0, at));
     const moves: Record<string, number> = {
       ArrowRight: 1,
       ArrowUp: 1,
@@ -263,7 +374,16 @@ export function NightsControl({
     };
     if (!(event.key in moves)) return;
     event.preventDefault();
-    onNights(moveLine(nights, at, before + nights[at] + moves[event.key]));
+    change(
+      pressNights(
+        nights,
+        at,
+        moves[event.key] > 0 ? 1 : -1,
+        (on) => moveLine(on, at, sum(on.slice(0, at + 1)) + moves[event.key]),
+        slept,
+        read,
+      ),
+    );
   }
 
   const arrivals = startDate
@@ -271,7 +391,7 @@ export function NightsControl({
         .slice(1)
         .map(
           (name, index) =>
-            `${name} on ${shortDayLabel(addDays(startDate, sum(nights.slice(0, index + 1))))}`,
+            `${name} on ${shortDayLabel(dateOf(sum(shown.slice(0, index + 1))))}`,
         )
     : [];
 
@@ -280,14 +400,14 @@ export function NightsControl({
       <div
         aria-hidden
         className="grid gap-1"
-        style={{ gridTemplateColumns: nights.map((n) => `${n}fr`).join(" ") }}
+        style={{ gridTemplateColumns: shown.map((n) => `${n}fr`).join(" ") }}
       >
         {names.map((name, index) => (
           <span
             key={index}
             className={`truncate border-t-2 pt-1.5 font-mono text-[11px] font-medium tracking-[0.12em] uppercase ${index % 2 ? "border-ink text-ink" : "border-terracotta text-terracotta-deep"}`}
           >
-            {name} · {nightWords(nights[index])}
+            {name} · {nightWords(shown[index])}
           </span>
         ))}
       </div>
@@ -303,7 +423,7 @@ export function NightsControl({
           <span key={night} aria-hidden className="grid gap-1.5 text-center">
             {startDate && total <= 14 && (
               <small className="font-mono text-[11px] leading-tight tracking-[0.06em] text-muted uppercase">
-                {shortDayLabel(addDays(startDate, night))
+                {shortDayLabel(dateOf(night))
                   .split(" ")
                   .slice(0, 2)
                   .map((word) => (
@@ -324,10 +444,10 @@ export function NightsControl({
             role="slider"
             tabIndex={0}
             aria-label={`Where ${names[at]} ends and ${names[at + 1]} begins`}
-            aria-valuemin={1}
-            aria-valuemax={nights[at] + nights[at + 1] - 1}
-            aria-valuenow={nights[at]}
-            aria-valuetext={`${names[at]} ${nightWords(nights[at])}, ${names[at + 1]} ${nightWords(nights[at + 1])}`}
+            aria-valuemin={1 + extra(at)}
+            aria-valuemax={nights[at] + nights[at + 1] - 1 + extra(at)}
+            aria-valuenow={shown[at]}
+            aria-valuetext={`${names[at]} ${nightWords(shown[at])}, ${names[at + 1]} ${nightWords(shown[at + 1])}`}
             onKeyDown={(event) => keys(at, event)}
             onPointerDown={(event) =>
               event.currentTarget.setPointerCapture(event.pointerId)
@@ -337,7 +457,7 @@ export function NightsControl({
               drag(at, event.clientX)
             }
             className="absolute -bottom-1.5 grid h-[58px] w-6 -translate-x-1/2 cursor-ew-resize touch-none place-items-center"
-            style={{ left: lineAt(sum(nights.slice(0, at + 1))) }}
+            style={{ left: lineAt(sum(shown.slice(0, at + 1))) }}
           >
             <span className="grid h-full w-3.5 place-items-center rounded-full bg-ink shadow-print">
               <span className="h-[7px] w-1.5 border-y-[1.5px] border-paper" />
@@ -355,11 +475,11 @@ export function NightsControl({
           <Stepper
             key={index}
             name={name}
-            value={nights[index]}
-            canLess={stepNights(nights, index, -1) !== null}
-            canMore={stepNights(nights, index, 1) !== null}
-            onLess={() => change(stepNights(nights, index, -1))}
-            onMore={() => change(stepNights(nights, index, 1))}
+            value={shown[index]}
+            canLess={press(index, -1) !== null}
+            canMore={press(index, 1) !== null}
+            onLess={() => change(press(index, -1))}
+            onMore={() => change(press(index, 1))}
           />
         ))}
       </div>
@@ -462,11 +582,14 @@ export function DatesControl({
   month: first,
   dates,
   onDates: setDates,
+  nights = null,
   saysRange = true,
 }: {
   month: string;
   dates: Dates;
   onDates: (dates: Dates) => void;
+  /** The nights slept, where they are more than between the dates. */
+  nights?: number | null;
   /** False where the range already stands above: then it is only read out. */
   saysRange?: boolean;
 }) {
@@ -559,7 +682,7 @@ export function DatesControl({
         className={!saysRange && start && end ? "sr-only" : "text-[13px]"}
       >
         {start && end
-          ? `${shortDayLabel(start)} to ${shortDayLabel(end)} · ${nightWords(nightsBetween(start, end))}`
+          ? `${shortDayLabel(start)} to ${shortDayLabel(end)} · ${nightWords(nights ?? nightsBetween(start, end))}`
           : start
             ? "Now the last day."
             : "Pick the first day."}

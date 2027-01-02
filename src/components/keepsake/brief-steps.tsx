@@ -472,6 +472,7 @@ export function BriefSteps({
         <TripPapers
           facts={facts}
           commitments={step === 1 ? undefined : brief.commitments}
+          tickets={brief.commitments}
           onEdit={step === last ? go : undefined}
           className={`lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:pt-28 ${step === last ? "max-w-[700px] max-lg:mb-[22px]" : "max-lg:hidden"}`}
         />
@@ -486,6 +487,7 @@ export function BriefSteps({
                 <Question asks="Where are you going?">
                   <WhereFields
                     facts={facts}
+                    commitments={brief.commitments}
                     set={setIn("where")}
                     problem={problemOf("where")}
                   />

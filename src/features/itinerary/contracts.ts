@@ -160,6 +160,15 @@ export type PickPreview = {
 /** Every row carries the name of the city its part of the day is in. */
 export type PlanEntry = PlanEntryBody & { city: string };
 
+/** The city the plan put something in, on a date lived in two, where nothing says which. */
+export type AssumedCity = {
+  city: string;
+  other: string;
+  date: string;
+  /** Whether naming the other city in its note moves it there. */
+  byNote: boolean;
+};
+
 type PlanEntryBody =
   | {
       type: "open";
@@ -210,6 +219,8 @@ type PlanEntryBody =
        * (TB-ITN-26).
        */
       backADay?: { left: string; lands: string };
+      /** Set on the row of something whose city the plan assumed (TB-ITN-26). */
+      assumed?: AssumedCity;
       /** Travel to a confirmed stay's check-in. Absent on every other commitment. */
       travelIn?: TravelLeg | null;
       /** Set when the step is laid inside a window, with the commitment's own title as `name`. */
@@ -284,3 +295,12 @@ export const placeWordFor = (mode: string | null): string | null =>
         : "station";
 
 export { ticketLength } from "./local-time";
+export {
+  extraNightWords,
+  nightsOf,
+  noteIn,
+  nightsUnbooked,
+  nightsToSave,
+  type NightFacts,
+  type TripNights,
+} from "./calendar";

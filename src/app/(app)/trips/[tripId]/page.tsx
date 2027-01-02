@@ -3,11 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import {
-  dateRange,
-  nightsBetween,
-  tripMonth,
-} from "@/components/keepsake/format";
+import { CityCorrections } from "@/components/keepsake/assumed-city";
+import { DateLineStamp } from "@/components/keepsake/date-line-stamp";
+import { dateRange, tripMonth } from "@/components/keepsake/format";
 import { LuggageTag } from "@/components/keepsake/luggage-tag";
 import { PhotoLine } from "@/components/keepsake/place-origins";
 import { PlanStateButton } from "@/components/keepsake/plan-state-button";
@@ -25,6 +23,7 @@ import {
   tripName,
 } from "@/components/keepsake/trip-so-far";
 import { TripWorkspace } from "@/components/keepsake/trip-workspace";
+import { extraNightWords, nightsOf } from "@/features/itinerary/contracts";
 import { positionedCities } from "@/features/places/contracts";
 import { getTrip, todayIn } from "@/features/trips";
 import { requireUser } from "@/lib/authorization";
@@ -86,10 +85,9 @@ export default async function TripPage({
     ? await loadConversation(userId, tripId, trip)
     : thread;
 
-  const nights =
-    facts.startDate && facts.endDate
-      ? nightsBetween(facts.startDate, facts.endDate)
-      : facts.lengthNights;
+  const slept = nightsOf(facts, commitments);
+  const nights = slept.total;
+  const extraNight = extraNightWords(slept);
   const ticket = commitments
     .flatMap((item) =>
       item.kind === "TRANSPORT" && item.date ? [item.date] : [],
@@ -138,6 +136,7 @@ export default async function TripPage({
             tripId={trip.id}
             revision={trip.revision}
             facts={facts}
+            commitments={commitments}
             pace={plan?.view.pace ?? null}
             picked={
               plan?.view.days.some((day) =>
@@ -168,19 +167,22 @@ export default async function TripPage({
           />
         </TripMoreMenu>
       </div>
-      <p
-        className={`font-sans text-sm font-medium text-ink/85 md:col-span-1 ${longName ? "col-span-2 max-[701px]:col-span-1" : "col-span-2"}`}
+      <div
+        className={`relative flex items-center gap-x-2 md:col-span-1 ${longName ? "col-span-2 max-[701px]:col-span-1" : "col-span-2"}`}
       >
-        {[
-          trip.archived ? "Archived" : stateLabel[trip.state],
-          trip.startDate
-            ? dateRange(trip.startDate, trip.endDate)
-            : "dates to be set",
-          nights ? `${nights} ${nights === 1 ? "night" : "nights"}` : null,
-        ]
-          .filter(Boolean)
-          .join(", ")}
-      </p>
+        <p className="font-sans text-sm font-medium text-ink/85">
+          {[
+            trip.archived ? "Archived" : stateLabel[trip.state],
+            trip.startDate
+              ? dateRange(trip.startDate, trip.endDate)
+              : "dates to be set",
+            nights ? `${nights} ${nights === 1 ? "night" : "nights"}` : null,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+        </p>
+        {extraNight && <DateLineStamp {...extraNight} />}
+      </div>
     </header>
   );
   // The one thing left to decide: the plan is finished, or the trip comes back.
@@ -245,32 +247,34 @@ export default async function TripPage({
         // The workspace stays in place when the trip changes and reads the
         // plan again itself. A day named in conversation moves it to that
         // slot; the conversation inside it is never remounted mid-turn.
-        <TripWorkspace
-          key={trip.id}
-          slot={focus}
-          tripId={trip.id}
-          revision={trip.revision}
-          initial={plan}
-          readOnly={trip.archived}
-          name={header}
-          hung={hung}
-          photo={photo.photo}
-          ask={ask}
-          decided={decided}
-          finish={decision}
-          archivedNote={factSentences(facts, plan.view.pace)}
-          tripSoFar={
-            <TripSoFar
-              facts={facts}
-              commitments={commitments}
-              asking={conversation?.waiting?.topic ?? null}
-            />
-          }
-          // Plan blockers wait until the conversation has nothing left to ask.
-          asking={Boolean(conversation?.waiting)}
-        >
-          {archived}
-        </TripWorkspace>
+        <CityCorrections tripId={trip.id} commitments={commitments}>
+          <TripWorkspace
+            key={trip.id}
+            slot={focus}
+            tripId={trip.id}
+            revision={trip.revision}
+            initial={plan}
+            readOnly={trip.archived}
+            name={header}
+            hung={hung}
+            photo={photo.photo}
+            ask={ask}
+            decided={decided}
+            finish={decision}
+            archivedNote={factSentences(facts, plan.view.pace, commitments)}
+            tripSoFar={
+              <TripSoFar
+                facts={facts}
+                commitments={commitments}
+                asking={conversation?.waiting?.topic ?? null}
+              />
+            }
+            // Plan blockers wait until the conversation has nothing left to ask.
+            asking={Boolean(conversation?.waiting)}
+          >
+            {archived}
+          </TripWorkspace>
+        </CityCorrections>
       ) : (
         <>
           <NameCard hung={hung}>{header}</NameCard>

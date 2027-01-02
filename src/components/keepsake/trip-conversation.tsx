@@ -435,6 +435,7 @@ export function TripConversation({
                   cities={waiting.share.cities}
                   total={waiting.share.total}
                   startDate={waiting.share.startDate}
+                  flown={waiting.share.flown}
                   busy={busy}
                   onConfirm={(nights) =>
                     void take({

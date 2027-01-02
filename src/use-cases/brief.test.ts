@@ -168,6 +168,49 @@ describe("the brief of a trip", () => {
     expect(briefOf(trip(noFacts), {}, []).canBuild).toBe(false);
   });
 
+  it("says in the review the nights slept, one more after a flight back over the date line (#126)", () => {
+    const at = (name: string, timeZone: string, nights: number) => ({
+      city: { ...tokyoInMay.cities[0].city, name, timeZone },
+      nights,
+    });
+    const facts = {
+      ...tokyoInMay,
+      cities: [
+        at("Auckland", "Pacific/Auckland", 2),
+        at("Honolulu", "Pacific/Honolulu", 3),
+      ],
+      startDate: "2027-03-01",
+      endDate: "2027-03-06",
+    };
+    const back: TripDetail["commitments"][number] = {
+      id: "back",
+      kind: "TRANSPORT",
+      title: "Flight · Auckland → Honolulu",
+      date: "2027-03-03",
+      startTime: "10:00",
+      endDate: "2027-03-02",
+      endTime: "20:00",
+      reference: null,
+      note: null,
+      located: null,
+      transport: {
+        mode: "FLIGHT",
+        origin: "Auckland",
+        destination: "Honolulu",
+        originZone: "Pacific/Auckland",
+        destinationZone: "Pacific/Honolulu",
+      },
+    };
+    const first = (commitments: TripDetail["commitments"]) =>
+      briefOf({ ...trip(facts), commitments }, {}, []).review[0].lines[0];
+    expect(first([back])).toBe(
+      "Auckland for 2 nights, then Honolulu for 4 nights.",
+    );
+    expect(first([])).toBe(
+      "Auckland for 2 nights, then Honolulu for 3 nights.",
+    );
+  });
+
   it("fills in what the personal profile knows and says where it comes from", () => {
     expect(answer("pace")).toMatchObject({
       values: ["relaxed"],

@@ -110,7 +110,23 @@ const latestRevision = new Map<string, number>();
  * server recognise a repeat, and the revision lets it refuse a stale screen.
  * `revision` is the one the page was rendered with.
  */
-export async function changeTrip<T>(
+export const changeTrip = <T>(
+  tripId: string,
+  revision: number,
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  body: object = {},
+  subPath = "",
+): Promise<ApiResult<T>> =>
+  changeTripAt(
+    tripId,
+    Math.max(latestRevision.get(tripId) ?? 0, revision),
+    method,
+    body,
+    subPath,
+  );
+
+/** As `changeTrip`, for a change made from what the trip held at just this revision. */
+export async function changeTripAt<T>(
   tripId: string,
   revision: number,
   method: "POST" | "PUT" | "PATCH" | "DELETE",
@@ -122,7 +138,7 @@ export async function changeTrip<T>(
     body: {
       ...body,
       operationId: crypto.randomUUID(),
-      expectedRevision: Math.max(latestRevision.get(tripId) ?? 0, revision),
+      expectedRevision: revision,
     },
   });
   if (result.ok && result.revision !== null) {

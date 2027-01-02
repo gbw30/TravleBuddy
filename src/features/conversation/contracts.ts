@@ -9,7 +9,12 @@ import {
   type TripAnswer,
   type TripTaste,
 } from "@/features/memory/contracts";
-import { COMMITMENT_KINDS, TICKET_MODES } from "@/features/trips/contracts";
+import {
+  COMMITMENT_KINDS,
+  TICKET_MODES,
+  type CommitmentDto,
+  type TripFacts,
+} from "@/features/trips/contracts";
 import { CURRENCIES } from "@/lib/currency";
 
 /** The facts the agent needs first (PRD 7.2). */
@@ -57,11 +62,22 @@ export type Question = {
   remembered?: string[];
   /** Where a fact question sits among the trip's questions: "3 of 8". */
   step?: { at: number; of: number };
-  /** The nights question: the cities in order, the nights each already has, and the trip's nights. */
+  /**
+   * The nights question: the cities in order, the nights each already has, and
+   * the nights slept on the trip. `flown` only where a flight back over the
+   * date line repeats one of them: what the slip works the nights out from.
+   */
   share?: {
     cities: { name: string; nights: number | null }[];
     total: number;
     startDate: string | null;
+    flown?: {
+      facts: Pick<
+        TripFacts,
+        "cities" | "startDate" | "endDate" | "lengthNights"
+      >;
+      tickets: CommitmentDto[];
+    };
   };
 };
 

@@ -234,6 +234,36 @@ describe("reading the conversation", () => {
     expect((await loadConversation("user-1", "trip-1"))?.waiting).toBeNull();
   });
 
+  it("counts the nights with the trip's tickets: a flight back over the date line repeats one (#126)", async () => {
+    const at = (name: string, timeZone: string) => ({
+      city: { ...tokyo, name, timeZone },
+      nights: null,
+    });
+    const facts: TripFacts = {
+      ...allFacts,
+      cities: [
+        at("Auckland", "Pacific/Auckland"),
+        at("Honolulu", "Pacific/Honolulu"),
+      ],
+      startDate: "2027-03-01",
+      endDate: "2027-03-06",
+    };
+    const flight = {
+      ...dinner,
+      kind: "TRANSPORT" as const,
+      title: "Flight · Auckland → Honolulu",
+      date: "2027-03-03",
+      endDate: "2027-03-02",
+      located: null,
+    };
+    const asks = async (commitments: TripDetail["commitments"]) => {
+      mocks.getTrip.mockResolvedValue(trip({ facts, commitments }));
+      return (await loadConversation("user-1", "trip-1"))?.waiting?.prompt;
+    };
+    expect(await asks([flight])).toContain("share 6 nights. You fly back");
+    expect(await asks([])).toMatch(/share 5 nights\.$/);
+  });
+
   it("is limited at the monthly cap even with the model switched on", async () => {
     mocks.modelCall.mockReturnValue(model({ type: "none" }));
     expect((await loadConversation("user-1", "trip-1"))?.limited).toBe(false);

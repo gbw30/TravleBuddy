@@ -98,6 +98,7 @@ function scriptState(
     commitments: {
       count: trip.commitments.length,
       hasStay: trip.commitments.some((item) => item.kind === "STAY"),
+      tickets: trip.commitments.filter((item) => item.kind === "TRANSPORT"),
     },
     profile: { taste, skippedFacts },
   };

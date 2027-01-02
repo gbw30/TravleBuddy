@@ -23,11 +23,13 @@ import {
 import { TicketStub } from "@/components/keepsake/ticket-stub";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
 import { TripPhoto, tripPhoto } from "@/components/keepsake/trip-photo";
+import { nightsOf } from "@/features/itinerary/contracts";
 import { usesSamplePlaces } from "@/features/places";
 import { getTrip, listTrips } from "@/features/trips";
 import {
   NEW_TRIP_TITLE,
   type MissingFact,
+  type TripDetail,
   type TripSummary,
   windowOf,
 } from "@/features/trips/contracts";
@@ -102,10 +104,23 @@ function MoreActions({
 }
 
 /** On the photograph when it is not of the trip's city: where to, and when. */
-function CityTag({ trip }: { trip: TripSummary }) {
+function CityTag({
+  trip,
+  detail,
+}: {
+  trip: TripSummary;
+  /** The whole trip: its flights say how many nights there are. */
+  detail: TripDetail | null;
+}) {
   const [city, second, third] = trip.cities;
   const { startDate, endDate } = trip;
-  const nights = startDate && endDate ? nightsBetween(startDate, endDate) : 0;
+  const byDates =
+    startDate && endDate ? nightsBetween(startDate, endDate) : null;
+  // Nights slept: a flight back over the date line adds one to the dates.
+  const nights =
+    byDates && detail
+      ? nightsOf(detail.facts, detail.commitments).total
+      : byDates;
   // A trip that is over no longer asks where to.
   const blank = !city && trip.state === "planning";
   return (
@@ -130,7 +145,7 @@ function CityTag({ trip }: { trip: TripSummary }) {
             ? "No city or dates yet"
             : "No dates yet"}
       </p>
-      {nights > 0 && (
+      {Boolean(nights) && (
         <p>
           {nights} {nights === 1 ? "night" : "nights"}
         </p>
@@ -202,7 +217,7 @@ export default async function HomePage() {
   return (
     <main>
       <TripPhoto photo={photo} className="mt-[22px] h-[300px] lg:h-[470px]">
-        {!ofCity && <CityTag trip={current} />}
+        {!ofCity && <CityTag trip={current} detail={detail} />}
       </TripPhoto>
       <section
         className={`relative pb-[30px] lg:-mt-[232px] lg:pb-11 ${ofCity ? "-mt-[74px]" : "-mt-[46px]"}`}

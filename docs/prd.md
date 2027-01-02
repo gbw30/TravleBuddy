@@ -217,7 +217,7 @@ These are fixed rules applied by the scheduling service. The AI model cannot ove
 4. Fixed commitments stay exactly where they are.
 5. Each item is in the city the traveller is in at that time.
 6. The day fits the chosen pace and day shape.
-7. Times are in the local time of the place, including across time zones and clock changes.
+7. Times are in the local time of the place, including across time zones and clock changes. Nights are nights slept: a flight back over the date line adds one, and a small stamp beside the count says why. When nothing says in which city something on a date lived twice is, the plan assumes the one where most of that date is lived, says so, and lets the traveller correct it. (Developer, 2027-01-02.)
 8. Time allowed for airports and stations is shown as an allowance, not hidden.
 9. With a confirmed stay, the day starts and ends there, and the way back counts toward the end of the day.
 

@@ -146,6 +146,44 @@ describe("Home's travel papers", () => {
     expect(html).not.toContain(">10 May</b>");
   });
 
+  it("counts on the tag the nights slept, one more after a flight back over the date line (#126)", async () => {
+    const at = (name: string, timeZone: string, nights: number) => ({
+      city: { name, country: "", timeZone },
+      nights,
+    });
+    const dates = { startDate: "2027-03-01", endDate: "2027-03-06" };
+    mocks.getTrip.mockResolvedValueOnce({
+      facts: {
+        cities: [
+          at("Auckland", "Pacific/Auckland", 2),
+          at("Honolulu", "Pacific/Honolulu", 3),
+        ],
+        lengthNights: null,
+        ...dates,
+      },
+      commitments: [
+        {
+          id: "back",
+          kind: "TRANSPORT",
+          title: "Flight · Auckland → Honolulu",
+          date: "2027-03-03",
+          startTime: "10:00",
+          endDate: "2027-03-02",
+          endTime: "20:00",
+          transport: {
+            mode: "FLIGHT",
+            origin: "Auckland",
+            destination: "Honolulu",
+            originZone: "Pacific/Auckland",
+            destinationZone: "Pacific/Honolulu",
+          },
+        },
+      ],
+    });
+    const trip = { ...dated("a", "Auckland"), ...dates };
+    expect(await show(trip)).toContain("<p>6 nights</p>");
+  });
+
   it("says in words that a trip is past, and stamps it as visited", async () => {
     const html = await show(
       dated("a", "Ljubljana"),

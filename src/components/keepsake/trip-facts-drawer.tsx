@@ -10,18 +10,30 @@ import {
 } from "react";
 
 import { shareNights } from "@/features/conversation/contracts";
-import { PACES, type Pace } from "@/features/itinerary/contracts";
-import type { TripFacts, TripFactsInput } from "@/features/trips/contracts";
+import {
+  extraNightWords,
+  nightsOf,
+  PACES,
+  nightsToSave,
+  type Pace,
+} from "@/features/itinerary/contracts";
+import type {
+  CommitmentDto,
+  TripFacts,
+  TripFactsInput,
+} from "@/features/trips/contracts";
 import { callApi, changeTrip, failureWords } from "@/lib/trip-api";
 import type { DisplacedPick } from "@/use-cases/plan-snapshot";
 
 import {
   DatesControl,
   fitNights,
+  nightsAs,
   NightsControl,
   Stepper,
   type Dates,
 } from "./answer-slip";
+import { DateLineStamp } from "./date-line-stamp";
 import { BudgetFields, PurposeField, Sheet } from "./facts-fields";
 import { dateRange, nightsBetween, shortDayLabel } from "./format";
 import { button, buttonSecond, cardTitle, chip, quiet } from "./styles";
@@ -56,8 +68,8 @@ export const newDraft = (): Draft => ({
   pace: null,
 });
 
-/** The trip's nights by its facts: the dates, else its length, else every city's set nights. */
-function tripNights(facts: TripFacts): number | null {
+/** The trip's nights by the calendar: its dates, else its length, else every city's set nights. */
+function calendarNights(facts: TripFacts): number | null {
   if (facts.startDate && facts.endDate) {
     return nightsBetween(facts.startDate, facts.endDate);
   }
@@ -88,33 +100,82 @@ export function shownDates(initial: TripFacts, draft: Draft): Dates {
  * that only move keep them. Otherwise they show as stored, with unset nights
  * as the dates would share them. `fits` is false when the trip is now
  * shorter than its cities.
+ *
+ * These are the nights as the trip's facts keep them, worked out from the
+ * calendar's. Where a flight back over the date line repeats one, the drawer
+ * shows those slept (`sleptAt`), and what it saves reads back as just those.
  */
 export function nightsAt(
   initial: TripFacts,
   draft: Draft,
+  commitments: CommitmentDto[] = [],
 ): { nights: number[] | null; fits: boolean; send: boolean } {
-  const stored = initial.cities.map((entry) => entry.nights);
-  const hand = draft.nights?.length === stored.length ? draft.nights : null;
-  const before = tripNights(initial);
   const { start, end } = shownDates(initial, draft);
+  const at = { ...initial, startDate: start, endDate: end };
+  const saved = initial.cities.map((entry) => entry.nights);
+  const set = saved.every((nights) => nights !== null);
+  const now = nightsOf(initial, commitments);
+  const stored = set ? now.shared : saved;
+  const hand = draft.nights?.length === stored.length ? draft.nights : null;
+  const before = calendarNights({
+    ...initial,
+    cities: initial.cities.map(({ city }, index) => ({
+      city,
+      nights: stored[index],
+    })),
+  });
   const total = start && end ? nightsBetween(start, end) : before;
   const resized = draft.dates !== null && total !== null && total !== before;
   const fits = !resized || (total ?? 0) >= stored.length;
-  const set = stored.every((nights) => nights !== null);
-  if (hand || (resized && set)) {
+  // Nights saved as slept don't fill other dates: the flight is off them.
+  const moved = start !== initial.startDate || end !== initial.endDate;
+  const unfit =
+    moved && Boolean(start && end) && stored.some((n, i) => n !== saved[i]);
+  if (hand || ((resized || unfit) && set)) {
     const base = hand ?? (stored as number[]);
-    const fitted = total === null ? base : fitNights(base, total);
-    if (!fitted) return { nights: base, fits: false, send: false };
-    const send = fitted.some((count, index) => count !== stored[index]);
-    return { nights: fitted, fits: true, send };
+    const kept =
+      total === null
+        ? base
+        : ((hand && nightsToSave(at, commitments, hand, true)) ??
+          fitted(at, commitments, base, total));
+    if (!kept) return { nights: base, fits: false, send: false };
+    const had = moved ? saved : now.saved;
+    const send = kept.some((count, index) => count !== had[index]);
+    return { nights: kept, fits: true, send };
   }
-  if (set) return { nights: stored as number[], fits, send: false };
+  if (set) return { nights: now.saved as number[], fits, send: false };
+  // A flight back over the date line says which nights come before it.
+  const flown = nightsOf(at, commitments);
   // One city with no nights of its own follows the dates.
-  const shared =
-    total && (stored.length > 1 || stored[0] !== null)
+  const shared = flown.twice.length
+    ? (flown.saved as number[])
+    : total && (stored.length > 1 || stored[0] !== null)
       ? shareNights(stored, total)
       : null;
   return { nights: shared, fits, send: false };
+}
+
+/** The calendar's nights fitted to a new length, as the facts keep them. */
+function fitted(
+  facts: TripFacts,
+  commitments: CommitmentDto[],
+  nights: number[],
+  total: number,
+): number[] | null {
+  const fit = fitNights(nights, total);
+  return fit && nightsToSave(facts, commitments, fit, true);
+}
+
+/** The nights slept, as the drawer shows them: with the dates and the nights set here. */
+export function sleptAt(
+  initial: TripFacts,
+  draft: Draft,
+  commitments: CommitmentDto[],
+) {
+  const { start, end } = shownDates(initial, draft);
+  const at = { ...initial, startDate: start, endDate: end };
+  const { nights } = nightsAt(initial, draft, commitments);
+  return nights ? nightsAs(at, commitments, nights) : nightsOf(at, commitments);
 }
 
 /**
@@ -127,6 +188,7 @@ export function draftChange(
   initial: TripFacts,
   pace: Pace | null,
   draft: Draft,
+  commitments: CommitmentDto[] = [],
 ): { facts: TripFactsInput; pace: Pace | null; ready: boolean } {
   const facts: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(draft.edits)) {
@@ -143,7 +205,7 @@ export function draftChange(
     facts.startDate = start;
     facts.endDate = end;
   }
-  const shared = nightsAt(initial, draft);
+  const shared = nightsAt(initial, draft, commitments);
   if (shared.send && shared.nights) {
     const nights = shared.nights;
     facts.cities = initial.cities.map((entry, index) => ({
@@ -173,11 +235,14 @@ export function layoutChange(change: ReturnType<typeof draftChange>) {
 function Section({
   title,
   aside,
+  stamp,
   answered = true,
   children,
 }: {
   title: string;
   aside?: string;
+  /** Beside the aside: why its count is higher than the dates say. */
+  stamp?: ReactNode;
   answered?: boolean;
   children: ReactNode;
 }) {
@@ -185,15 +250,18 @@ function Section({
     <Sheet answered={answered} className="mt-4 px-[18px] pt-4 pb-[18px]">
       <fieldset className="grid min-w-0 gap-3">
         <legend className="sr-only">{title}</legend>
-        <p
-          aria-hidden
-          className="flex items-baseline justify-between gap-3 font-sans text-sm"
-        >
-          <span className="font-headline text-[20px] leading-[1.1] tracking-serif">
-            {title}
-          </span>
-          {aside && <span className="text-right">{aside}</span>}
-        </p>
+        <div className="relative flex items-center gap-2">
+          <p
+            aria-hidden
+            className="flex min-w-0 flex-1 items-baseline justify-between gap-3 font-sans text-sm"
+          >
+            <span className="font-headline text-[20px] leading-[1.1] tracking-serif">
+              {title}
+            </span>
+            {aside && <span className="text-right">{aside}</span>}
+          </p>
+          {stamp}
+        </div>
         {children}
       </fieldset>
     </Sheet>
@@ -293,6 +361,7 @@ export function TripFactsDrawer({
   tripId,
   revision,
   facts: initial,
+  commitments = [],
   pace,
   picked,
   month,
@@ -300,6 +369,8 @@ export function TripFactsDrawer({
   tripId: string;
   revision: number;
   facts: TripFacts;
+  /** What is decided: a flight back over the date line repeats a night. */
+  commitments?: CommitmentDto[];
   /** The pace the plan's days go by, when there is a plan. */
   pace: Pace | null;
   /** Whether any day holds a pick. */
@@ -327,7 +398,7 @@ export function TripFactsDrawer({
     if (open && dialog && !dialog.open) dialog.showModal();
   }, [open]);
 
-  const change = draft && draftChange(initial, pace, draft);
+  const change = draft && draftChange(initial, pace, draft, commitments);
   const layout = change && layoutChange(change);
   const layoutKey = layout ? JSON.stringify(layout) : null;
   const changed =
@@ -413,8 +484,18 @@ export function TripFactsDrawer({
   const dates = draft ? shownDates(initial, draft) : null;
   const { start, end } = dates ?? { start: null, end: null };
   const shared = draft
-    ? nightsAt(initial, draft)
+    ? nightsAt(initial, draft, commitments)
     : { nights: null, fits: true, send: false };
+  const slept = draft && sleptAt(initial, draft, commitments);
+  const extraNight = slept && extraNightWords(slept);
+  const sleptNights =
+    shared.nights &&
+    nightWords(
+      (slept?.cities ?? shared.nights).reduce<number>(
+        (sum, nights) => sum + (nights ?? 0),
+        0,
+      ),
+    );
 
   return (
     <>
@@ -456,10 +537,11 @@ export function TripFactsDrawer({
               {names.length > 1 && (
                 <Section
                   title="Nights in each city"
-                  aside={
-                    shared.nights
-                      ? `${shared.nights.reduce((a, b) => a + b, 0)} nights`
-                      : undefined
+                  aside={sleptNights || undefined}
+                  stamp={
+                    extraNight && (
+                      <DateLineStamp {...extraNight} slip="right-0" />
+                    )
                   }
                 >
                   {!shared.fits && (
@@ -473,6 +555,10 @@ export function TripFactsDrawer({
                       names={names}
                       startDate={start}
                       nights={shared.nights}
+                      slept={slept ?? undefined}
+                      read={(nights) =>
+                        sleptAt(initial, { ...draft!, nights }, commitments)
+                      }
                       onNights={(nights) =>
                         update((current) => ({ ...current, nights }))
                       }
@@ -489,7 +575,7 @@ export function TripFactsDrawer({
                 title="Dates"
                 aside={
                   start && end
-                    ? `${dateRange(start, end)}, ${nightWords(nightsBetween(start, end))}`
+                    ? `${dateRange(start, end)}, ${nightWords(slept?.twice.length ? slept.total! : nightsBetween(start, end))}`
                     : undefined
                 }
                 answered={Boolean(start)}
@@ -500,6 +586,7 @@ export function TripFactsDrawer({
                   onDates={(dates) =>
                     update((current) => ({ ...current, dates }))
                   }
+                  nights={slept?.twice.length ? slept.total : null}
                   saysRange={false}
                 />
               </Section>

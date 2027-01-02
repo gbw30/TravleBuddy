@@ -397,12 +397,13 @@ describe("what is decided on a date lived twice", () => {
     ]);
   });
 
-  it("else by the clock, and where the clock can't tell, where it was: in the city left", () => {
+  it("else by the clock, and where the clock can't tell, in the city most of the date is lived in", () => {
     const at = (date: string, startTime: string) =>
       where(thing({ date, startTime }));
     // After the way to the 10:00 flight has begun, only Honolulu is left.
     expect(at("2027-03-03", "15:00")).toEqual(["5 03-03 Honolulu"]);
-    expect(at("2027-03-03", "07:00")).toEqual(["3 03-03 Auckland"]);
+    // At 07:00 both are possible: ten hours in Auckland, the whole day in Honolulu.
+    expect(at("2027-03-03", "07:00")).toEqual(["5 03-03 Honolulu"]);
     expect(at("2027-03-02", "12:00")).toEqual(["2 03-02 Auckland"]);
     expect(at("2027-03-02", "21:15")).toEqual(["2 03-02 Auckland"]);
     expect(

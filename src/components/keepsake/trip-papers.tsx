@@ -1,3 +1,4 @@
+import { nightsOf } from "@/features/itinerary/contracts";
 import type { CommitmentDto, TripFacts } from "@/features/trips/contracts";
 
 import { dateRange, longDayLabel, nightsBetween } from "./format";
@@ -19,10 +20,16 @@ const list = (items: string[]) => new Intl.ListFormat("en-GB").format(items);
 export const nightWords = (nights: number) => count(nights, "night");
 
 /**
- * The nights in each city, as far as they are known. A trip to one city spends
- * all its nights there, whatever that city says of its own.
+ * The nights slept in each city, as far as they are known. A trip to one city
+ * spends all its nights there, whatever that city says of its own. Without the
+ * trip's commitments a flight back over the date line can't be counted.
  */
-export function cityNights(facts: TripFacts): (number | null)[] {
+export function cityNights(
+  facts: TripFacts,
+  commitments: CommitmentDto[] = [],
+): (number | null)[] {
+  const slept = nightsOf(facts, commitments);
+  if (slept.twice.length > 0) return slept.cities;
   const { cities, startDate, endDate, lengthNights } = facts;
   const own = cities.map(({ nights }) => (entered(nights) ? nights : null));
   if (cities.length !== 1) return own;
@@ -34,8 +41,12 @@ export function cityNights(facts: TripFacts): (number | null)[] {
 }
 
 /** When the trip is: its dates, or else the rough length and month. Null when neither is known. */
-export function whenWords(facts: TripFacts): string | null {
+export function whenWords(
+  facts: TripFacts,
+  commitments: CommitmentDto[] = [],
+): string | null {
   const { startDate: start, endDate: end, timeOfYear } = facts;
+  const slept = nightsOf(facts, commitments);
   const length = entered(facts.lengthNights)
     ? facts.lengthNights
     : facts.cities.length === 1
@@ -43,7 +54,12 @@ export function whenWords(facts: TripFacts): string | null {
       : null;
   if (usable(start)) {
     const last = usable(end) && end >= start ? end : null;
-    const nights = last ? nightsBetween(start, last) : length;
+    const nights =
+      slept.twice.length > 0
+        ? slept.total
+        : last
+          ? nightsBetween(start, last)
+          : length;
     return [dateRange(start, last), nights && nightWords(nights)]
       .filter(Boolean)
       .join(", ");
@@ -86,8 +102,12 @@ export const budgetWords = (facts: TripFacts): string | null =>
  * All that is known of an archived trip, in sentences: it has no Trip facts to
  * open. Its dates stand under its name.
  */
-export function factSentences(facts: TripFacts, pace: string | null): string {
-  const nights = cityNights(facts);
+export function factSentences(
+  facts: TripFacts,
+  pace: string | null,
+  commitments: CommitmentDto[] = [],
+): string {
+  const nights = cityNights(facts, commitments);
   const stays = facts.cities.map(({ city }, at) =>
     [city.name, nights[at] && nightWords(nights[at])].filter(Boolean).join(" "),
   );
@@ -143,18 +163,21 @@ const SHOWN_BOOKINGS = 5;
 export function TripPapers({
   facts,
   commitments,
+  tickets = commitments,
   onEdit,
   className = "",
 }: {
   facts: TripFacts;
   /** Left out where the same tickets already stand in the form. */
   commitments?: CommitmentDto[];
+  /** What the nights are counted with, also where no ticket is shown. */
+  tickets?: CommitmentDto[];
   /** Opens a step of the brief, counted from 0. */
   onEdit?: (step: 0 | 1) => void;
   className?: string;
 }) {
   const names = facts.cities.map(({ city }) => city.name);
-  const when = whenWords(facts);
+  const when = whenWords(facts, tickets);
   const who = whoWords(facts);
   const blank = names.length === 0;
   const title = blank
@@ -162,7 +185,7 @@ export function TripPapers({
     : names.length > SHOWN_CITIES
       ? `${names[0]} and ${names.length - 1} more`
       : list(names);
-  const nights = cityNights(facts);
+  const nights = cityNights(facts, tickets);
   // One city: its nights stand with the dates.
   const stays =
     names.length > SHOWN_CITIES || (names.length > 1 && nights.some(Boolean))

@@ -7,7 +7,13 @@ import {
   type Fact,
   type Sentence,
 } from "@/lib/wording";
-import type { PlanDay } from "@/features/itinerary/contracts";
+import {
+  extraNightWords,
+  nightsOf,
+  nightsUnbooked,
+  nightsToSave,
+  type PlanDay,
+} from "@/features/itinerary/contracts";
 import { cityLabel, type City } from "@/features/places/contracts";
 import {
   commitmentInputSchema,
@@ -32,7 +38,6 @@ import {
   allowedValues,
   QUESTIONS,
   TASTE_DEFAULTS,
-  tripNights,
   type Readiness,
   type ScriptState,
 } from "./script";
@@ -161,11 +166,16 @@ export function intentOfTap(question: Question, values: string[]): Intent {
  * (PRD 7.5: where to stay comes right after fixed commitments).
  */
 export function nightsWithoutStay(trip: Trip): number | null {
-  const { startDate, endDate, lengthNights } = trip.facts;
+  const { startDate, endDate } = trip.facts;
   const stays = trip.commitments.filter((item) => item.kind === "STAY");
   if (!startDate || !endDate) {
-    return stays.length === 0 ? lengthNights : null;
+    return stays.length === 0
+      ? nightsOf(trip.facts, trip.commitments).total
+      : null;
   }
+  // A date lived twice has a night in each city.
+  const twice = nightsUnbooked(trip.facts, trip.commitments);
+  if (twice !== null) return twice;
   const booked = new Set<string>();
   for (const stay of stays) {
     if (!stay.date || !stay.endDate) continue;
@@ -178,6 +188,19 @@ export function nightsWithoutStay(trip: Trip): number | null {
     if (!booked.has(night)) open += 1;
   }
   return open;
+}
+
+/** Why there is a night more than between the dates, wherever the nights are said. */
+function dateLineNote({ facts, commitments }: Trip): Sentence[] {
+  const words = extraNightWords(nightsOf(facts, commitments));
+  return words
+    ? [
+        fixedSentence("nights-date-line", "{why} {more}", [
+          computed("why", words.why, "nights-slept"),
+          computed("more", words.more, "nights-slept"),
+        ]),
+      ]
+    : [];
 }
 
 function stayNote(trip: Trip): Sentence[] {
@@ -194,6 +217,7 @@ function stayNote(trip: Trip): Sentence[] {
             { open },
           ),
         ]),
+        ...dateLineNote(trip),
         fixed(
           "stay-add",
           "Add a stay under Already decided when you book one.",
@@ -263,9 +287,13 @@ function skip(waiting: Question | null): Decision {
  */
 function skipNights(trip: Trip): Decision {
   const { cities } = trip.facts;
-  const total = tripNights(trip.facts);
-  const split =
-    total === null
+  const nights = nightsOf(trip.facts, trip.commitments);
+  const { total } = nights;
+  // A flight back over the date line says itself which nights come before it.
+  const flown = nights.twice.length > 0;
+  const split = flown
+    ? (nights.saved as number[])
+    : total === null
       ? null
       : shareNights(
           cities.map((stay) => stay.nights),
@@ -290,8 +318,9 @@ function skipNights(trip: Trip): Decision {
     };
   }
   const set = cities.filter((stay) => stay.nights !== null);
-  const how =
-    set.length === 0
+  const how = flown
+    ? "ticket"
+    : set.length === 0
       ? "even"
       : cities.every(
             (stay, index) =>
@@ -300,11 +329,18 @@ function skipNights(trip: Trip): Decision {
         ? "kept"
         : "afresh";
   const says = {
+    ticket:
+      "I shared the nights by your ticket: {split}. Change it under the facts.",
     even: "I split the nights evenly: {split}. Change it under the facts.",
     kept: "I kept the nights you set and split the rest evenly: {split}. Change it under the facts.",
     afresh:
       "The nights you set did not fit the trip, so I split them all evenly: {split}. Change it under the facts.",
   }[how];
+  const after = {
+    ...trip,
+    facts: { ...trip.facts, ...checked.data } as TripFacts,
+  };
+  const slept = nightsOf(after.facts, trip.commitments).cities;
   return {
     change: { type: "facts", facts: checked.data },
     ...reply(
@@ -317,7 +353,7 @@ function skipNights(trip: Trip): Decision {
             "split",
             list(
               cities.map(
-                (stay, index) => `${split[index]} in ${stay.city.name}`,
+                (stay, index) => `${slept[index]} in ${stay.city.name}`,
               ),
             ),
             "nights-split",
@@ -325,18 +361,20 @@ function skipNights(trip: Trip): Decision {
           ),
         ],
       ),
+      ...dateLineNote(after),
     ),
   };
 }
+
+const isCities = (
+  nights: TripFacts["cities"] | Sentence[],
+): nights is TripFacts["cities"] => "city" in nights[0];
 
 /**
  * The nights told for each city, set on the trip's cities in order, or what
  * is wrong with them. A city named twice takes its numbers in order.
  */
-function nightsFor(
-  given: { city: string; nights: number }[],
-  facts: TripFacts,
-): TripFacts["cities"] | Sentence {
+function matched(given: { city: string; nights: number }[], facts: TripFacts) {
   const left = [...given];
   const cities = facts.cities.map(({ city }) => {
     const at = left.findIndex(
@@ -344,57 +382,84 @@ function nightsFor(
     );
     return { city, nights: at < 0 ? null : left.splice(at, 1)[0].nights };
   });
-  const missing = cities.filter((stay) => stay.nights === null);
-  if (missing.length > 0) {
-    return fixedSentence(
-      "nights-missing",
-      "I need the nights in {names} as well. Please give a number for every city.",
-      [
-        computed(
-          "names",
-          list(missing.map(({ city }) => city.name)),
-          "nights-missing",
-          { count: missing.length },
-        ),
-      ],
-    );
-  }
-  if (left.length > 0) {
-    return fixedSentence(
-      "nights-unknown-city",
-      "I could not match {names} to a city of this trip. Please give the nights again.",
-      [told("names", list(left.map((item) => item.city)))],
-    );
-  }
-  if (cities.some((stay) => stay.nights! < 1)) {
-    return fixed(
-      "nights-at-least-one",
-      "Every city needs at least one night. Please give them again.",
-    );
-  }
-  const total = tripNights(facts);
-  const sum = cities.reduce((all, stay) => all + stay.nights!, 0);
-  if (total !== null && sum !== total) {
-    return fixedSentence(
-      "nights-total",
-      "Those add up to {sum}, but the trip has {total}. Please give them again.",
-      [
-        told("sum", count(sum, "night")),
-        computed("total", count(total, "night"), "trip-nights", { total }),
-      ],
-    );
-  }
-  return cities;
+  return { cities, left };
 }
 
-function summary(facts: TripFactsInput): string {
+function nightsFor(
+  given: { city: string; nights: number }[],
+  facts: TripFacts,
+  commitments: Trip["commitments"],
+): TripFacts["cities"] | Sentence[] {
+  const { cities, left } = matched(given, facts);
+  const missing = cities.filter((stay) => stay.nights === null);
+  if (missing.length > 0) {
+    return [
+      fixedSentence(
+        "nights-missing",
+        "I need the nights in {names} as well. Please give a number for every city.",
+        [
+          computed(
+            "names",
+            list(missing.map(({ city }) => city.name)),
+            "nights-missing",
+            { count: missing.length },
+          ),
+        ],
+      ),
+    ];
+  }
+  if (left.length > 0) {
+    return [
+      fixedSentence(
+        "nights-unknown-city",
+        "I could not match {names} to a city of this trip. Please give the nights again.",
+        [told("names", list(left.map((item) => item.city)))],
+      ),
+    ];
+  }
+  if (cities.some((stay) => stay.nights! < 1)) {
+    return [
+      fixed(
+        "nights-at-least-one",
+        "Every city needs at least one night. Please give them again.",
+      ),
+    ];
+  }
+  const { total } = nightsOf(facts, commitments);
+  const sum = cities.reduce((all, stay) => all + stay.nights!, 0);
+  const shared = nightsToSave(
+    facts,
+    commitments,
+    cities.map((stay) => stay.nights!),
+  );
+  if (!shared) {
+    return [
+      fixedSentence(
+        "nights-total",
+        "Those add up to {sum}, but the trip has {total}. Please give them again.",
+        [
+          told("sum", count(sum, "night")),
+          computed("total", count(total!, "night"), "trip-nights", {
+            total: total!,
+          }),
+        ],
+      ),
+      ...dateLineNote({ facts, commitments }),
+    ];
+  }
+  return cities.map((stay, at) => ({ ...stay, nights: shared[at] }));
+}
+
+/** The facts as saved, in words. `slept`: the nights slept in each city, not as they are saved. */
+function summary(facts: TripFactsInput, slept: (number | null)[]): string {
   const parts: string[] = [];
   if (facts.cities?.length) {
     parts.push(
       facts.cities
         .map(
-          ({ city, nights }) =>
-            cityLabel(city) + (nights ? ` (${count(nights, "night")})` : ""),
+          ({ city }, at) =>
+            cityLabel(city) +
+            (slept[at] ? ` (${count(slept[at], "night")})` : ""),
         )
         .join(", then "),
     );
@@ -503,9 +568,9 @@ function facts(
         ),
       );
     } else {
-      const shared = nightsFor(intent.nights, on);
+      const shared = nightsFor(intent.nights, on, trip.commitments);
       // Wrong nights are said and asked again; nothing is guessed.
-      if (!Array.isArray(shared)) return nothing(shared);
+      if (!isCities(shared)) return nothing(...shared);
       input.cities = shared;
     }
   }
@@ -554,12 +619,52 @@ function facts(
       ),
     );
   }
+  const after = { ...trip.facts, ...checked.data } as TripFacts;
+  const slept = nightsOf(after, trip.commitments);
+  const given = intent.nights?.reduce((all, { nights }) => all + nights, 0);
+  // Nights that fill the calendar are right as they are: one is slept twice.
+  const changed =
+    slept.twice.length > 0 &&
+    intent.nights?.length &&
+    given !== slept.total! - slept.twice.length / 2 &&
+    matched(intent.nights, after).cities.some(
+      ({ nights }, at) => nights !== slept.cities[at],
+    );
   return {
     change: { type: "facts", facts: checked.data },
     ...reply(
       sentence("facts-saved", "Got it: {summary}.", [
-        told("summary", summary(checked.data)),
+        told("summary", summary(checked.data, slept.cities)),
       ]),
+      ...(given === undefined
+        ? []
+        : slept.twice.length === 0 &&
+            slept.total !== null &&
+            given > slept.total
+          ? [
+              fixedSentence(
+                "nights-off-the-ticket",
+                "Your ticket back over the date line is not on the day you move on now, so the trip has {total}.",
+                [
+                  computed(
+                    "total",
+                    count(slept.total, "night"),
+                    "nights-slept",
+                  ),
+                ],
+              ),
+            ]
+          : [
+              ...(changed
+                ? [
+                    fixed(
+                      "nights-changed",
+                      "The nights you gave do not go with your ticket back over the date line, so I changed them.",
+                    ),
+                  ]
+                : []),
+              ...dateLineNote({ facts: after, commitments: trip.commitments }),
+            ]),
       ...notes,
     ),
   };

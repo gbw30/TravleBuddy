@@ -1,13 +1,23 @@
 "use client";
 
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
+import {
+  extraNightWords,
+  nightsOf,
+  nightsToSave,
+} from "@/features/itinerary/contracts";
 import { cityLabel } from "@/features/places/contracts";
-import type { Firmness, TripFacts } from "@/features/trips/contracts";
+import type {
+  CommitmentDto,
+  Firmness,
+  TripFacts,
+} from "@/features/trips/contracts";
 import { CURRENCIES } from "@/lib/currency";
 import type { BriefProblem } from "@/use-cases/brief-view";
 
 import { CityPicker } from "./city-picker";
+import { DateLineStamp } from "./date-line-stamp";
 import { LyingTag } from "./luggage-tag";
 import {
   field,
@@ -154,17 +164,87 @@ export function FirmnessChoice({
   );
 }
 
-/** The cities in order, with the nights in each. */
+/**
+ * What the facts keep of the nights in the fields: just those, unless the trip
+ * would count others from them and there is a form that reads back right. That
+ * is so only for a trip with a length and no last day.
+ */
+export function keptNights(
+  facts: TripFacts,
+  commitments: CommitmentDto[],
+  fields: (number | null)[],
+): (number | null)[] {
+  const read = (nights: (number | null)[]) =>
+    nightsOf(
+      {
+        ...facts,
+        cities: facts.cities.map(({ city }, at) => ({
+          city,
+          nights: nights[at],
+        })),
+      },
+      commitments,
+    );
+  const right = (nights: (number | null)[]) =>
+    read(nights).cities.join() === fields.join();
+  // Without a repeated date the nights are the numbers, whatever they are.
+  if (right(fields) || fields.includes(null)) return fields;
+  const other = nightsToSave(facts, commitments, fields as number[]);
+  return other && right(other) ? other : fields;
+}
+
+/** One field typed in: every number on the screen after it, and the cities as saved. */
+export function editNights(
+  facts: TripFacts,
+  commitments: CommitmentDto[],
+  shown: (number | null)[],
+  at: number,
+  nights: number | null,
+) {
+  const fields = shown.map((count, index) => (index === at ? nights : count));
+  const kept = keptNights(facts, commitments, fields);
+  const cities = facts.cities.map((entry, index) => ({
+    ...entry,
+    nights: kept[index],
+  }));
+  return { fields, cities };
+}
+
+/**
+ * The cities in order, with the nights in each: those slept until one is
+ * edited. From then on the fields hold what was typed and what stood beside it.
+ */
 export function WhereFields({
   facts,
+  commitments = [],
   set,
   problem,
-}: Fields & { problem?: ShownProblem }) {
+}: Fields & {
+  /** What the nights are counted with. */
+  commitments?: CommitmentDto[];
+  problem?: ShownProblem;
+}) {
   const messageId = useId();
   const mark = marks(problem, messageId);
-  const setCities = (cities: TripFacts["cities"]) => set({ cities });
+  // Other cities, or another order: the fields show the facts again.
+  const setCities = (cities: TripFacts["cities"]) => {
+    setFields(null);
+    set({ cities });
+  };
   const alone = facts.cities.length === 1;
   const stay = alone ? cityNights(facts)[0] : null;
+  const slept = nightsOf(facts, commitments);
+  const extraNight = extraNightWords(slept);
+  // The numbers on the screen since the first edit, for the cities as they stand.
+  const [fields, setFields] = useState<(number | null)[] | null>(null);
+  const shown =
+    fields ??
+    (extraNight ? slept.cities : facts.cities.map(({ nights }) => nights));
+  function typeNights(at: number, nights: number | null) {
+    const edited = editNights(facts, commitments, shown, at, nights);
+    setFields(edited.fields);
+    set({ cities: edited.cities });
+  }
   // One city has every night of the trip: once the dates or the length say
   // how many, there is nothing to enter.
   const counted =
@@ -179,7 +259,7 @@ export function WhereFields({
     <>
       {facts.cities.length > 0 && (
         <ol className="space-y-2">
-          {facts.cities.map(({ city, nights }, index) => (
+          {facts.cities.map(({ city }, index) => (
             <li key={`${cityLabel(city)}-${index}`} className="max-w-[440px]">
               <LyingTag
                 title={city.name}
@@ -196,18 +276,9 @@ export function WhereFields({
                         type="number"
                         min={1}
                         max={90}
-                        value={nights ?? ""}
+                        value={shown[index] ?? ""}
                         onChange={(event) =>
-                          setCities(
-                            facts.cities.map((entry, at) =>
-                              at === index
-                                ? {
-                                    ...entry,
-                                    nights: whole(event.target.value),
-                                  }
-                                : entry,
-                            ),
-                          )
+                          typeNights(index, whole(event.target.value))
                         }
                         className={fieldControl}
                       />
@@ -250,6 +321,13 @@ export function WhereFields({
             </li>
           ))}
         </ol>
+      )}
+      {/* Under the tags, which cut off all that reaches over their edge. */}
+      {extraNight && slept.total !== null && (
+        <div className="relative mt-2.5 flex items-center gap-2 font-sans text-sm">
+          {nightWords(slept.total)} in all
+          <DateLineStamp {...extraNight} />
+        </div>
       )}
       <Problem id={messageId} text={problem?.text} />
       {facts.cities.length < 12 && (

@@ -22,12 +22,14 @@ import {
 import {
   addDays,
   allowanceOf,
+  assumedOn,
   calendarOf,
   dayIds,
   fliesInto,
   daysBetween,
   isOn,
   mayBeOn,
+  staysOf,
   toMinutes,
   type CalendarDay,
 } from "./calendar";
@@ -36,7 +38,6 @@ import {
   SLOT_KINDS,
   slotWords,
   type Pace,
-  type PlanBlocker,
   type PlanDay,
   type PlanEntry,
   type PickPreview,
@@ -164,31 +165,6 @@ export function provisionalStart(
     if (date > today) return date;
   }
   return null;
-}
-
-type Stay = { city: City; nights: number };
-
-/**
- * The cities with the nights in each, or what is missing to know them. A trip
- * to one city spends all its nights there: the dates say how many, then the
- * length, then the city's own number, as the trip's facts show them.
- */
-function stays(facts: PlanContext["facts"]): Stay[] | PlanBlocker {
-  if (facts.cities.length === 0) return "where";
-  if (facts.cities.length === 1) {
-    const only = facts.cities[0];
-    const nights =
-      facts.startDate && facts.endDate
-        ? daysBetween(facts.startDate, facts.endDate)
-        : (facts.lengthNights ?? only.nights);
-    return nights === null ? "nights" : [{ city: only.city, nights }];
-  }
-  const known: Stay[] = [];
-  for (const { city, nights } of facts.cities) {
-    if (nights === null) return "nights";
-    known.push({ city, nights });
-  }
-  return known;
 }
 
 type Segment = { city: City; from: number; until: number };
@@ -342,7 +318,7 @@ export function buildPlanView(
     shelf: [...state.shelf],
     unplaced: [],
   };
-  const stayList = stays(context.facts);
+  const stayList = staysOf(context.facts);
   if (typeof stayList === "string") {
     return { ...base, days: [], blockers: [stayList] };
   }
@@ -719,10 +695,16 @@ export function buildPlanView(
     if (commitment.startTime || windowOf(commitment)) continue;
     if (startsTrip(commitment)) continue;
     if (unplaced.some((u) => u.commitmentId === commitment.id)) continue;
-    const dated = drafts.filter(
-      (draft) =>
-        draft.date === commitment.date && mayBeOn(draft.on, commitment),
-    );
+    const dated = drafts
+      .filter(
+        (draft) =>
+          draft.date === commitment.date && mayBeOn(draft.on, commitment),
+      )
+      // On a date lived twice: the day in the city it is in, or assumed in, first.
+      .sort(
+        (a, b) =>
+          Number(isOn(b.on, commitment)) - Number(isOn(a.on, commitment)),
+      );
     if (commitment.kind === "STAY" || commitment.kind === "TRANSPORT") {
       // A stay or a ticket with no time takes no part of the day.
       (dated[0] ?? drafts[0]).notes.push(commitment);
@@ -859,7 +841,15 @@ export function buildPlanView(
     const entries: PlanEntry[] = [];
     let city = draft.city.name;
     const put = (entry: Unlaid) => {
-      entries.push({ ...entry, city } as PlanEntry);
+      const c =
+        entry.type === "commitment" &&
+        context.commitments.find(({ id }) => id === entry.commitmentId);
+      const assumed = c && assumedOn(draft.on, c);
+      entries.push({
+        ...entry,
+        city,
+        ...(assumed ? { assumed } : {}),
+      } as PlanEntry);
     };
     for (const commitment of draft.notes) {
       put({
