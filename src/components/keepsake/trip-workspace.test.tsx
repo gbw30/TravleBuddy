@@ -108,6 +108,48 @@ describe("a day named in the conversation", () => {
   });
 });
 
+describe("where the places come from (TB-DSN-11)", () => {
+  const sample = card("s", "Nezu Museum");
+  const real = { ...card("r", "Mori Art Museum"), origin: "OSM" as const };
+  const own = { ...card("o", "Our picnic spot"), origin: "USER" as const };
+  const CREDIT = "data © OpenStreetMap contributors";
+
+  it("says at the top that the places are samples, and credits no map for them", () => {
+    const html = show(plan("d1-morning", [{ ...sample, origin: "SAMPLE" }]));
+    expect(html).toMatch(
+      /data-qa="sample-line".*This trip uses sample places\./,
+    );
+    expect(html.indexOf("sample-line")).toBeLessThan(html.indexOf("Nezu"));
+    expect(html).toContain("Places are samples, not real listings.");
+    expect(html).not.toContain(CREDIT);
+  });
+
+  it("counts a place already chosen, with no suggestion on the page", () => {
+    const html = show({
+      ...plan("d1-morning", []),
+      chosen: { s: { ...sample, origin: "SAMPLE" } },
+    });
+    expect(html).toContain("This trip uses sample places.");
+  });
+
+  it("says some when real places stand beside them, and keeps the map's credit", () => {
+    const html = show(
+      plan("d1-morning", [{ ...sample, origin: "SAMPLE" }, real]),
+    );
+    expect(html).toContain("This trip uses some sample places.");
+    expect(html).toContain("Some places are samples, not real listings.");
+    expect(html).toContain(`Other place ${CREDIT}`);
+  });
+
+  it("says nothing of samples when every place is real or the traveller's own", () => {
+    for (const cards of [[real], [real, own], [own], []]) {
+      const html = show(plan("d1-morning", cards));
+      expect(html).not.toContain("sample");
+      expect(html).toContain(`Place ${CREDIT}`);
+    }
+  });
+});
+
 describe("an empty shelf", () => {
   it("is left out, and the pace sits with the itinerary", () => {
     const html = show(plan("d1-morning", []));

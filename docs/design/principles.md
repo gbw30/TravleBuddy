@@ -3,7 +3,7 @@
 Status: operational
 Authority: How to design, build and judge any screen of TravleBuddy
 Related: [PRD section 15](../prd.md#15-visual-and-interaction-design), [requirements](../requirements.md) TB-DSN and TB-LND, [prototype review and design tokens](prototype-review.md), [design checks](../quality/design-checks.md)
-Last reviewed: 2026-12-29
+Last reviewed: 2027-01-01
 
 Read this before any work on a screen: a page, a component, a colour, a movement or a sentence. The requirements say what must be true. This page says how to get there and how to tell whether it is good.
 
@@ -53,6 +53,7 @@ This list is part research, part opinion. People are poor at telling generated w
 - Say what the traveller gets. "Features coming soon" instead of a list of limits, but only what is planned, and never a claim the product does not meet. (D)
 - One question at a time, in plain sentences. No labels from the inside of the system. (D)
 - Mark sample content as a sample. (D)
+- A disclaimer that holds for the whole page is one line. One that holds for a single thing stands under that thing. Samples are for now: the real product shows real places with real references, and then their line goes. (D, 2027-01-01)
 
 ## Faults we made, so nobody makes them again
 

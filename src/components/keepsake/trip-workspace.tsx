@@ -35,6 +35,7 @@ import {
   slotWord,
 } from "./plan-itinerary";
 import { fly, landingOf } from "./pick-flight";
+import { PlaceCredit, placeOrigins, SampleLine } from "./place-origins";
 import { Postcard } from "./postcard";
 import { Shelf } from "./shelf";
 import {
@@ -472,6 +473,7 @@ export function TripWorkspace({
       )[0]
     : undefined;
   const cards = proposal?.cards ?? [];
+  const origins = placeOrigins([...Object.values(plan.chosen), ...cards]);
   const pointed = cards.find((card) => card.placeId === previewing);
   const meaning = pointed && proposal?.previews[pointed.placeId];
   const preview =
@@ -543,6 +545,7 @@ export function TripWorkspace({
       aria-label="The plan"
       className="keepsake-desk -mx-3 rounded-panel px-4 pt-5 pb-6 sm:mx-0 md:px-10 md:pt-7 md:pb-8"
     >
+      <SampleLine {...origins} />
       {reportShown && (
         <BuildReportPanel
           tripId={tripId}
@@ -938,10 +941,7 @@ export function TripWorkspace({
                   }
                 />
               )}
-              <p className="font-sans text-[11px] text-muted">
-                Place data © OpenStreetMap contributors. Travel times and visit
-                lengths are estimates.
-              </p>
+              <PlaceCredit {...origins} />
             </>
           )}
         </div>
