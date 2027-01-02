@@ -11,6 +11,7 @@ export {
 } from "./day-plan";
 export {
   applyPlanAction,
+  clip,
   displacedPicks,
   forgetPlace,
   holdsPlace,

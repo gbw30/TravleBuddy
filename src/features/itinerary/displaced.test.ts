@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { PlaceDto } from "@/features/places/contracts";
 import type { CommitmentDto } from "@/features/trips/contracts";
 
-import { emptyPlanState, type Pace, type PlanState } from "./contracts";
+import {
+  emptyPlanState,
+  planStateSchema,
+  type Pace,
+  type PlanState,
+} from "./contracts";
 import { buildPlanView, pickPreview, type PlanContext } from "./day-plan";
 import { displacedPicks, settle, shelveDisplaced } from "./plan-actions";
 
@@ -146,6 +151,49 @@ describe("the picks a change displaces", () => {
     expect(displaced(picks, from, picks, to)).toEqual([
       ["d1-dinner", "Day 1's dinner is now your booking “Dinner at Den”."],
     ]);
+  });
+
+  it("cuts a long booking title, so the reason fits the shelf (#119)", () => {
+    const held = (title: string): CommitmentDto => ({
+      id: title,
+      kind: "MUST_SEE",
+      title,
+      date: "2027-04-11",
+      startTime: null,
+      endDate: null,
+      endTime: null,
+      reference: null,
+      note: null,
+      located: null,
+      transport: null,
+    });
+    // One more letter in front moves the cut by one: it falls on a pair once.
+    for (const title of [
+      "a".repeat(160),
+      "🍜".repeat(80),
+      `a${"🍜".repeat(79)}b`,
+    ]) {
+      const from = {
+        ...context(4, 2),
+        commitments: [held("Morning"), held(title)],
+      };
+      const to = {
+        ...from,
+        facts: {
+          ...from.facts,
+          startDate: "2027-04-11",
+          endDate: "2027-04-17",
+        },
+      };
+      const picks = state({ "d1-afternoon": "l3" });
+      const moved = displacedPicks(picks, from, picks, to);
+      const saved = planStateSchema.safeParse(shelveDisplaced(picks, moved));
+      expect(saved.error?.issues).toBeUndefined();
+      expect(moved[0].reason).toMatch(
+        /^Day 1's afternoon is now your booking “.+…”\.$/,
+      );
+      expect(moved[0].reason.isWellFormed()).toBe(true);
+    }
   });
 
   it("says when a place stays chosen on another day, so it does not go back to Saved for later", () => {

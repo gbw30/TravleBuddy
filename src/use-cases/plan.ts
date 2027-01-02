@@ -447,7 +447,7 @@ export async function cardsFor(
           longitude: before.longitude,
         }
       : last === undefined
-        ? stayAt(morningStayOf(positioned(trip.commitments), day.date))
+        ? stayAt(morningStayOf(positioned(trip.commitments), day.date, city))
         : last.type === "commitment" && last.travelIn !== undefined
           ? stayAt(trip.commitments.find((c) => c.id === last.commitmentId))
           : null;

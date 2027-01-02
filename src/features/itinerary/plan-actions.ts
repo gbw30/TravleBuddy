@@ -257,6 +257,21 @@ export function holdsPlace(state: PlanState, placeId: string): boolean {
   );
 }
 
+/** A text in at most `max` characters: a longer one ends in "…", and never in half a character pair. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  // A high surrogate left at the end has lost its other half.
+  return `${/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut}…`;
+}
+
+/** What a reason on the shelf may hold (planStateSchema). */
+const REASON_MAX = 200;
+const nowBooked = (part: string, title: string) => {
+  const words = (shown: string) => `${part} is now your booking “${shown}”.`;
+  return words(clip(title, REASON_MAX - words("").length));
+};
+
 /** A pick that a change to the trip's facts or pace takes off its day, and why. */
 export type Displaced = {
   slotId: string;
@@ -343,7 +358,7 @@ export function displacedPicks(
         entry.day > after.days.length
           ? `The trip now ends before day ${entry.day}.`
           : booking
-            ? `${part} is now your booking “${booking}”.`
+            ? nowBooked(part, booking)
             : `${part} is no longer in the plan.`;
     } else if (
       now.cityKey !== entry.cityKey &&

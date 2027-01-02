@@ -461,3 +461,237 @@ describe("a ticket across the date line", () => {
     expect(entry).toMatchObject({ start: "18:00", minutes: null });
   });
 });
+
+describe("a flight in the air for a whole day (#119)", () => {
+  const sydney = city("Sydney", -33.8688, 151.2093, "Australia/Sydney");
+  const flight = (over: Partial<CommitmentDto> = {}) =>
+    commitment({
+      title: "Flight",
+      kind: "TRANSPORT",
+      date: "2027-03-03",
+      startTime: "21:30",
+      endDate: "2027-03-05",
+      endTime: "06:10",
+      ...over,
+    });
+  const view = (
+    nights: [number, number],
+    commitments: CommitmentDto[],
+    over: Partial<PlanContext> = {},
+  ) =>
+    buildPlanView(
+      state({ picks: { "d4-lunch": pick("opera") } }),
+      trip(
+        [
+          { city: london, nights: nights[0] },
+          { city: sydney, nights: nights[1] },
+        ],
+        "2027-03-01",
+        "2027-03-07",
+        {
+          commitments,
+          places: { opera: place("opera", sydney, null) },
+          ...over,
+        },
+      ),
+    );
+
+  it("leaves the day between empty, and keeps a place chosen there for later", () => {
+    const plan = view([2, 4], [flight()], { breakfast: "included" });
+    expect(plan.days[3].date).toBe("2027-03-04");
+    expect(plan.days[3].entries).toEqual([]);
+    expect(plan.shelf.map((item) => item.placeId)).toEqual(["opera"]);
+    // The day it leaves and the day it lands are as they were.
+    expect(slots(plan.days[2].entries)).toContain("lunch 12:30");
+    expect(slots(plan.days[4].entries)).toContain("dinner 19:00");
+  });
+
+  it("assumes no journey on that day when the nights put the change of city there", () => {
+    expect(view([3, 3], [flight()]).days[3].entries).toEqual([]);
+  });
+
+  it("gives a must-see no time there, and says so", () => {
+    const wish = commitment({
+      id: "wish",
+      title: "See the harbour",
+      kind: "MUST_SEE",
+      date: "2027-03-04",
+    });
+    const plan = view([2, 4], [flight(), wish]);
+    expect(plan.days[3].entries).toEqual([]);
+    expect(plan.unplaced.map((item) => item.commitmentId)).toEqual(["wish"]);
+  });
+
+  it("empties nothing for a ticket with no time, such as a rail pass", () => {
+    const pass = flight({ startTime: null, endTime: null });
+    expect(slots(view([2, 4], [pass]).days[3].entries)).toHaveLength(5);
+  });
+
+  it("empties nothing for a ticket of two days or more: a pass, or a return trip typed as one", () => {
+    for (const [endDate, endTime] of [
+      ["2027-03-05", "21:30"],
+      ["2027-03-06", "06:10"],
+    ]) {
+      const pass = flight({ endDate, endTime });
+      expect(slots(view([2, 4], [pass]).days[3].entries)).toHaveLength(5);
+    }
+  });
+
+  it("counts no way back from a place in another city", () => {
+    const plan = buildPlanView(
+      state({ picks: { "d1-dinner": pick("opera") } }),
+      trip([{ city: london, nights: 2 }], "2027-03-01", "2027-03-03", {
+        commitments: [
+          commitment({
+            kind: "STAY",
+            title: "Hotel",
+            date: "2027-03-01",
+            endDate: "2027-03-03",
+            located: {
+              address: "London",
+              ref: "test:1",
+              latitude: london.latitude!,
+              longitude: london.longitude!,
+            },
+          }),
+        ],
+        places: { opera: place("opera", sydney, null) },
+      }),
+    );
+    expect(plan.days[0].entries).toContainEqual(
+      expect.objectContaining({ type: "place", placeId: "opera" }),
+    );
+    expect(plan.days[0].entries.map((e) => e.type)).not.toContain("return");
+  });
+});
+
+describe("a ticket that lands on an earlier date than it leaves (#119)", () => {
+  const auckland = city("Auckland", -36.8509, 174.7645, "Pacific/Auckland");
+  const flight = commitment({
+    title: "Flight",
+    kind: "TRANSPORT",
+    date: "2027-03-03",
+    startTime: "10:00",
+    endDate: "2027-03-02",
+    endTime: "20:00",
+    transport: {
+      mode: "FLIGHT",
+      origin: "Auckland",
+      destination: "Honolulu",
+      originZone: "Pacific/Auckland",
+      destinationZone: "Pacific/Honolulu",
+    },
+  });
+  const days = (
+    cities: { city: typeof tokyo; nights: number }[],
+    start: string,
+    ticket = flight,
+  ) =>
+    buildPlanView(
+      state(),
+      trip(cities, start, "2027-03-06", { commitments: [ticket] }),
+    ).days;
+  const whole = [
+    "morning 09:30",
+    "lunch 12:30",
+    "afternoon 14:45",
+    "afternoon-2 16:00",
+    "dinner 19:00",
+  ];
+  const tickets = (entries: PlanEntry[]) =>
+    entries.filter((e) => e.type === "commitment" || e.type === "allowance");
+
+  it("keeps the day before the flight whole, in the city it leaves from", () => {
+    const plan = days(
+      [
+        { city: auckland, nights: 2 },
+        { city: honolulu, nights: 3 },
+      ],
+      "2027-03-01",
+    );
+    expect(plan[1]).toMatchObject({ date: "2027-03-02", city: "Auckland" });
+    expect(slots(plan[1].entries)).toEqual(whole);
+    expect(tickets(plan[1].entries)).toEqual([]);
+    // The ticket is on the day it leaves, with the date it lands on.
+    expect(plan[2].entries).toMatchObject([
+      { type: "allowance", way: "to", start: "08:00" },
+      { type: "commitment", ticket: { arrivesOn: "2027-03-02" } },
+    ]);
+    expect(slots(plan[3].entries)).toEqual(whole);
+  });
+
+  it("does so when that day is the trip's first, with or without zones", () => {
+    for (const ticket of [flight, { ...flight, transport: null }]) {
+      const [first] = days(
+        [
+          { city: auckland, nights: 1 },
+          { city: honolulu, nights: 3 },
+        ],
+        "2027-03-02",
+        ticket,
+      );
+      expect(slots(first.entries)).toEqual(whole);
+      expect(tickets(first.entries)).toEqual([]);
+    }
+  });
+
+  it("counts no way between the two cities, whose hotels share a date", () => {
+    const hotel = (at: typeof honolulu, from: string, to: string) =>
+      commitment({
+        id: `hotel-${at.name}`,
+        kind: "STAY",
+        title: `Hotel ${at.name}`,
+        date: from,
+        startTime: "15:00",
+        endDate: to,
+        located: {
+          address: at.name,
+          ref: "test:1",
+          latitude: at.latitude!,
+          longitude: at.longitude!,
+        },
+      });
+    const view = buildPlanView(
+      state({ picks: { "d2-dinner": pick("zoo") } }),
+      trip(
+        [
+          { city: auckland, nights: 2 },
+          { city: honolulu, nights: 3 },
+        ],
+        "2027-03-01",
+        "2027-03-06",
+        {
+          // The one across the sea first, so the order doesn't save it.
+          commitments: [
+            hotel(honolulu, "2027-03-02", "2027-03-06"),
+            hotel(auckland, "2027-03-01", "2027-03-03"),
+            flight,
+          ],
+          places: { zoo: place("zoo", auckland, null) },
+        },
+      ),
+    );
+    const entries = view.days[1].entries;
+    expect(entries).toContainEqual(
+      expect.objectContaining({ type: "return", stay: "Hotel Auckland" }),
+    );
+    for (const entry of entries) {
+      const leg =
+        "travelIn" in entry
+          ? entry.travelIn
+          : "travel" in entry
+            ? entry.travel
+            : null;
+      expect(leg?.minutes ?? 0).toBeLessThan(120);
+    }
+  });
+
+  it("still starts the first day after the landing when the flight brings the traveller to the first city", () => {
+    const [first] = days([{ city: honolulu, nights: 4 }], "2027-03-02");
+    expect(slots(first.entries)).toEqual([]);
+    expect(tickets(first.entries)).toMatchObject([
+      { type: "commitment", start: "20:00" },
+      { type: "allowance", way: "from", start: "20:00" },
+    ]);
+  });
+});

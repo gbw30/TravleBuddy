@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { messageBodySchema } from "@/features/conversation/contracts";
 import type { PlaceDto } from "@/features/places/contracts";
 import type { TripDetail, TripFacts } from "@/features/trips/contracts";
 import { fill } from "@/lib/wording";
@@ -347,6 +348,139 @@ describe("what a save says", () => {
     expect(await tellFactsChange(tx, quick, said)).toBe(text);
     expect(await tellFactsChange(tx, trip, [])).toBeNull();
     expect(mocks.appendMessages).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a save that moves many picks (#119)", () => {
+  type Moved = { name: string; stays?: number };
+  const planned = async (items: Moved[]) => {
+    const one = (await planChange(tx, "user-1", trip, {
+      facts: threeAndThree,
+    }))!;
+    return {
+      ...one,
+      nextContext: {
+        ...one.nextContext,
+        places: Object.fromEntries(
+          items.map(({ name }, i) => [
+            `m${i}`,
+            place(`m${i}`, name, "lisbon|portugal"),
+          ]),
+        ),
+      },
+      displaced: items.map(({ stays }, i) => ({
+        ...one.displaced[0],
+        slotId: `d${i + 3}-lunch`,
+        placeId: `m${i}`,
+        day: i + 3,
+        stays: stays ?? null,
+      })),
+    } as Planned;
+  };
+  const says = async (items: Moved[]) =>
+    (await settleFactsChange(tx, trip, await planned(items)))
+      .map(fill)
+      .join(" ");
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+  const many = (length: number, item: (i: number) => Moved) =>
+    Array.from({ length }, (_, i) => item(i));
+
+  it("names the first three places and the number of the rest", async () => {
+    expect(
+      await says([
+        ...named("Senso-ji", "Ueno Park", "Nezu Shrine"),
+        ...many(32, (i) => ({ name: `Place ${i}` })),
+      ]),
+    ).toBe(
+      "Senso-ji, Ueno Park, Nezu Shrine and 32 more went back to Saved for later.",
+    );
+  });
+
+  it("names all of four, and counts two places of one name as two", async () => {
+    expect(await says(named("A", "B", "C", "D"))).toBe(
+      "A, B, C and D went back to Saved for later.",
+    );
+    expect(await says(named("A", "B", "C", "D", "E", "E"))).toBe(
+      "A, B, C and 3 more went back to Saved for later.",
+    );
+    expect(await says(named("A", "A", "B", "C", "D", "E"))).toBe(
+      "A, B, C and 3 more went back to Saved for later.",
+    );
+  });
+
+  it("names two picks that stay on another day, and the number of the other days", async () => {
+    expect(await says(many(9, (i) => ({ name: `Café ${i}`, stays: 2 })))).toBe(
+      "Café 0 came off day 3 and stays chosen for day 2. Café 1 came off day 4 and stays chosen for day 2. The same goes for 7 more days.",
+    );
+  });
+
+  it("fits a message whatever the names are, with the drawer's line before it", async () => {
+    // 160 characters, each of them a pair.
+    const long = (i: number) =>
+      `${"🍜".repeat(78)}${String(i).padStart(4, "0")}`;
+    const plan = await planned([
+      ...many(150, (i) => ({ name: long(i) })),
+      ...many(150, (i) => ({ name: long(i + 150), stays: 2 })),
+    ]);
+    const everything: TripFacts = {
+      ...facts,
+      cities: [{ city: porto, nights: 2 }],
+      startDate: "2027-05-10",
+      datesFirmness: "FIXED",
+      adults: 4,
+      budgetAmount: 900,
+      budgetFirmness: "FIXED",
+      purpose: "Holiday",
+    };
+    const text = await tellFactsChange(tx, trip, [
+      ...changedSentence(
+        trip,
+        { facts: everything },
+        {
+          ...plan,
+          next: { ...plan.next, pace: "relaxed" },
+        },
+      ),
+      ...(await settleFactsChange(tx, trip, plan)),
+    ]);
+    const body = mocks.appendMessages.mock.calls[0][2][0].body;
+    expect(messageBodySchema.safeParse(body).error?.issues).toBeUndefined();
+    expect(text!.isWellFormed()).toBe(true);
+    // An answer in conversation puts its own words first: they have room too.
+    expect(text!.length).toBeLessThan(900);
+
+    // The most it ever names: four that went back and three that stay.
+    const most = await says([
+      ...many(4, (i) => ({ name: long(i) })),
+      ...many(3, (i) => ({ name: long(i + 4), stays: 2 })),
+    ]);
+    expect(most).toContain("…");
+    expect(most.length).toBeLessThan(700);
+  });
+
+  it("still names every pick in the drawer, before it saves", async () => {
+    const picks = Object.fromEntries(
+      [4, 5, 6, 7].flatMap((day) =>
+        ["morning", "afternoon", "dinner"].map((kind) => [
+          `d${day}-${kind}`,
+          { placeId: "l1", minutes: null },
+        ]),
+      ),
+    );
+    const read = await mocks.readPlanState();
+    mocks.readPlanState.mockResolvedValue({
+      ...read,
+      state: { ...read.state, picks },
+    });
+    const shown = await previewFactsChange("user-1", "trip-1", {
+      facts: {
+        ...threeAndThree,
+        endDate: "2027-04-13",
+        cities: [{ city: lisbon, nights: 1 }],
+      },
+    });
+    // Twelve, less the afternoon the day of the move has no time for.
+    expect(shown).toHaveLength(11);
   });
 });
 

@@ -1,6 +1,7 @@
 import { appendMessages } from "@/features/conversation";
 import {
   buildPlanView,
+  clip,
   displacedPicks,
   readPlanState,
   settle,
@@ -136,17 +137,31 @@ export function namedDiffers(planned: Planned | null, named: Named[]) {
 const nameOf = (places: Record<string, PlaceDto>, item: Displaced) =>
   places[item.placeId]?.name ?? "A place";
 
+// A message holds 1,200 characters, and these lines share it with what the
+// save or the answer says first. So they name a few places, and the number of
+// the rest, and cut a very long name (#119). All seven lines stay under 700.
+const NAME_MAX = 60;
+/** All of them when they are `all` or fewer, else the first `some`. */
+const few = <T>(items: T[], all: number, some: number) =>
+  items.length <= all ? items : items.slice(0, some);
+
 /**
- * What happened to each displaced pick, in fixed words that are exactly true
+ * What happened to the displaced picks, in fixed words that are exactly true
  * (finding 4): it went back to Saved for later, or, chosen on another day
  * too, it stays there.
  */
 function fates(planned: Planned): Sentence[] {
   const { displaced, nextContext } = planned;
   const shelved = displaced.filter((item) => item.stays === null);
-  const names = [
-    ...new Set(shelved.map((item) => nameOf(nextContext.places, item))),
-  ];
+  const called = (item: Displaced) => nameOf(nextContext.places, item);
+  const names = few([...new Set(shelved.map(called))], 4, 3);
+  // Places, not names: two cafés may share one.
+  const rest = new Set(shelved.map((item) => item.placeId)).size - names.length;
+  const kept = displaced.filter((item) => item.stays !== null);
+  const told = few(kept, 3, 2);
+  // In practice one breakfast café on many days: days, not places.
+  const moreDays = new Set(kept.slice(told.length).map((item) => item.day))
+    .size;
   return [
     ...(names.length > 0
       ? [
@@ -154,33 +169,44 @@ function fates(planned: Planned): Sentence[] {
             "facts-shelved",
             "{places} went back to Saved for later.",
             [
-              computed("places", list(names), "picks-displaced", {
-                slots: shelved.map((item) => item.slotId).join(","),
-              }),
+              computed(
+                "places",
+                list([
+                  ...names.map((name) => clip(name, NAME_MAX)),
+                  ...(rest > 0 ? [`${rest} more`] : []),
+                ]),
+                "picks-displaced",
+                { slots: shelved.map((item) => item.slotId).join(",") },
+              ),
             ],
           ),
         ]
       : []),
-    ...displaced.flatMap((item) =>
-      item.stays === null
-        ? []
-        : [
-            fixedSentence(
-              "facts-kept",
-              "{place} came off day {from} and stays chosen for day {day}.",
-              [
-                computed(
-                  "place",
-                  nameOf(nextContext.places, item),
-                  "picks-displaced",
-                  { slot: item.slotId },
-                ),
-                computed("from", String(item.day), "picks-displaced"),
-                computed("day", String(item.stays), "picks-displaced"),
-              ],
-            ),
-          ],
+    ...told.map((item) =>
+      fixedSentence(
+        "facts-kept",
+        "{place} came off day {from} and stays chosen for day {day}.",
+        [
+          computed("place", clip(called(item), NAME_MAX), "picks-displaced", {
+            slot: item.slotId,
+          }),
+          computed("from", String(item.day), "picks-displaced"),
+          computed("day", String(item.stays), "picks-displaced"),
+        ],
+      ),
     ),
+    ...(kept.length > told.length
+      ? [
+          fixedSentence("facts-kept-more", "The same goes for {days}.", [
+            computed(
+              "days",
+              `${moreDays} more day${moreDays === 1 ? "" : "s"}`,
+              "picks-displaced",
+              { slots: kept.map((item) => item.slotId).join(",") },
+            ),
+          ]),
+        ]
+      : []),
   ];
 }
 

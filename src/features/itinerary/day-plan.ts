@@ -225,14 +225,31 @@ function allowanceOf(commitment: CommitmentDto) {
   };
 }
 
+// Further than any way within a day's city. Over the date line two cities
+// share a date, so a stay of the one can stand in the other's day (#119).
+const ANOTHER_CITY_KM = 500;
+type Spot = { latitude: number | null; longitude: number | null };
+const isFar = (from: Spot | null, to: Spot) =>
+  from !== null &&
+  from.latitude !== null &&
+  from.longitude !== null &&
+  to.latitude !== null &&
+  to.longitude !== null &&
+  distanceKm(
+    { latitude: from.latitude, longitude: from.longitude },
+    { latitude: to.latitude, longitude: to.longitude },
+  ) > ANOTHER_CITY_KM;
+
 /**
  * The stay that covers a night: from its check-in date up to, but not
  * including, its end date. With no end date it covers only the check-in night.
- * A stay with a confirmed position wins over one without.
+ * A stay with a confirmed position wins over one without, and one whose
+ * position is far from `city`, where the night is spent, doesn't count.
  */
 function stayForNight(
   commitments: CommitmentDto[],
   night: string,
+  city?: City,
 ): CommitmentDto | null {
   const covering = commitments.filter(
     (c) =>
@@ -240,18 +257,41 @@ function stayForNight(
       c.date !== null &&
       c.date <= night &&
       night <
-        (c.endDate && c.endDate > c.date ? c.endDate : addDays(c.date, 1)),
+        (c.endDate && c.endDate > c.date ? c.endDate : addDays(c.date, 1)) &&
+      !(city && isFar(c.located, city)),
   );
   return covering.find((c) => c.located) ?? covering[0] ?? null;
 }
 
-/** The stay of the night before a day, where the day starts: a confirmed one, or any. */
-export const morningStayOf = (commitments: CommitmentDto[], date: string) =>
-  stayForNight(commitments, addDays(date, -1));
+/** The stay of the night before a day, where the day starts in `city`: a confirmed one, or any. */
+export const morningStayOf = (
+  commitments: CommitmentDto[],
+  date: string,
+  city: City,
+) => stayForNight(commitments, addDays(date, -1), city);
+
+/**
+ * Whether a ticket has the traveller on board all day: it left before `date`
+ * and lands after it. Two days by the clock or more is no journey but a rail
+ * pass, or a return trip typed as one ticket; it takes no day, and neither
+ * does a ticket with no time.
+ */
+const aboardAllDay = (c: CommitmentDto, date: string) =>
+  c.kind === "TRANSPORT" &&
+  c.date !== null &&
+  c.endDate !== null &&
+  c.startTime !== null &&
+  c.date < date &&
+  date < c.endDate &&
+  daysBetween(c.date, c.endDate) * 24 * 60 +
+    toMinutes(c.endTime ?? "00:00") -
+    toMinutes(c.startTime) <
+    2 * 24 * 60;
 
 /** When a commitment with a time starts and ends on one day. */
 function fixedOn(commitment: CommitmentDto, date: string): Fixed | null {
-  // A ticket that left on an earlier day shows where it lands.
+  // A ticket that left on an earlier day shows where it lands. So does one
+  // into the first city that leaves, by the calendar, after it lands.
   if (
     commitment.date !== date &&
     commitment.endDate === date &&
@@ -377,6 +417,23 @@ export function buildPlanView(
   };
   const drafts: Draft[] = [];
 
+  /**
+   * Whether a ticket's landing date comes before the day it leaves, and the
+   * traveller is still in the city of departure on it: an eastward flight over
+   * the date line (TB-ITN-26). Nothing has landed then. The exception is the
+   * flight into the first city, which the trip starts with.
+   */
+  const notLeftYet = (c: CommitmentDto, date: string) => {
+    if (c.kind !== "TRANSPORT" || !c.date || c.date <= date) return false;
+    if (date !== first) return true;
+    const from = c.transport?.originZone;
+    const home = stayList[0].city.timeZone;
+    if (from && home) return from === home;
+    // With a zone unknown, it is the ticket of a day that changes city.
+    const index = daysBetween(first, c.date);
+    return cityKeyOf(cityOfNight(index - 1)) !== cityKeyOf(cityOfNight(index));
+  };
+
   for (let index = 0; index <= totalNights; index += 1) {
     const day = index + 1;
     const date = addDays(first, index);
@@ -385,7 +442,10 @@ export function buildPlanView(
       index === totalNights
         ? stayList[stayList.length - 1].city
         : cityOfNight(index);
-    const fixed = context.commitments.flatMap((c) => fixedOn(c, date) ?? []);
+    const fixed = context.commitments.flatMap((c) =>
+      notLeftYet(c, date) ? [] : (fixedOn(c, date) ?? []),
+    );
+    const aboard = context.commitments.some((c) => aboardAllDay(c, date));
     // Tickets that leave today.
     const tickets = fixed.filter(
       (f) => f.commitment.kind === "TRANSPORT" && f.commitment.date === date,
@@ -396,7 +456,10 @@ export function buildPlanView(
     // A ticket landing on the first day, or leaving on the last, bounds it.
     const landing = context.commitments.filter(
       (c) =>
-        c.kind === "TRANSPORT" && c.endTime && (c.endDate ?? c.date) === date,
+        c.kind === "TRANSPORT" &&
+        c.endTime &&
+        (c.endDate ?? c.date) === date &&
+        !notLeftYet(c, date),
     );
     // On the first day any ticket that lands bounds it. Later only one that
     // left on an earlier day does: a night flight lands in the new city.
@@ -446,7 +509,10 @@ export function buildPlanView(
     let landsAt = 0;
     let leaves = 0;
     let arrival: Draft["arrival"] = null;
-    if (cityKeyOf(morningCity) === cityKeyOf(eveningCity)) {
+    if (aboard) {
+      // No time in any city, so no slot, no breakfast and no assumed journey.
+      segments = [{ city: morningCity, from, until: 0 }];
+    } else if (cityKeyOf(morningCity) === cityKeyOf(eveningCity)) {
       segments = [{ city: morningCity, from, until }];
     } else {
       // The day the traveller changes city: by their ticket, or by an
@@ -610,8 +676,12 @@ export function buildPlanView(
               .filter((f) => f.window && f.window.shape !== "BEFORE")
               .map((f) => f.commitment)
           : [],
-      morningStay: stayForNight(context.commitments, addDays(date, -1)),
-      eveningStay: stayForNight(context.commitments, date),
+      morningStay: stayForNight(
+        context.commitments,
+        addDays(date, -1),
+        morningCity,
+      ),
+      eveningStay: stayForNight(context.commitments, date, eveningCity),
     });
   }
 
@@ -810,7 +880,7 @@ export function buildPlanView(
       const spot = commitment.located;
       // From the last point in this city; a station has no position.
       const leg =
-        spot && lastPoint
+        spot && lastPoint && !isFar(lastPoint, spot)
           ? travelEstimate(lastPoint, spot, context.means)
           : null;
       // Laid before the day starts, it waits for nothing earlier.
@@ -990,7 +1060,7 @@ export function buildPlanView(
             ? null
             : { latitude: place.latitude, longitude: place.longitude };
         const leg =
-          lastPoint && point
+          lastPoint && point && !isFar(lastPoint, point)
             ? travelEstimate(lastPoint, point, context.means)
             : null;
         const start = Math.max(
@@ -1145,7 +1215,7 @@ export function buildPlanView(
 
     // The way back to where the traveller sleeps tonight.
     const evening = draft.eveningStay?.located;
-    if (evening && lastPlace) {
+    if (evening && lastPlace && !isFar(lastPlace.point, evening)) {
       const back = travelEstimate(lastPlace.point, evening, context.means);
       put({
         type: "return",
@@ -1186,6 +1256,7 @@ export function buildPlanView(
     ) {
       const back =
         finalPlace.point &&
+        !isFar(finalPlace.point, evening) &&
         travelEstimate(finalPlace.point, evening, context.means);
       const next = after[0];
       if (

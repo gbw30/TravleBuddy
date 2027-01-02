@@ -201,6 +201,7 @@ Decided by the developer:
 Open:
 
 - The calm palette, detail and background on the other screens, with fewer accented headline words (TB-DSN-10). Each gets a mockup first (TB-DSN-12).
+- An eastward flight over the date line: the repeated date under the city of arrival (TB-ITN-26, TB-ITN-07). Since 2027-01-01 the day before the flight keeps its slots.
 - The new landing page on a real phone with Safari.
 - The migration `20270101010000_trace_requests` on QA and on production, each before the code is deployed there.
 
