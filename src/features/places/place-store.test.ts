@@ -12,7 +12,12 @@ const mocks = vi.hoisted(() => ({
     placeFetch: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
     providerCall: { upsert: vi.fn() },
   },
-  osm: { sights: vi.fn(), foodNear: vi.fn(), byName: vi.fn() },
+  osm: {
+    sights: vi.fn(),
+    foodNear: vi.fn(),
+    byName: vi.fn(),
+    paused: vi.fn(),
+  },
   withinShare: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: mocks.db }));
@@ -277,6 +282,24 @@ describe("gathering places", () => {
 
     expect(await gatherSights(tokyo)).toEqual({ status: "capped" });
     expect(mocks.osm.sights).not.toHaveBeenCalled();
+  });
+
+  it("counts nothing while the provider has asked for a pause, and sends nothing (TB-SYS-11)", async () => {
+    mocks.osm.paused.mockImplementation((names?: boolean) => !names);
+    expect(await gatherSights(tokyo)).toEqual({ status: "unavailable" });
+    expect(
+      await gatherFoodNear(tokyo, { latitude: 35.7148, longitude: 139.7967 }),
+    ).toEqual({ status: "unavailable" });
+    mocks.osm.paused.mockImplementation((names?: boolean) => Boolean(names));
+    expect(await findPlacesByName(tokyo, "senso")).toEqual({
+      status: "unavailable",
+    });
+    mocks.osm.paused.mockReset();
+
+    expect(mocks.withinShare).not.toHaveBeenCalled();
+    expect(mocks.db.providerCall.upsert).not.toHaveBeenCalled();
+    for (const ask of ["sights", "foodNear", "byName"] as const)
+      expect(mocks.osm[ask]).not.toHaveBeenCalled();
   });
 
   it("stops at the traveller's daily share before counting against everyone's allowance", async () => {

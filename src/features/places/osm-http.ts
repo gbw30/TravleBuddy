@@ -23,6 +23,10 @@ let queue: Promise<unknown> = Promise.resolve();
 let nextSlot = 0;
 const pausedUntil = new Map<string, number>(); // by host
 
+/** Whether an address asked for a pause that is still running: a call to it would send nothing. */
+export const isPaused = (url: string | URL): boolean =>
+  Date.now() < (pausedUntil.get(new URL(url).host) ?? 0);
+
 /**
  * Sends one request at a time, at least a second apart. After HTTP 429 or 406
  * that host fails fast for 30 seconds instead of waiting inside a page load.
@@ -37,8 +41,7 @@ export function politeFetch(
   const deadline = Date.now() + init.timeoutMs;
   const run = async () => {
     const host = new URL(url).host;
-    if (Date.now() < (pausedUntil.get(host) ?? 0))
-      throw new ProviderBusyError();
+    if (isPaused(url)) throw new ProviderBusyError();
     const wait = nextSlot - Date.now();
     if (Date.now() + Math.max(wait, 0) >= deadline)
       throw new ProviderBusyError();

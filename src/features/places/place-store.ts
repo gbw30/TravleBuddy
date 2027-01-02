@@ -233,7 +233,8 @@ async function gather(
   }
 
   const where = located(city);
-  if (!where || outOfTime(source, deadline)) return { status: "unavailable" };
+  if (!where || outOfTime(source, deadline) || source.paused?.())
+    return { status: "unavailable" };
   if (source.metered && !(await withinAllowance(source.origin))) {
     return { status: "capped" };
   }
@@ -566,7 +567,8 @@ export async function findPlacesByName(
   if (query.length < 2 || query.length > 80)
     return { status: "ok", places: [] };
   const source = activeSource();
-  if (!where || outOfTime(source, deadline)) return { status: "unavailable" };
+  if (!where || outOfTime(source, deadline) || source.paused?.(true))
+    return { status: "unavailable" };
   if (source.metered && !(await withinAllowance(source.origin))) {
     return { status: "capped" };
   }

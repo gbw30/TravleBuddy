@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { politeFetch, ProviderBusyError, resetPoliteFetch } from "./osm-http";
+import {
+  isPaused,
+  politeFetch,
+  ProviderBusyError,
+  resetPoliteFetch,
+} from "./osm-http";
 
 describe("politeFetch by host", () => {
   const fetchMock = vi.fn();
@@ -28,6 +33,11 @@ describe("politeFetch by host", () => {
     await expect(
       politeFetch("https://one.test/y", { timeoutMs: 5000 }),
     ).rejects.toBeInstanceOf(ProviderBusyError);
+
+    expect(isPaused("https://one.test/z")).toBe(true);
+    expect(isPaused("https://two.test/z")).toBe(false);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(isPaused("https://one.test/z")).toBe(false);
   });
 
   it("logs the host and status of a refused or failed request, never the header", async () => {

@@ -6,7 +6,7 @@ import { withinShare } from "@/features/fair-use";
 import { db } from "@/lib/db";
 
 import type { FoundAddress } from "./contracts";
-import { searchAddresses } from "./nominatim";
+import { nominatimPaused, searchAddresses } from "./nominatim";
 import { withinCap } from "./place-store";
 import type { Point } from "./place-source";
 import { usesSamplePlaces } from "./provider-mode";
@@ -80,6 +80,8 @@ export async function findAddresses(
     );
     if (saved.success) return { status: "ok", addresses: saved.data };
 
+    // During a pause nothing is sent, so nothing is counted.
+    if (nominatimPaused()) return { status: "unavailable" };
     // The traveller's own share first, so it cannot use up everyone's (TB-SYS-17).
     if (
       !(await withinShare("addresses")) ||

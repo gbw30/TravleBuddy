@@ -1,6 +1,6 @@
 import { timeLeft, type Deadline } from "./deadline";
 import { dietsFromOsmTags, keptTags, kindFromOsmTags } from "./kinds";
-import { politeFetch, ProviderBusyError } from "./osm-http";
+import { isPaused, politeFetch, ProviderBusyError } from "./osm-http";
 import type { FoundPlace, Gathered, Point, Reach } from "./place-source";
 
 // OpenStreetMap's Overpass API: one area query per city and kind of place,
@@ -167,6 +167,9 @@ export function readOverpass(reply: unknown, reach: Reply): Gathered {
 
 /** All endpoints together, queue included. A request with less time left gets less. */
 const OVERPASS_BUDGET_MS = 25_000;
+
+/** Whether every endpoint asked for a pause: a query now would send nothing. */
+export const overpassPaused = () => OVERPASS_ENDPOINTS.every(isPaused);
 
 /** Runs one query. Tries each endpoint in turn, until the budget or the deadline ends; throws the last error when all fail. */
 export async function runOverpass(

@@ -1,7 +1,8 @@
-import { searchPlacesByName } from "./nominatim";
+import { nominatimPaused, searchPlacesByName } from "./nominatim";
 import {
   foodQuery,
   foodReach,
+  overpassPaused,
   runOverpass,
   sightsQuery,
   sightsReach,
@@ -12,6 +13,7 @@ import type { PlaceSource } from "./place-source";
 export const osmSource: PlaceSource = {
   origin: "OSM",
   metered: true,
+  paused: (names) => (names ? nominatimPaused() : overpassPaused()),
   sights: (city, deadline) =>
     runOverpass(sightsQuery(city), sightsReach(city), deadline),
   foodNear: (_city, point, deadline) =>

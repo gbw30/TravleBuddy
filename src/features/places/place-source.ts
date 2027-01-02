@@ -50,6 +50,11 @@ export interface PlaceSource {
   readonly origin: "OSM" | "SAMPLE";
   /** Counts toward the daily request cap. */
   readonly metered: boolean;
+  /**
+   * Whether the provider asked for a pause, so that a request now would send
+   * nothing and must not be counted. `names`: of the search by name.
+   */
+  paused?(names?: boolean): boolean;
   /** Things to see and do across a city. */
   sights(city: City & Point, deadline?: Deadline): Promise<Gathered>;
   /** Places to eat within walking distance of a point. */

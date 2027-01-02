@@ -3,12 +3,15 @@ import tzLookup from "@photostructure/tz-lookup";
 import { citySchema, type City, type FoundAddress } from "./contracts";
 import { timeLeft, type Deadline } from "./deadline";
 import { dietsFromOsmTags, keptTags, kindFromOsmTags } from "./kinds";
-import { politeFetch, ProviderBusyError } from "./osm-http";
+import { isPaused, politeFetch, ProviderBusyError } from "./osm-http";
 import type { FoundPlace, Point } from "./place-source";
 
 // OpenStreetMap's Nominatim, used as ADR-009 allows: on submit only, one
 // request a second, identified, and every result saved by the caller.
 const ENDPOINT = "https://nominatim.openstreetmap.org/search";
+
+/** Whether the service asked for a pause: a search now would send nothing. */
+export const nominatimPaused = () => isPaused(ENDPOINT);
 
 function timeZoneAt(latitude: number, longitude: number): string | null {
   try {

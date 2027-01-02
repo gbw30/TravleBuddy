@@ -135,6 +135,15 @@ describe("findAddresses", () => {
       status: "unavailable",
     });
     expect(mocks.db.addressLookup.upsert).not.toHaveBeenCalled();
+
+    // It asked for a pause: until it ends nothing is sent, and nothing counted.
+    expect(mocks.withinShare).toHaveBeenCalledOnce();
+    expect(await findAddresses("Rua Augusta 1", lisbon)).toEqual({
+      status: "unavailable",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(mocks.withinShare).toHaveBeenCalledOnce();
+    expect(mocks.db.providerCall.upsert).toHaveBeenCalledOnce();
   });
 
   it("reports capped once today's allowance is used up, without asking", async () => {
