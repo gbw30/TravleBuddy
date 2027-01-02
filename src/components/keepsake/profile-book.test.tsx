@@ -99,7 +99,7 @@ describe("the profile's one-sentence picture", () => {
     ).toEqual(["You travel slowly", "stay out late", "never eat shellfish"]);
     expect(
       profileSentence([told("1", "dietary_rules", "vegetarian", "Vegetarian")]),
-    ).toEqual(["eat vegetarian"]);
+    ).toEqual(["You eat vegetarian"]);
     expect(
       profileSentence([
         told("1", "interests", "museums", "Museums and exhibitions"),
@@ -140,11 +140,12 @@ describe("ProfileBook", () => {
         ],
       }),
     );
-    // Hard limits and tastes are separate sections.
-    expect(html.indexOf('id="rules-heading"')).toBeLessThan(
+    // The two hard limits hang first; the learned taste is a row further down.
+    expect(html).not.toContain('id="rules-heading"');
+    expect(count(html, 'data-qa="luggage-tag"')).toBe(2);
+    expect(html.indexOf('data-qa="luggage-tag"')).toBeLessThan(
       html.indexOf('id="tastes-heading"'),
     );
-    expect(html).toContain("2 rules · apply to every trip");
     // Pace is a habit with its own slider; one taste is left in the list.
     expect(html).toContain("1 taste");
     expect(html.indexOf('id="habits-heading"')).toBeLessThan(
@@ -174,10 +175,9 @@ describe("ProfileBook", () => {
     expect(html).toContain('aria-label="Remove Pace"');
     expect(html).not.toContain('aria-label="Change Relaxed"');
     // The trips it learned from are counted.
-    expect(html).toContain("Learned from 1 trip");
-    expect(html).toContain(
-      "<em>You travel slowly</em>, and never eat shellfish.",
-    );
+    expect(html).toContain("I have learned from 1 trip.");
+    expect(html).toContain("You travel slowly, and never eat shellfish.");
+    expect(html).not.toContain("<em>");
   });
 
   it("never calls a place safe for an allergy", () => {
@@ -185,7 +185,15 @@ describe("ProfileBook", () => {
       view({ entries: [told("e4", "allergies", "shellfish")] }),
     );
     expect(html).toContain("I never call a place safe for an allergy");
-    expect(html).toContain('aria-label="A rule I never break"');
+    expect(html).toContain("A rule I never break.");
+    // The same on the sheet, where the stamp says what the words do.
+    const rows = render(
+      view({
+        entries: [told("e4", "allergies", "shellfish".repeat(5))],
+      }),
+    );
+    expect(rows).toContain("I never call a place safe for an allergy");
+    expect(rows).toContain('aria-label="A rule I never break"');
   });
 
   it("asks the traveller to confirm a guess, with a way to correct or remove it", () => {
@@ -209,7 +217,9 @@ describe("ProfileBook", () => {
     it("shows pace and the shape of the day as sliders, even before anything is known", () => {
       const html = render(view());
       expect(html).toContain("How you like your days");
-      expect(html).toContain("3 habits · drag to set");
+      expect(html).toContain("Drag to set");
+      // Nothing is set, so there are no dots to explain.
+      expect(html).not.toContain("The dots show");
       // An unset habit reads as a starting point, not a fact.
       expect(html).toMatch(/<h3 class="[^"]*text-muted[^"]*">A balanced pace</);
       // Where the site stands when nothing is said, and that it is not a memory.
@@ -266,7 +276,7 @@ describe("ProfileBook", () => {
       const words = render(
         view({ entries: [told("b1", "budget", "150 EUR a day")] }),
       );
-      expect(words).toContain("1 taste");
+      expect(words).toContain("Budget: you gravitate to this, always.");
       expect(words).toContain('aria-label="Change 150 EUR a day"');
     });
 
@@ -301,8 +311,8 @@ describe("ProfileBook", () => {
     expect(html).toContain("A relaxed pace");
     expect(html).toContain("So in this trip");
     expect(html).toContain("No day has more than 2 sights or activities.");
-    expect(html.indexOf('id="shaped-heading"')).toBeLessThan(
-      html.indexOf('id="tell-heading"'),
+    expect(html.indexOf('id="tell-heading"')).toBeLessThan(
+      html.indexOf('id="shaped-heading"'),
     );
     expect(render(view())).not.toContain("How this shaped");
     expect(
@@ -317,10 +327,16 @@ describe("ProfileBook", () => {
 
   it("shows notes as kept but not yet affecting suggestions", () => {
     const html = render(view({ notes: [{ id: "n1", text: "I hate queues" }] }));
-    expect(html).toContain("1 note · not yet affecting suggestions");
+    expect(html).toContain("Your note. It does not change what I suggest yet.");
     expect(html).toContain("I hate queues");
     expect(html).toContain('aria-label="Remove the note: I hate queues"');
-    expect(html).not.toContain("Nothing yet.");
+    expect(html).not.toContain('aria-label="Change I hate queues"');
+    const long = "I would always rather walk than take a crowded train";
+    const row = render(view({ notes: [{ id: "n2", text: long }] }));
+    expect(row).toContain('id="notes-heading"');
+    expect(row).toContain("They do not change what I suggest yet.");
+    expect(row).not.toContain('data-qa="luggage-tag"');
+    expect(row).toContain(`aria-label="Remove the note: ${long}"`);
   });
 
   it("offers the values it understands to pick from, marking those already held", () => {
@@ -356,12 +372,111 @@ describe("ProfileBook", () => {
     );
   });
 
+  describe("which facts hang as tags", () => {
+    const allergy = (n: number) => told(`a${n}`, "allergies", `nut${n}`);
+    const taste = (n: number) =>
+      told(`t${n}`, "interests", `v${n}`, `Taste ${n}`);
+    const note = (n: number) => ({ id: `n${n}`, text: `Note ${n}` });
+    /** What is on the tags, and what stands on the sheets below them. */
+    const split = (html: string) => {
+      const from = html.indexOf('aria-labelledby="facts-heading"');
+      const to = from < 0 ? -1 : html.indexOf("</ul>", from);
+      return {
+        tags: from < 0 ? "" : html.slice(from, to),
+        rest: from < 0 ? html : html.slice(0, from) + html.slice(to),
+        count: count(html, 'data-qa="luggage-tag"'),
+      };
+    };
+    const once = (html: string, name: string) => {
+      expect(count(html, `aria-label="Remove ${name}"`), name).toBe(1);
+    };
+
+    it("hangs nothing when nothing is known", () => {
+      const html = render(view());
+      expect(split(html).count).toBe(0);
+      expect(html).not.toContain("What I know about you");
+    });
+
+    it("hangs one limit first, then two tastes, and says what the rules do", () => {
+      const html = render(view({ entries: [taste(1), taste(2), allergy(1)] }));
+      const { tags, count: hanging } = split(html);
+      expect(hanging).toBe(3);
+      expect(tags.indexOf("No nut1")).toBeLessThan(tags.indexOf("Taste 1"));
+      expect(tags).toContain(": you gravitate to this, always. You told me.");
+      expect(html).toContain("breaks one of your rules");
+      expect(html).toContain('<h2 id="facts-heading"');
+      expect(html).not.toContain('id="tastes-heading"');
+    });
+
+    it("keeps the fourth fact as a row, and never hangs a guess", () => {
+      const html = render(
+        view({
+          entries: [
+            learned("g1", "interests", "views", "Views"),
+            allergy(1),
+            allergy(2),
+            allergy(3),
+            taste(1),
+          ],
+        }),
+      );
+      const { tags, rest, count: hanging } = split(html);
+      expect(hanging).toBe(3);
+      expect(tags).not.toContain("Taste 1");
+      expect(tags).not.toContain("Views");
+      expect(rest).toContain("Taste 1");
+      expect(rest).toContain("Still a guess. Is this right?");
+    });
+
+    it("puts four limits all on the sheet under the card, and hangs nothing", () => {
+      const html = render(
+        view({
+          entries: [taste(1), ...[1, 2, 3, 4].map(allergy)],
+          notes: [note(1)],
+        }),
+      );
+      expect(split(html).count).toBe(0);
+      expect(html).toContain("4 rules, for every trip");
+      expect(html.indexOf('id="rules-heading"')).toBeLessThan(
+        html.indexOf('id="habits-heading"'),
+      );
+      for (const n of [1, 2, 3, 4]) once(html, `nut${n}`);
+      once(html, "Taste 1");
+    });
+
+    it("hangs at most three of twenty facts, each shown once with its means", () => {
+      const html = render(
+        view({
+          entries: [
+            allergy(1),
+            ...Array.from({ length: 9 }, (_, n) => taste(n)),
+          ],
+          notes: Array.from({ length: 10 }, (_, n) => note(n)),
+        }),
+      );
+      expect(split(html).count).toBe(3);
+      for (const label of [
+        "nut1",
+        ...Array.from({ length: 9 }, (_, n) => `Taste ${n}`),
+      ]) {
+        once(html, label);
+        expect(count(html, `aria-label="Change ${label}"`), label).toBe(1);
+        const heading = label === "nut1" ? "No nut1" : label;
+        expect(count(html, `>${heading}</h3>`), label).toBe(1);
+      }
+      for (let n = 0; n < 10; n++) {
+        once(html, `the note: Note ${n}`);
+        expect(count(html, `>Note ${n}<`), `Note ${n}`).toBe(1);
+      }
+    });
+  });
+
   it("asks before forgetting everything", () => {
     expect(render(view())).not.toContain("Forget everything and start again");
     const html = render(
       view({ entries: [told("e1", "interests", "views", "Views")] }),
     );
-    expect(html).toContain("3 habits · drag to set");
+    expect(html).toContain("Drag to set");
     expect(html).toContain("Forget everything and start again");
     expect(html).toContain("your past trips");
     expect(html).toContain("This cannot be undone.");

@@ -6,6 +6,7 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import {
   dailyBudgetOf,
   fileUnder,
+  SURENESS_WORDS,
   sourceWords,
   TOPIC_NAMES,
   type ProfileTopic,
@@ -22,6 +23,7 @@ import type {
 
 import { Stamp } from "./day-stamp";
 import { BudgetCard } from "./profile-budget";
+import { FactTags, hangingIds } from "./profile-facts";
 import {
   ForgetDialog,
   rise,
@@ -40,6 +42,7 @@ import {
   eyebrow,
   fieldLabel,
   fieldLarge,
+  headlineCard,
   pageTitle,
   panel,
   quiet,
@@ -90,6 +93,11 @@ const HABITS: {
   },
 ];
 const HABIT_TOPICS = HABITS.map((habit) => habit.topic);
+const ALLERGY =
+  "I never call a place safe for an allergy. Every meal card tells you to check with the venue.";
+const DOTS_MEAN =
+  "The dots show how sure I am. Three dots means you told me yourself.";
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** The picture of the traveller in one sentence, from the entries themselves. */
@@ -106,7 +114,7 @@ export function profileSentence(entries: ShownEntry[]): string[] {
   ];
   const allergy = of("allergies");
   const rule = of("dietary_rules");
-  return [
+  const parts = [
     pace ? `You travel ${pace}` : null,
     start ?? null,
     allergy
@@ -115,6 +123,10 @@ export function profileSentence(entries: ShownEntry[]): string[] {
         ? `eat ${lower(rule.label)}`
         : null,
   ].filter((part): part is string => part !== null);
+  // The first part carries the subject, whichever it is.
+  return parts.map((part, at) =>
+    at === 0 && !part.startsWith("You ") ? `You ${part}` : part,
+  );
 }
 
 /**
@@ -173,7 +185,22 @@ export function ProfileBook({
     ),
   ];
   const empty = entries.length === 0 && notes.length === 0;
+  const hung = hangingIds(rules, tastes, notes);
+  const hungRules = rules.filter((entry) => hung.has(entry.id));
+  const ruleRows = rules.filter((entry) => !hung.has(entry.id));
+  const tasteRows = tastes.filter((entry) => !hung.has(entry.id));
+  const noteRows = notes.filter((note) => !hung.has(note.id));
+  // Dots stand beside a habit or the budget that is set and is no guess.
+  const dotted = entries.some(
+    (entry) =>
+      (entry === budget || HABIT_TOPICS.includes(entry.topic)) &&
+      (entry === budget || entry.sureness !== "think"),
+  );
   const sentence = profileSentence(entries);
+  const learnedFrom =
+    trips.length === 0
+      ? "I have learned nothing from your trips yet."
+      : `I have learned from ${trips.length} ${trips.length === 1 ? "trip" : "trips"}.`;
   const filing = draft.trim() ? fileUnder(draft, hard, topics) : null;
 
   /** Sends one change and shows the profile it answers. */
@@ -219,8 +246,10 @@ export function ProfileBook({
   const remove = (entry: ShownEntry) =>
     send(`/entries/${entry.id}`, { method: "DELETE" });
 
-  const actions = (entry: ShownEntry) => (
-    <span className="ml-auto flex gap-4">
+  const removeNote = (id: string) => send(`/notes/${id}`, { method: "DELETE" });
+
+  const actions = (entry: ShownEntry, place = "ml-auto") => (
+    <span className={`flex gap-4 ${place}`}>
       <button
         type="button"
         className={quiet}
@@ -246,7 +275,7 @@ export function ProfileBook({
     const info = topics.find((item) => item.topic === entry.topic);
     return (
       <form
-        className="flex min-w-0 flex-wrap gap-2"
+        className="mt-1.5 flex min-w-0 flex-wrap gap-2"
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
           event.preventDefault();
           const value = String(
@@ -262,7 +291,7 @@ export function ProfileBook({
             maxLength={80}
             aria-label={`Change ${entry.label}`}
             autoFocus
-            className={`${fieldLarge} min-w-0 flex-1`}
+            className={`${fieldLarge} min-w-0 flex-1 basis-40`}
           />
         ) : (
           <select
@@ -270,7 +299,7 @@ export function ProfileBook({
             defaultValue={entry.value}
             aria-label={`Change ${entry.label}`}
             autoFocus
-            className={`${fieldLarge} min-w-0 flex-1 cursor-pointer`}
+            className={`${fieldLarge} min-w-0 flex-1 basis-40 cursor-pointer`}
           >
             {info?.choices.map((choice) => (
               <option key={choice.value} value={choice.value}>
@@ -293,20 +322,69 @@ export function ProfileBook({
     );
   };
 
+  // On coloured paper the accent is too faint for a small link: it stays ink.
+  const tagFoot =
+    "mt-auto pt-0.5 min-[701px]:pt-2.5 [&_button:hover]:text-ink [&_button:hover]:decoration-ink";
+  const tags = [
+    ...[...hungRules, ...tastes.filter((entry) => hung.has(entry.id))].map(
+      (entry) => {
+        const allergy = entry.topic === "allergies";
+        const from = `${capital(sourceWords(entry.source))}.`;
+        return {
+          id: entry.id,
+          title: allergy ? `No ${entry.label}` : entry.label,
+          body:
+            editing === entry.id ? (
+              editForm(entry)
+            ) : (
+              <>
+                <p>
+                  {kind(entry) === "taste"
+                    ? `${TOPIC_NAMES[entry.topic]}: you gravitate to this, ${SURENESS_WORDS[entry.sureness]}. ${from}`
+                    : `A rule I never break. ${allergy ? ALLERGY : "Every meal card names it."} ${from}`}
+                </p>
+                {actions(entry, tagFoot)}
+              </>
+            ),
+        };
+      },
+    ),
+    ...notes
+      .filter((note) => hung.has(note.id))
+      .map((note) => ({
+        id: note.id,
+        title: note.text,
+        body: (
+          <>
+            <p>Your note. It does not change what I suggest yet.</p>
+            <span className={`flex ${tagFoot}`}>
+              <button
+                type="button"
+                className={quiet}
+                disabled={busy}
+                aria-label={`Remove the note: ${note.text}`}
+                onClick={() => void removeNote(note.id)}
+              >
+                Remove
+              </button>
+            </span>
+          </>
+        ),
+      })),
+  ];
+
   return (
-    <div data-qa="profile-book" className="py-10 md:py-14">
-      <header className="mx-auto max-w-[52rem]">
-        {!empty && (
-          <p className={`rise mb-4 ${eyebrow}`} style={rise(0)}>
-            {trips.length > 0
-              ? `Learned from ${trips.length} ${trips.length === 1 ? "trip" : "trips"}`
-              : "Nothing learned from trips yet"}
-          </p>
-        )}
-        <h1 className={`rise ${pageTitle}`} style={rise(1)}>
+    <div data-qa="profile-book">
+      <header
+        className={`z-10 mx-auto -mt-14 max-w-[66rem] px-5 py-6 min-[701px]:-mt-44 min-[701px]:px-11 min-[701px]:pt-[38px] min-[701px]:pb-[34px] ${headlineCard}`}
+      >
+        <h1
+          className={`rise [overflow-wrap:anywhere] ${pageTitle}`}
+          style={rise(0)}
+        >
           {sentence.length > 0 ? (
             <>
-              <em>{sentence[0]}</em>
+              {sentence[0]}
               {sentence.length > 1 &&
                 `, ${sentence
                   .slice(1, -1)
@@ -315,75 +393,93 @@ export function ProfileBook({
               .
             </>
           ) : (
-            <>
-              I am still <em>getting to know</em> you.
-            </>
+            "I am still getting to know you."
           )}
         </h1>
         <p
           className="rise mt-6 max-w-[34rem] text-[17px] text-ink/75"
-          style={rise(2)}
+          style={rise(1)}
         >
           {empty
             ? "Nothing is saved about you yet. Move a slider or tell me something below, and I will start from it on your next trip."
-            : "This is my picture of you so far. I use it to make better first suggestions, and you can correct any of it. What you say about one trip always wins, and does not change this page."}
+            : `This is my picture of you so far. I use it to make better first suggestions, and you can correct any of it. What you say about one trip always wins, and does not change this page. ${learnedFrom}`}
         </p>
       </header>
 
-      <div className="mx-auto mt-10 max-w-[52rem]">
-        <div className={sheet}>
-          {rules.length > 0 && (
-            <Section
-              id="rules-heading"
-              title="Rules I never break"
-              label={`${rules.length} ${rules.length === 1 ? "rule" : "rules"} · apply to every trip`}
-              note="I will not suggest a place whose listing breaks one of these. Where the listing does not say, the card tells you to check."
-            >
-              <ul className={rows}>
-                {rules.map((entry) => {
-                  const allergy = entry.topic === "allergies";
-                  return (
-                    <li key={entry.id} className={row}>
-                      {editing === entry.id ? (
-                        editForm(entry)
-                      ) : (
-                        <>
-                          <p className={eyebrow}>{TOPIC_NAMES[entry.topic]}</p>
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <h3 className="min-w-0 text-[19px] leading-snug [overflow-wrap:anywhere]">
-                              {allergy ? `No ${entry.label}` : entry.label}
-                            </h3>
-                            <Stamp
-                              label={allergy ? "NEVER" : "ALWAYS"}
-                              spoken="A rule I never break"
-                            />
-                          </div>
-                          <p className="mt-1 text-[15px] text-ink/75">
-                            {allergy
-                              ? "I never call a place safe for an allergy. Every meal card tells you to check with the venue."
-                              : "Every meal card names this rule, and says when a place’s listing cannot confirm it."}
-                          </p>
-                          <p className="mt-2 flex flex-wrap items-center gap-x-4 text-[13px] text-muted">
-                            <span className="first-letter:uppercase">
-                              {sourceWords(entry.source)}
-                            </span>
-                            {actions(entry)}
-                          </p>
-                        </>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Section>
+      {tags.length > 0 && (
+        <section
+          aria-labelledby="facts-heading"
+          className="mx-auto max-w-[66rem]"
+        >
+          <h2 id="facts-heading" className="sr-only">
+            What I know about you
+          </h2>
+          <FactTags facts={tags} />
+          {hungRules.length > 0 && (
+            <p className="mt-6 text-[13px] text-muted">
+              I will not suggest a place whose listing breaks one of your rules.
+              Where the listing does not say, the card tells you to check.
+            </p>
           )}
+        </section>
+      )}
 
+      {ruleRows.length > 0 && (
+        <div className={`mx-auto mt-7 max-w-[66rem] ${sheet}`}>
+          <Section
+            id="rules-heading"
+            title="Rules I never break"
+            label={`${ruleRows.length} ${ruleRows.length === 1 ? "rule" : "rules"}, for every trip`}
+            note="I will not suggest a place whose listing breaks one of these. Where the listing does not say, the card tells you to check."
+          >
+            <ul className={rows}>
+              {ruleRows.map((entry) => {
+                const allergy = entry.topic === "allergies";
+                return (
+                  <li key={entry.id} className={row}>
+                    {editing === entry.id ? (
+                      editForm(entry)
+                    ) : (
+                      <>
+                        <p className={eyebrow}>{TOPIC_NAMES[entry.topic]}</p>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <h3 className="min-w-0 text-[19px] leading-snug [overflow-wrap:anywhere]">
+                            {allergy ? `No ${entry.label}` : entry.label}
+                          </h3>
+                          <Stamp
+                            label={allergy ? "NEVER" : "ALWAYS"}
+                            spoken="A rule I never break"
+                          />
+                        </div>
+                        <p className="mt-1 text-[15px] text-ink/75">
+                          {allergy
+                            ? ALLERGY
+                            : "Every meal card names this rule, and says when a place’s listing cannot confirm it."}
+                        </p>
+                        <p className="mt-2 flex flex-wrap items-center gap-x-4 text-[13px] text-muted">
+                          <span className="first-letter:uppercase">
+                            {sourceWords(entry.source)}
+                          </span>
+                          {actions(entry)}
+                        </p>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+        </div>
+      )}
+
+      <div className="mx-auto mt-12 grid max-w-[66rem] items-start gap-7 min-[1000px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className={`min-w-0 ${sheet}`}>
           <Section
             data-qa="profile-habits"
             id="habits-heading"
             title="How you like your days"
-            label={`${HABITS.length + 1} habits · drag to ${budget || entries.some((entry) => HABIT_TOPICS.includes(entry.topic)) ? "correct" : "set"}`}
-            note="Habits, not rules. I lean this way unless a trip calls for something else."
+            label={`Drag to ${budget || entries.some((entry) => HABIT_TOPICS.includes(entry.topic)) ? "correct" : "set"}`}
+            note={`Habits, not rules. I lean this way unless a trip calls for something else.${dotted ? ` ${DOTS_MEAN}` : ""}`}
           >
             <ul className={rows}>
               {HABITS.map((habit) => {
@@ -496,7 +592,7 @@ export function ProfileBook({
                         <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
                           <Sure sureness={entry.sureness} />
                           <span className="first-letter:uppercase">
-                            · {sourceWords(entry.source)}
+                            {sourceWords(entry.source)}
                           </span>
                           <button
                             type="button"
@@ -526,15 +622,15 @@ export function ProfileBook({
             </ul>
           </Section>
 
-          {tastes.length > 0 && (
+          {tasteRows.length > 0 && (
             <Section
               id="tastes-heading"
               title="What you gravitate to"
-              label={`${tastes.length} ${tastes.length === 1 ? "taste" : "tastes"}`}
-              note="The dots show how sure I am. Three dots means you told me yourself."
+              label={`${tasteRows.length} ${tasteRows.length === 1 ? "taste" : "tastes"}`}
+              note={DOTS_MEAN}
             >
               <ul className={rows}>
-                {tastes.map((entry) => {
+                {tasteRows.map((entry) => {
                   const guess = entry.sureness === "think";
                   return (
                     <li key={entry.id} className={row}>
@@ -596,15 +692,15 @@ export function ProfileBook({
             </Section>
           )}
 
-          {notes.length > 0 && (
+          {noteRows.length > 0 && (
             <Section
               id="notes-heading"
               title="Things I have noted"
-              label={`${notes.length} ${notes.length === 1 ? "note" : "notes"} · not yet affecting suggestions`}
+              label={`${noteRows.length} ${noteRows.length === 1 ? "note" : "notes"}`}
               note="I keep these as you said them. They do not change what I suggest yet."
             >
               <ul data-qa="profile-notes" className={rows}>
-                {notes.map((note) => (
+                {noteRows.map((note) => (
                   <li
                     key={note.id}
                     className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${row}`}
@@ -617,9 +713,7 @@ export function ProfileBook({
                       className={quiet}
                       disabled={busy}
                       aria-label={`Remove the note: ${note.text}`}
-                      onClick={() =>
-                        void send(`/notes/${note.id}`, { method: "DELETE" })
-                      }
+                      onClick={() => void removeNote(note.id)}
                     >
                       Remove
                     </button>
@@ -630,187 +724,189 @@ export function ProfileBook({
           )}
         </div>
 
-        {shaped && shaped.pairs.length > 0 && (
-          <section
-            data-qa="profile-shaped"
-            aria-labelledby="shaped-heading"
-            className="mt-7 grid gap-6 rounded-sheet bg-ink px-5 py-8 text-paper md:px-10"
+        <div className="min-w-0">
+          <form
+            onSubmit={async (event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              const text = draft.trim();
+              if (text && (await tell(text, hard))) {
+                setDraft("");
+                setHard(false);
+              }
+            }}
+            aria-labelledby="tell-heading"
+            className={`grid gap-6 px-5 py-8 md:px-10 ${panel}`}
           >
             <div>
-              <h2
-                id="shaped-heading"
-                className={`[overflow-wrap:anywhere] ${cardTitle}`}
-              >
-                How this shaped {shaped.title}
+              <h2 id="tell-heading" className={cardTitle}>
+                Tell me something new
               </h2>
-              <p className="mt-2 text-[15px] text-paper/70">
-                Each line can be seen in that trip&rsquo;s plan.
+              <p className="mt-2 text-[15px] text-muted">
+                Say it however you like. I show you where it belongs before I
+                save it.
               </p>
-              <Link
-                href={`/trips/${shaped.tripId}`}
-                className="mt-5 inline-flex min-h-8 items-center text-[15px] font-medium underline decoration-paper/40 pointer-coarse:min-h-11 decoration-[1.5px] underline-offset-4 transition-colors duration-150 hover:decoration-paper"
-              >
-                Open the trip
-              </Link>
             </div>
-            <ul>
-              {shaped.pairs.map(({ memory, effect }) => (
-                <li
-                  key={memory}
-                  className="grid items-center gap-x-5 gap-y-2 border-b border-paper/15 py-[18px] first:pt-1 md:grid-cols-2"
-                >
-                  <span className="font-serif text-[19px] leading-snug italic">
-                    {memory}
-                  </span>
-                  <span className="text-[15px] text-paper/85">
-                    <span className="mb-0.5 block text-[13px] text-paper/60">
-                      So in this trip
-                    </span>
-                    {effect}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <form
-          onSubmit={async (event: FormEvent<HTMLFormElement>) => {
-            event.preventDefault();
-            const text = draft.trim();
-            if (text && (await tell(text, hard))) {
-              setDraft("");
-              setHard(false);
-            }
-          }}
-          aria-labelledby="tell-heading"
-          className={`mt-7 grid gap-6 px-5 py-8 md:px-10 ${panel}`}
-        >
-          <div>
-            <h2 id="tell-heading" className={cardTitle}>
-              Tell me something new
-            </h2>
-            <p className="mt-2 text-[15px] text-muted">
-              Say it however you like. I show you where it belongs before I save
-              it.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="tell" className={fieldLabel}>
-              What should I remember?
-            </label>
-            <textarea
-              id="tell"
-              name="text"
-              required
-              rows={2}
-              maxLength={300}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              aria-describedby="tell-example"
-              className={`${fieldLarge} mt-2 block w-full resize-none px-4 py-3 font-serif text-[19px] leading-snug italic`}
-            />
-            <p id="tell-example" className="mt-2.5 text-[13px] text-muted">
-              For example: “I’m vegetarian”, “allergic to shellfish”, or “I get
-              tired of museums after two hours”.
-            </p>
-            <p
-              aria-live="polite"
-              className="mt-3.5 inline-flex min-h-8 items-center rounded-full bg-tint px-3 text-[13px] text-ink/75 empty:hidden"
-            >
-              {filing &&
-                (filing.type === "entry" ? (
-                  <>
-                    I would file this under&nbsp;
-                    <b className="font-medium text-ink">
-                      {TOPIC_NAMES[filing.topic]}
-                    </b>
-                  </>
-                ) : (
-                  "I would keep this as a note. It will not affect suggestions yet."
-                ))}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <button type="submit" className={buttonLarge} disabled={busy}>
-                Remember this
-              </button>
-              <label className="flex cursor-pointer items-center gap-2.5 text-[15px] pointer-coarse:min-h-11">
-                <input
-                  type="checkbox"
-                  checked={hard}
-                  onChange={(event) => setHard(event.target.checked)}
-                  className="peer sr-only"
-                />
-                <span
-                  aria-hidden
-                  className="relative h-[22px] w-[38px] rounded-full bg-tint shadow-[inset_0_0_0_1px_rgb(29_26_22/0.5)] transition-colors duration-150 peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta after:absolute after:top-[3px] after:left-[3px] after:size-4 after:rounded-full after:bg-card after:shadow-print after:transition-transform after:duration-150 peer-checked:after:translate-x-4"
-                />
-                Make it a rule I never break
+            <div>
+              <label htmlFor="tell" className={fieldLabel}>
+                What should I remember?
               </label>
-            </div>
-
-            <details className="mt-7 border-t border-ink/12 pt-5">
-              <summary className={`${quiet} cursor-pointer`}>
-                Or pick from what I understand
-              </summary>
-              <div className="mt-4 space-y-4">
-                {topics
-                  .filter(
-                    (info) =>
-                      info.choices.length > 0 &&
-                      !HABIT_TOPICS.includes(info.topic),
-                  )
-                  .map((info) => (
-                    <fieldset key={info.topic} disabled={busy}>
-                      <legend className={eyebrow}>{info.name}</legend>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {info.choices.map((choice) => (
-                          <button
-                            key={choice.value}
-                            type="button"
-                            className={chip}
-                            aria-pressed={entries.some(
-                              (entry) =>
-                                entry.topic === info.topic &&
-                                entry.value === choice.value,
-                            )}
-                            onClick={() =>
-                              void tell(
-                                choice.label,
-                                info.kind === "hard_limit",
-                              )
-                            }
-                          >
-                            {choice.label}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
+              <textarea
+                id="tell"
+                name="text"
+                required
+                rows={2}
+                maxLength={300}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                aria-describedby="tell-example"
+                className={`${fieldLarge} mt-2 block w-full resize-none px-4 py-3 font-serif text-[19px] leading-snug italic`}
+              />
+              <p id="tell-example" className="mt-2.5 text-[13px] text-muted">
+                For example: “I’m vegetarian”, “allergic to shellfish”, or “I
+                get tired of museums after two hours”.
+              </p>
+              <p
+                aria-live="polite"
+                className="mt-3.5 inline-flex min-h-8 items-center rounded-full bg-tint px-3 text-[13px] text-ink/75 empty:hidden"
+              >
+                {filing &&
+                  (filing.type === "entry" ? (
+                    <>
+                      I would file this under&nbsp;
+                      <b className="font-medium text-ink">
+                        {TOPIC_NAMES[filing.topic]}
+                      </b>
+                    </>
+                  ) : (
+                    "I would keep this as a note. It will not affect suggestions yet."
                   ))}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
+                <button type="submit" className={buttonLarge} disabled={busy}>
+                  Remember this
+                </button>
+                <label className="flex cursor-pointer items-center gap-2.5 text-[15px] pointer-coarse:min-h-11">
+                  <input
+                    type="checkbox"
+                    checked={hard}
+                    onChange={(event) => setHard(event.target.checked)}
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden
+                    className="relative h-[22px] w-[38px] rounded-full bg-tint shadow-[inset_0_0_0_1px_rgb(29_26_22/0.5)] transition-colors duration-150 peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta after:absolute after:top-[3px] after:left-[3px] after:size-4 after:rounded-full after:bg-card after:shadow-print after:transition-transform after:duration-150 peer-checked:after:translate-x-4"
+                  />
+                  Make it a rule I never break
+                </label>
               </div>
-            </details>
+
+              <details className="mt-7 border-t border-ink/12 pt-5">
+                <summary className={`${quiet} cursor-pointer`}>
+                  Or pick from what I understand
+                </summary>
+                <div className="mt-4 space-y-4">
+                  {topics
+                    .filter(
+                      (info) =>
+                        info.choices.length > 0 &&
+                        !HABIT_TOPICS.includes(info.topic),
+                    )
+                    .map((info) => (
+                      <fieldset key={info.topic} disabled={busy}>
+                        <legend className={eyebrow}>{info.name}</legend>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {info.choices.map((choice) => (
+                            <button
+                              key={choice.value}
+                              type="button"
+                              className={chip}
+                              aria-pressed={entries.some(
+                                (entry) =>
+                                  entry.topic === info.topic &&
+                                  entry.value === choice.value,
+                              )}
+                              onClick={() =>
+                                void tell(
+                                  choice.label,
+                                  info.kind === "hard_limit",
+                                )
+                              }
+                            >
+                              {choice.label}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                </div>
+              </details>
+            </div>
+          </form>
+
+          {/* With nothing to say it takes no room, and stays for screen readers. */}
+          <div
+            aria-live="polite"
+            className={`${said || problem ? "mt-4 min-h-6 " : ""}font-sans text-[15px]`}
+          >
+            {said && <p data-qa="profile-said">{said}</p>}
+            <p role="alert" className="text-stamp">
+              {problem}
+            </p>
           </div>
-        </form>
 
-        {/* With nothing to say it takes no room, and stays for screen readers. */}
-        <div
-          aria-live="polite"
-          className={`${said || problem ? "mt-4 min-h-6 " : ""}font-sans text-[15px]`}
-        >
-          {said && <p data-qa="profile-said">{said}</p>}
-          <p role="alert" className="text-stamp">
-            {problem}
-          </p>
+          {shaped && shaped.pairs.length > 0 && (
+            <section
+              data-qa="profile-shaped"
+              aria-labelledby="shaped-heading"
+              className="mt-7 grid gap-6 rounded-paper bg-ink px-5 py-8 text-paper md:px-10"
+            >
+              <div>
+                <h2
+                  id="shaped-heading"
+                  className={`[overflow-wrap:anywhere] ${cardTitle}`}
+                >
+                  How this shaped {shaped.title}
+                </h2>
+                <p className="mt-2 text-[15px] text-paper/70">
+                  Each line can be seen in that trip&rsquo;s plan.
+                </p>
+                <Link
+                  href={`/trips/${shaped.tripId}`}
+                  className="mt-5 inline-flex min-h-8 items-center text-[15px] font-medium underline decoration-paper/40 pointer-coarse:min-h-11 decoration-[1.5px] underline-offset-4 transition-colors duration-150 hover:decoration-paper"
+                >
+                  Open the trip
+                </Link>
+              </div>
+              <ul>
+                {shaped.pairs.map(({ memory, effect }) => (
+                  <li
+                    key={memory}
+                    className="grid items-center gap-x-5 gap-y-2 border-b border-paper/15 py-[18px] first:pt-1"
+                  >
+                    <span className="font-serif text-[19px] leading-snug italic">
+                      {memory}
+                    </span>
+                    <span className="text-[15px] text-paper/85">
+                      <span className="mb-0.5 block text-[13px] text-paper/60">
+                        So in this trip
+                      </span>
+                      {effect}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {trace && <TraceForm {...trace} />}
+
+          <ForgetDialog
+            className="mt-6"
+            offered={entries.length > 0 || notes.length > 0}
+            busy={busy}
+            onForget={async () => void (await send("", { method: "DELETE" }))}
+          />
         </div>
-
-        {trace && <TraceForm {...trace} />}
-
-        <ForgetDialog
-          className="mt-6"
-          offered={entries.length > 0 || notes.length > 0}
-          busy={busy}
-          onForget={async () => void (await send("", { method: "DELETE" }))}
-        />
       </div>
     </div>
   );

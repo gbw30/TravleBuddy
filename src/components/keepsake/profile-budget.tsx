@@ -161,7 +161,7 @@ export function BudgetCard({
           <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
             <Sure sureness={entry.sureness} />
             <span className="first-letter:uppercase">
-              · {sourceWords(entry.source)}
+              {sourceWords(entry.source)}
             </span>
             <button
               type="button"

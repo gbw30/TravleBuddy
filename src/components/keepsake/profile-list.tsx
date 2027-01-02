@@ -203,7 +203,7 @@ export function ProfileList({
         </p>
         {/* Sample sentence: the real product writes this from the entries below. */}
         <h1 className={`rise ${pageTitle}`} style={rise(1)}>
-          You travel <em>slowly,</em> start late, and never eat shellfish.
+          You travel slowly, start late, and never eat shellfish.
         </h1>
         <p
           className="rise mt-6 max-w-[34rem] text-[17px] text-ink/75"
