@@ -36,8 +36,9 @@
     0 2px 4px rgb(29 26 22 / 0.06), 0 18px 44px rgb(29 26 22 / 0.14);
   --color-tint: #ece3d3;
   /* The signed-in screens, sign-in and the sample trip (.travel-paper below):
-     the landing page's morning sky (the first of DAY in story-sky.ts), paling
-     to a page that is nearly white, with a breath of its horizon at the foot. */
+     the landing page's morning sky (the first of DAY in story-sky.ts), thinner
+     and low, on a page that is nearly white, with a breath of its horizon at
+     the foot. */
   --color-sky: #b9d8e6;
   --color-horizon: #fbe3c6;
   --color-page: #f5f9f9;
@@ -450,38 +451,32 @@ body {
 }
 
 /* Every page but the landing page, which has the whole sky of its own. Here it
-   stands at the top and has paled where the reading starts: below the
-   photograph, or below the low strip of one that a trip's page has. */
+   is a band behind the header, paler than there, and gone soon below it. Its
+   strength and height are set here only; skyBar in styles.ts is its top. */
 :is(html, body):has(.travel-paper) {
   background: var(--color-page);
 }
 .travel-paper {
-  --sky-ends: 680px;
+  --sky-ends: 260px;
   background:
     linear-gradient(
-        var(--color-sky),
-        color-mix(in srgb, var(--color-sky) 48%, transparent) 45%,
+        color-mix(in srgb, var(--color-sky) 70%, transparent),
+        color-mix(in srgb, var(--color-sky) 25%, transparent) 45%,
         transparent
       )
       0 0 / 100% var(--sky-ends) no-repeat,
     linear-gradient(
         transparent,
-        color-mix(in srgb, var(--color-horizon) 45%, transparent)
+        color-mix(in srgb, var(--color-horizon) 25%, transparent)
       )
       0 100% / 100% 380px no-repeat,
     var(--color-page);
   /* A photograph runs from edge to edge of the window. */
   overflow-x: clip;
 }
-.travel-paper:has([data-shape="strip"]) {
-  --sky-ends: 380px;
-}
 @media (width <= 700px) {
   .travel-paper {
-    --sky-ends: 420px;
-  }
-  .travel-paper:has([data-shape="strip"]) {
-    --sky-ends: 300px;
+    --sky-ends: 200px;
   }
 }
 .travel-paper::before {

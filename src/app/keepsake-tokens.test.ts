@@ -49,7 +49,7 @@ const travelPairs = [
   ["stamp", "postcard"],
   ["terracotta", "page"],
   ["terracotta-deep", "page"],
-  // The header, and whatever else stands on the sky at its strongest.
+  // The sky at its full strength, as on the cards; a page's own is paler.
   ["ink", "sky"],
   ["page-muted", "sky"],
   ["stamp", "sky"],
@@ -124,13 +124,19 @@ describe("keepsake tokens", () => {
 
   it("shares the landing page's colours: its sky, its tickets and its stamps", () => {
     expect([token("sky"), token("horizon")]).toEqual(DAY[0].slice(2, 4));
-    expect(skyBar.themeColor).toBe(token("sky"));
     const story = readFileSync(
       new URL("../components/landing/story.module.css", import.meta.url),
       "utf8",
     );
     for (const name of ["navy", "plum", "green", "teal"])
       expect(story).toContain(`--${name}: var(--color-${name});`);
+  });
+
+  it("gives the browser's own bar the colour at the top of a page's sky", () => {
+    const share = Number(
+      css.match(/var\(--color-sky\) (\d+)%, transparent\),/)?.[1],
+    );
+    expect(skyBar.themeColor).toBe(over("sky", share / 100, token("page")));
   });
 
   it("keeps the signed-in look to its own scope, away from the landing page", () => {

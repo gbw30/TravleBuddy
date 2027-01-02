@@ -2,8 +2,8 @@
 // curve come from the sites measured in docs/design/mockups-2026-11.
 const settle = "duration-150 ease-settle";
 
-/** The browser's own bar takes the top of the page's sky (--color-sky). */
-export const skyBar = { themeColor: "#b9d8e6" };
+/** The browser's own bar takes the top of the page's sky (.travel-paper). */
+export const skyBar = { themeColor: "#cbe2ec" };
 
 // One dark button per decision; everything else is a quiet text link.
 // Controls press to 0.96; the one exception is the large choice card
