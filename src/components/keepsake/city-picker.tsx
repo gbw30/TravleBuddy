@@ -14,9 +14,11 @@ import { buttonSecond, field } from "./styles";
 export function CityPicker({
   onPick,
   inputProps,
+  label = "Add a city",
 }: {
   onPick: (city: City) => void;
   inputProps?: ComponentProps<"input">;
+  label?: string;
 }) {
   const [text, setText] = useState("");
   const [found, setFound] = useState<City[] | null>(null);
@@ -50,7 +52,7 @@ export function CityPicker({
     <div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 font-sans text-[13px] text-muted">
-          Add a city
+          {label}
           <input
             {...inputProps}
             value={text}

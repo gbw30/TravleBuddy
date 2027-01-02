@@ -7,17 +7,18 @@ import {
 } from "@/features/trips/contracts";
 
 import { Stamp } from "./day-stamp";
-import { dateRange, dayLabel, nightsBetween } from "./format";
+import { dayLabel } from "./format";
 import { headlineCard } from "./styles";
 import { TicketStub } from "./ticket-stub";
-
-const nightWords = (count: number) =>
-  `${count} ${count === 1 ? "night" : "nights"}`;
-const BASIS_WORDS = { DAY: "a day", TRIP: "for the trip" } as const;
-const month = (number: number) =>
-  new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(
-    new Date(Date.UTC(2000, number - 1, 1)),
-  );
+import {
+  budgetWords,
+  cityNights,
+  nightWords,
+  openFacts,
+  StillOpen,
+  whenWords,
+  whoWords,
+} from "./trip-papers";
 
 /** A trip still under the default name goes by its cities. */
 export function tripName(title: string, cities: TripFacts["cities"]): string {
@@ -34,9 +35,12 @@ export function tripName(title: string, cities: TripFacts["cities"]): string {
  */
 export function NameCard({
   hung = false,
+  mark,
   children,
 }: {
   hung?: boolean;
+  /** A postmark over the card's corner, where there is room beside it. */
+  mark?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -44,6 +48,11 @@ export function NameCard({
       className={`${headlineCard} -mt-[126px] px-[22px] pt-3.5 pb-[13px] max-[701px]:-mx-2.5 max-[701px]:-mt-[76px] max-[701px]:px-3 max-[701px]:pt-[5px] max-[701px]:pb-[9px] max-[341px]:pb-1.5 flex min-h-[84px] flex-col justify-center min-[701px]:min-h-[100px] ${hung ? "min-[701px]:max-w-[min(700px,calc(100%-240px))]" : "min-[701px]:max-w-[700px]"}`}
     >
       {children}
+      {mark && (
+        <div className="absolute -right-[78px] -bottom-10 hidden lg:block">
+          {mark}
+        </div>
+      )}
     </div>
   );
 }
@@ -67,52 +76,22 @@ export function TripSoFar({
     .sort((a, b) =>
       `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`),
     );
-  const nights =
-    facts.startDate && facts.endDate
-      ? nightsBetween(facts.startDate, facts.endDate)
-      : facts.lengthNights;
+  const nights = cityNights(facts);
   const rows: [string, string, string | null][] = [
-    [
-      "when",
-      "When",
-      facts.startDate
-        ? `${dateRange(facts.startDate, facts.endDate)}${nights !== null ? `, ${nightWords(nights)}` : ""}`
-        : facts.lengthNights
-          ? `${nightWords(facts.lengthNights)}${facts.timeOfYear ? ` in ${month(facts.timeOfYear)}` : ""}`
-          : null,
-    ],
-    [
-      "who",
-      "Who",
-      facts.adults === null
-        ? null
-        : `${facts.adults} ${facts.adults === 1 ? "adult" : "adults"}${facts.children ? ` and ${facts.children} ${facts.children === 1 ? "child" : "children"}` : ""}`,
-    ],
-    [
-      "budget",
-      "Budget",
-      facts.budgetAmount === null
-        ? null
-        : [
-            facts.budgetAmount.toLocaleString("en-GB"),
-            facts.budgetCurrency,
-            facts.budgetBasis && BASIS_WORDS[facts.budgetBasis],
-          ]
-            .filter(Boolean)
-            .join(" "),
-    ],
+    ["when", "When", whenWords(facts)],
+    ["who", "Who", whoWords(facts)],
+    ["budget", "Budget", budgetWords(facts)],
     ["purpose", "For", facts.purpose],
   ];
 
   const known = rows.filter(([topic, , value]) => value || topic === asking);
-  const missing = [
-    ...(facts.cities.length > 0 ? [] : ["where to"]),
-    ...rows
-      .filter(([topic, , value]) => !value && topic !== asking)
-      .map(([, label]) =>
-        label === "For" ? "what it is for" : label.toLowerCase(),
-      ),
-  ];
+  // What the agent asks about now has a row of its own.
+  const askingWords: Record<string, string> = {
+    purpose: "what the trip is for",
+  };
+  const missing = openFacts(facts).filter(
+    (fact) => fact !== (askingWords[asking ?? ""] ?? asking),
+  );
 
   return (
     <div data-qa="trip-so-far" className="grid gap-4">
@@ -131,7 +110,7 @@ export function TripSoFar({
       ))}
       {facts.cities.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-1 gap-y-3 font-mono text-[11px] font-medium tracking-[0.12em] text-muted uppercase">
-          {facts.cities.map(({ city, nights: stay }, index) => (
+          {facts.cities.map(({ city }, index) => (
             <Fragment key={index}>
               {index > 0 && (
                 <i
@@ -140,7 +119,9 @@ export function TripSoFar({
                 />
               )}
               <Stamp label={city.name.toUpperCase()} spoken={city.name} />
-              <span>{stay ? nightWords(stay) : "? nights"}</span>
+              <span>
+                {nights[index] ? nightWords(nights[index]) : "nights open"}
+              </span>
             </Fragment>
           ))}
         </p>
@@ -162,11 +143,7 @@ export function TripSoFar({
           ))}
         </dl>
       )}
-      {missing.length > 0 && (
-        <p className="font-sans text-[13px] text-muted">
-          Still to come: {missing.join(", ")}.
-        </p>
-      )}
+      <StillOpen facts={missing} />
     </div>
   );
 }

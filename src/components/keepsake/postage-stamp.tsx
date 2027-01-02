@@ -5,7 +5,8 @@ import { kindLabel, PLACE_KINDS } from "@/features/places/contracts";
 import papers from "./papers.module.css";
 import { longestWord } from "./postmark";
 
-type Kind = (typeof PLACE_KINDS)[number] | "other";
+// "Shrine" is no kind of its own: only the sample trip and its cards say that word alone.
+type Kind = (typeof PLACE_KINDS)[number] | "shrine" | "other";
 
 const sea = "var(--color-sea)";
 const ochre = "var(--color-ochre)";
@@ -22,7 +23,12 @@ const stamps: Record<Kind, [ink: string, path: string]> = {
     sea,
     "M12 2l10 5v2H2V7zM4 10h3v8H4zM10.500 10h3v8h-3zM17 10h3v8h-3zM2 19h20v2.500H2z",
   ],
+  // A hanging lamp: lit in a church, a mosque and a temple alike.
   temple: [
+    sea,
+    "M12 .3a2.700 2.700 0 0 1 1.700 4.800l5.800 3.200V9.500h-15V8.300l5.800-3.200A2.700 2.700 0 0 1 12 .3zm0 1.500a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400zM5.500 10.500h13v9h-13zm7.100.6c-1.100.8-1.600 2.200-1.300 3.700-.6-.2-.9-.6-1-1.300-.8.600-1.300 1.400-1.300 2.500a3 3 0 0 0 6 0c0-2.300-2.100-3.100-2.400-4.900zM4 20.500h16v2.500H4z",
+  ],
+  shrine: [
     sea,
     "M1.500 3.500c7 1.700 14 1.700 21 0v3.200H20v3.300h-2V21.500h-3V13H9v8.500H6V10H4V6.700H1.500zM9 7v3h6V7z",
   ],
@@ -68,6 +74,7 @@ const stamps: Record<Kind, [ink: string, path: string]> = {
 const sampleWords: [RegExp, Kind][] = [
   [/vegan|cuisine|udon|food|lunch|macrobiotic/i, "restaurant"],
   [/museum/i, "museum"],
+  [/^shrine$/i, "shrine"],
   [/shrine|temple/i, "temple"],
   [/garden|park/i, "park"],
   [/neighbourhood|walk/i, "sight"],

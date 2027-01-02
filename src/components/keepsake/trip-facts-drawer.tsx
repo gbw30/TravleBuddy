@@ -22,16 +22,10 @@ import {
   Stepper,
   type Dates,
 } from "./answer-slip";
-import { BudgetFields, PurposeField } from "./facts-fields";
-import { nightsBetween, shortDayLabel } from "./format";
-import {
-  button,
-  buttonSecond,
-  cardTitle,
-  chip,
-  eyebrow,
-  quiet,
-} from "./styles";
+import { BudgetFields, PurposeField, Sheet } from "./facts-fields";
+import { dateRange, nightsBetween, shortDayLabel } from "./format";
+import { button, buttonSecond, cardTitle, chip, quiet } from "./styles";
+import { nightWords } from "./trip-papers";
 
 // The trip facts drawer (F2): every fact's control in one side panel, saved
 // together. Only what changed is sent, and picks the change takes off their
@@ -179,21 +173,91 @@ export function layoutChange(change: ReturnType<typeof draftChange>) {
 function Section({
   title,
   aside,
+  answered = true,
   children,
 }: {
   title: string;
   aside?: string;
+  answered?: boolean;
   children: ReactNode;
 }) {
   return (
-    <fieldset className="grid min-w-0 gap-3 border-t border-ink/12 py-5 first:border-t-0">
-      <legend className="sr-only">{title}</legend>
-      <p aria-hidden className="flex items-baseline justify-between gap-3">
-        <span className={eyebrow}>{title}</span>
-        {aside && <span className="font-mono text-[13px]">{aside}</span>}
+    <Sheet answered={answered} className="mt-4 px-[18px] pt-4 pb-[18px]">
+      <fieldset className="grid min-w-0 gap-3">
+        <legend className="sr-only">{title}</legend>
+        <p
+          aria-hidden
+          className="flex items-baseline justify-between gap-3 font-sans text-sm"
+        >
+          <span className="font-headline text-[20px] leading-[1.1] tracking-serif">
+            {title}
+          </span>
+          {aside && <span className="text-right">{aside}</span>}
+        </p>
+        {children}
+      </fieldset>
+    </Sheet>
+  );
+}
+
+/** Each pick a change displaces. Long lists scroll, so the buttons below stay. */
+export function DisplacedList({ displaced }: { displaced: DisplacedPick[] }) {
+  return (
+    <div
+      role="group"
+      aria-label="What this changes"
+      tabIndex={0}
+      className="max-h-[30dvh] overflow-y-auto overscroll-contain [@media(height<34rem)]:max-h-[18dvh]"
+    >
+      <ul className="grid gap-1">
+        {displaced.map((item) => (
+          <li key={item.slotId}>{displacedWords(item)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The foot of the drawer: what the change does, then Save and Cancel. */
+export function DrawerFoot({
+  changes,
+  saving,
+  blocked,
+  problem,
+  onCancel,
+}: {
+  /** What this changes; nothing while nothing is changed. */
+  changes: ReactNode;
+  saving: boolean;
+  blocked: boolean;
+  problem: string | null;
+  onCancel: () => void;
+}) {
+  return (
+    <footer className="grid gap-3 border-t border-ink/12 bg-page px-5 py-4">
+      {changes && (
+        <div
+          role="status"
+          className="grid gap-1 rounded-paper bg-sky px-3.5 py-3 text-[15px]"
+        >
+          <p className="font-sans text-[13px] font-semibold">
+            What this changes
+          </p>
+          {changes}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className={button} disabled={saving || blocked}>
+          {saving ? "Saving…" : "Save changes"}
+        </button>
+        <button type="button" className={buttonSecond} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+      <p role="alert" className="font-sans text-[15px] text-stamp">
+        {problem}
       </p>
-      {children}
-    </fieldset>
+    </footer>
   );
 }
 
@@ -373,11 +437,11 @@ export function TripFactsDrawer({
           close();
         }}
         onClose={() => setDraft(null)}
-        className="trip-drawer my-0 mr-0 ml-auto h-dvh max-h-dvh w-full max-w-full overflow-y-auto overscroll-contain bg-paper text-ink shadow-lift sm:max-w-[460px]"
+        className="trip-drawer my-0 mr-0 ml-auto h-dvh max-h-dvh w-full max-w-full overflow-y-auto bg-page text-ink shadow-lift sm:max-w-[460px] [&_.font-mono]:font-sans [&_.font-mono]:tracking-normal"
       >
         {draft && (
-          <form onSubmit={save} className="flex min-h-full flex-col">
-            <header className="sticky top-0 z-[1] flex items-center justify-between gap-4 border-b border-ink/12 bg-paper px-5 py-4">
+          <form onSubmit={save} className="flex h-full flex-col">
+            <header className="flex items-center justify-between gap-4 border-b border-ink/12 bg-page px-5 py-4">
               <h2 id="trip-facts-title" className={cardTitle}>
                 Trip facts
               </h2>
@@ -386,7 +450,9 @@ export function TripFactsDrawer({
               </button>
             </header>
 
-            <div className="flex-1 px-5">
+            {/* It scrolls between the two, so neither covers what takes focus.
+                In a window too low for all three, the drawer itself scrolls. */}
+            <div className="min-h-[160px] flex-1 overflow-y-auto overscroll-contain px-5 pb-[18px]">
               {names.length > 1 && (
                 <Section
                   title="Nights in each city"
@@ -423,9 +489,10 @@ export function TripFactsDrawer({
                 title="Dates"
                 aside={
                   start && end
-                    ? `${shortDayLabel(start)} – ${shortDayLabel(end)}`
+                    ? `${dateRange(start, end)}, ${nightWords(nightsBetween(start, end))}`
                     : undefined
                 }
+                answered={Boolean(start)}
               >
                 <DatesControl
                   month={start?.slice(0, 7) ?? month}
@@ -433,10 +500,14 @@ export function TripFactsDrawer({
                   onDates={(dates) =>
                     update((current) => ({ ...current, dates }))
                   }
+                  saysRange={false}
                 />
               </Section>
 
-              <Section title="Who is travelling">
+              <Section
+                title="Who is travelling"
+                answered={Boolean(facts.adults)}
+              >
                 <div className="flex flex-wrap gap-x-6 gap-y-3 text-[13px]">
                   <Stepper
                     name="Adults"
@@ -459,11 +530,18 @@ export function TripFactsDrawer({
                 </div>
               </Section>
 
-              <Section title="Budget">
+              <Section
+                title="Budget"
+                answered={Boolean(facts.budgetAmount)}
+                aside={facts.budgetAmount ? undefined : "Still open"}
+              >
                 <BudgetFields facts={facts} set={set} />
               </Section>
 
-              <Section title="Pace of the days">
+              <Section
+                title="Pace of the days"
+                answered={(draft.pace ?? pace) !== null}
+              >
                 <p className="flex flex-wrap gap-2">
                   {PACES.map((choice) => (
                     <button
@@ -481,74 +559,55 @@ export function TripFactsDrawer({
                 </p>
               </Section>
 
-              <Section title="What the trip is for">
+              <Section
+                title="What the trip is for"
+                answered={Boolean(facts.purpose)}
+                aside={facts.purpose ? undefined : "Still open"}
+              >
                 <PurposeField facts={facts} set={set} />
               </Section>
             </div>
 
-            <footer className="sticky bottom-0 grid gap-3 border-t border-ink/12 bg-paper px-5 py-4">
-              {changed && (
-                <div
-                  role="status"
-                  className="grid gap-1 rounded-control bg-tint px-3.5 py-3 text-[15px]"
-                >
-                  <p className={eyebrow}>What this changes</p>
-                  {!layout ? (
-                    <p>Your days stay as they are.</p>
-                  ) : checking ? (
-                    <p>Checking your days…</p>
-                  ) : failed || !displaced ? (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <p>
-                        {preview?.problem ??
-                          "I could not check your days just now, so this cannot be saved yet."}
-                      </p>
-                      <button
-                        type="button"
-                        className={quiet}
-                        onClick={() => setAttempt((count) => count + 1)}
-                      >
-                        Check again
-                      </button>
-                    </div>
-                  ) : displaced.length === 0 ? (
+            <DrawerFoot
+              changes={
+                !changed ? null : !layout ? (
+                  <p>Your days stay as they are.</p>
+                ) : checking ? (
+                  <p>Checking your days…</p>
+                ) : failed || !displaced ? (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <p>
-                      {keptWords(
-                        picked,
-                        Boolean(
-                          change?.facts.startDate &&
-                          change.facts.startDate !== initial.startDate,
-                        ),
-                      )}
+                      {preview?.problem ??
+                        "I could not check your days just now, so this cannot be saved yet."}
                     </p>
-                  ) : (
-                    <ul className="grid gap-1">
-                      {displaced.map((item) => (
-                        <li key={item.slotId}>{displacedWords(item)}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="submit"
-                  className={button}
-                  // Not before the picks the change displaces are named.
-                  disabled={
-                    saving || !changed || !change?.ready || checking || failed
-                  }
-                >
-                  {saving ? "Saving…" : "Save changes"}
-                </button>
-                <button type="button" className={buttonSecond} onClick={close}>
-                  Cancel
-                </button>
-              </div>
-              <p role="alert" className="font-sans text-[15px] text-stamp">
-                {problem}
-              </p>
-            </footer>
+                    <button
+                      type="button"
+                      className={quiet}
+                      onClick={() => setAttempt((count) => count + 1)}
+                    >
+                      Check again
+                    </button>
+                  </div>
+                ) : displaced.length === 0 ? (
+                  <p>
+                    {keptWords(
+                      picked,
+                      Boolean(
+                        change?.facts.startDate &&
+                        change.facts.startDate !== initial.startDate,
+                      ),
+                    )}
+                  </p>
+                ) : (
+                  <DisplacedList displaced={displaced} />
+                )
+              }
+              saving={saving}
+              // Not before the picks the change displaces are named.
+              blocked={!changed || !change?.ready || checking || failed}
+              problem={problem}
+              onCancel={close}
+            />
           </form>
         )}
       </dialog>

@@ -5,6 +5,7 @@ import { alsoInSentence, CloserLook } from "./closer-look";
 import { DayStamp } from "./day-stamp";
 import { ItineraryRow } from "./itinerary-row";
 import { PlaceArt } from "./place-art";
+import { PostageStamp } from "./postage-stamp";
 import { Postcard, priceLabel, ratingLabel } from "./postcard";
 import { TicketStub } from "./ticket-stub";
 import type { CardPlace } from "./types";
@@ -26,6 +27,15 @@ const place: CardPlace = {
 };
 
 describe("keepsake components", () => {
+  it("draws a shrine's gate on the word Shrine alone, not on a church", () => {
+    const drawn = (word: string) =>
+      renderToStaticMarkup(<PostageStamp word={word} small />).match(
+        / d="([^"]+)"/,
+      )![1];
+    expect(drawn("Temple")).toBe(drawn("Shrine or temple"));
+    expect(drawn("Shrine")).not.toBe(drawn("Temple"));
+  });
+
   it("postcard front shows the place and is not flipped", () => {
     const html = renderToStaticMarkup(
       <Postcard place={place} showPhoto onPick={() => {}} />,

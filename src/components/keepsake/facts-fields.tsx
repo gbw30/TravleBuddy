@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ComponentProps } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { cityLabel } from "@/features/places/contracts";
 import type { Firmness, TripFacts } from "@/features/trips/contracts";
@@ -8,7 +8,16 @@ import { CURRENCIES } from "@/lib/currency";
 import type { BriefProblem } from "@/use-cases/brief-view";
 
 import { CityPicker } from "./city-picker";
-import { field, fieldControl, fieldLabel, quiet } from "./styles";
+import { LyingTag } from "./luggage-tag";
+import {
+  field,
+  fieldControl,
+  fieldLabel,
+  openSheet,
+  panel,
+  quiet,
+} from "./styles";
+import { cityNights, nightWords } from "./trip-papers";
 
 // The fields for a trip's facts (PRD 7.2), shared by the trip facts drawer on the
 // trip page and the steps of the trip brief.
@@ -61,6 +70,28 @@ const marks =
     "data-field": name,
     "aria-describedby": problem?.at === name ? messageId : undefined,
   });
+
+/**
+ * A question or a fact on its own sheet: paper when it is answered, dashed
+ * while it is open. Both have the same border, so nothing moves in between.
+ */
+export function Sheet({
+  answered,
+  className,
+  children,
+}: {
+  answered: boolean;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`${answered ? `${panel} border-[1.5px] border-transparent` : openSheet} ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 /** A native select in the field style, with a chevron that is drawn, not typed. */
 export function Select(props: ComponentProps<"select">) {
@@ -132,6 +163,12 @@ export function WhereFields({
   const messageId = useId();
   const mark = marks(problem, messageId);
   const setCities = (cities: TripFacts["cities"]) => set({ cities });
+  const alone = facts.cities.length === 1;
+  const stay = alone ? cityNights(facts)[0] : null;
+  // One city has every night of the trip: once the dates or the length say
+  // how many, there is nothing to enter.
+  const counted =
+    alone && Boolean((facts.startDate && facts.endDate) || facts.lengthNights);
   function moveCity(index: number, by: -1 | 1) {
     const cities = [...facts.cities];
     [cities[index], cities[index + by]] = [cities[index + by], cities[index]];
@@ -140,81 +177,85 @@ export function WhereFields({
 
   return (
     <>
-      {facts.cities.length === 0 ? (
-        <p className="text-[15px] text-muted">No city yet.</p>
-      ) : (
+      {facts.cities.length > 0 && (
         <ol className="space-y-2">
           {facts.cities.map(({ city, nights }, index) => (
-            <li
-              key={`${cityLabel(city)}-${index}`}
-              className="flex flex-wrap items-end gap-x-4 gap-y-1 rounded-card border border-row-edge bg-card px-4 py-3"
-            >
-              <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                <span className="block font-serif text-[19px] leading-tight">
-                  {city.name}
+            <li key={`${cityLabel(city)}-${index}`} className="max-w-[440px]">
+              <LyingTag
+                title={city.name}
+                note={[city.region, city.country, stay && nightWords(stay)]
+                  .filter(Boolean)
+                  .join(", ")}
+              >
+                <span className="flex flex-wrap items-end gap-x-4 gap-y-1">
+                  {!counted && (
+                    <label className={`${fieldLabel} w-20`}>
+                      Nights
+                      <input
+                        {...mark(`nights-${index}`)}
+                        type="number"
+                        min={1}
+                        max={90}
+                        value={nights ?? ""}
+                        onChange={(event) =>
+                          setCities(
+                            facts.cities.map((entry, at) =>
+                              at === index
+                                ? {
+                                    ...entry,
+                                    nights: whole(event.target.value),
+                                  }
+                                : entry,
+                            ),
+                          )
+                        }
+                        className={fieldControl}
+                      />
+                    </label>
+                  )}
+                  {!alone && (
+                    <>
+                      <button
+                        type="button"
+                        className={quiet}
+                        disabled={index === 0}
+                        aria-label={`Earlier: move ${city.name}`}
+                        onClick={() => moveCity(index, -1)}
+                      >
+                        Earlier
+                      </button>
+                      <button
+                        type="button"
+                        className={quiet}
+                        disabled={index === facts.cities.length - 1}
+                        aria-label={`Later: move ${city.name}`}
+                        onClick={() => moveCity(index, 1)}
+                      >
+                        Later
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className={quiet}
+                    onClick={() =>
+                      setCities(facts.cities.filter((_, at) => at !== index))
+                    }
+                  >
+                    Remove
+                    <span className="sr-only"> {city.name}</span>
+                  </button>
                 </span>
-                <span className="block font-sans text-[13px] text-muted">
-                  {[city.region, city.country].filter(Boolean).join(", ")}
-                </span>
-              </span>
-              <label className={`${fieldLabel} w-20`}>
-                Nights
-                <input
-                  {...mark(`nights-${index}`)}
-                  type="number"
-                  min={1}
-                  max={90}
-                  value={nights ?? ""}
-                  onChange={(event) =>
-                    setCities(
-                      facts.cities.map((entry, at) =>
-                        at === index
-                          ? { ...entry, nights: whole(event.target.value) }
-                          : entry,
-                      ),
-                    )
-                  }
-                  className={fieldControl}
-                />
-              </label>
-              <span className="flex gap-x-4">
-                <button
-                  type="button"
-                  className={quiet}
-                  disabled={index === 0}
-                  aria-label={`Earlier: move ${city.name}`}
-                  onClick={() => moveCity(index, -1)}
-                >
-                  Earlier
-                </button>
-                <button
-                  type="button"
-                  className={quiet}
-                  disabled={index === facts.cities.length - 1}
-                  aria-label={`Later: move ${city.name}`}
-                  onClick={() => moveCity(index, 1)}
-                >
-                  Later
-                </button>
-                <button
-                  type="button"
-                  className={quiet}
-                  onClick={() =>
-                    setCities(facts.cities.filter((_, at) => at !== index))
-                  }
-                >
-                  Remove
-                  <span className="sr-only"> {city.name}</span>
-                </button>
-              </span>
+              </LyingTag>
             </li>
           ))}
         </ol>
       )}
       <Problem id={messageId} text={problem?.text} />
       {facts.cities.length < 12 && (
-        <div className="mt-4">
+        <div className={facts.cities.length > 0 ? "mt-4" : undefined}>
           <CityPicker
+            label={facts.cities.length > 0 ? "Add another city" : undefined}
             inputProps={mark("city")}
             onPick={(city) =>
               setCities([...facts.cities, { city, nights: null }])
@@ -234,6 +275,37 @@ export function WhenFields({
 }: Fields & { problem?: ShownProblem }) {
   const messageId = useId();
   const mark = marks(problem, messageId);
+  const rough = (
+    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+      <label className={fieldLabel}>
+        About how many nights
+        <input
+          type="number"
+          min={1}
+          max={365}
+          {...mark("length")}
+          value={facts.lengthNights ?? ""}
+          onChange={(event) => set({ lengthNights: whole(event.target.value) })}
+          className={fieldControl}
+        />
+      </label>
+      <label className={fieldLabel}>
+        Around which month
+        <Select
+          {...mark("month")}
+          value={facts.timeOfYear ?? ""}
+          onChange={(event) => set({ timeOfYear: whole(event.target.value) })}
+        >
+          <option value="">Not sure yet</option>
+          {months.map((month, index) => (
+            <option key={month} value={index + 1}>
+              {month}
+            </option>
+          ))}
+        </Select>
+      </label>
+    </div>
+  );
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -259,40 +331,27 @@ export function WhenFields({
           />
         </label>
       </div>
-      <p className="mt-4 text-[15px] text-muted">
-        No dates yet? A length and a rough time of year is enough to start.
-      </p>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        <label className={fieldLabel}>
-          About how many nights
-          <input
-            type="number"
-            min={1}
-            max={365}
-            {...mark("length")}
-            value={facts.lengthNights ?? ""}
-            onChange={(event) =>
-              set({ lengthNights: whole(event.target.value) })
-            }
-            className={fieldControl}
-          />
-        </label>
-        <label className={fieldLabel}>
-          Around which month
-          <Select
-            {...mark("month")}
-            value={facts.timeOfYear ?? ""}
-            onChange={(event) => set({ timeOfYear: whole(event.target.value) })}
+      {/* With both dates there is no problem these could be asked for. */}
+      {facts.startDate && facts.endDate ? (
+        <details className="mt-2.5">
+          <summary
+            className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
           >
-            <option value="">Not sure yet</option>
-            {months.map((month, index) => (
-              <option key={month} value={index + 1}>
-                {month}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
+            The dates aren’t fixed yet
+          </summary>
+          <p className="mt-2 text-[15px] text-muted">
+            I go by the two dates until you clear them.
+          </p>
+          {rough}
+        </details>
+      ) : (
+        <>
+          <p className="mt-4 text-[15px] text-muted">
+            No dates yet? A length and a rough time of year is enough to start.
+          </p>
+          {rough}
+        </>
+      )}
       <Problem id={messageId} text={problem?.text} />
     </>
   );

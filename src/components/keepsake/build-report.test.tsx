@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BuildReport } from "@/use-cases/plan-snapshot";
 
-import { BuildReportPanel } from "./build-report";
+import { BuildProgress, PlanReport } from "./build-report";
 
 const done: BuildReport = {
   building: false,
@@ -27,48 +27,43 @@ const done: BuildReport = {
     },
   ],
 };
-const show = (report: BuildReport, problem: string | null = null) =>
+const show = (report: BuildReport, readOnly = false) =>
   renderToStaticMarkup(
-    <BuildReportPanel
+    <PlanReport
       tripId="trip-1"
       report={report}
-      problem={problem}
+      readOnly={readOnly}
       onChoose={() => {}}
-      onContinue={() => {}}
       onHide={() => {}}
     />,
   );
+const building = (report: BuildReport, problem: string | null = null) =>
+  renderToStaticMarkup(
+    <BuildProgress report={report} problem={problem} onContinue={() => {}} />,
+  );
 
 describe("the report of a build on screen", () => {
-  it("says what was built, assumed, not fitted and unsure", () => {
+  it("says what was assumed, not fitted and unsure", () => {
     const html = show(done);
-    expect(html).toContain(">Your trip is built</h2>");
     for (const heading of [
-      "What I built",
       "What I assumed",
       "What I could not fit",
       "Where I was unsure",
     ]) {
       expect(html, heading).toContain(heading);
     }
-    expect(html).toContain(
-      "2 days in Lisbon. I chose 4 places: 2 to see and 2 to eat at.",
+  });
+
+  it("gives its first heading the focus when the link above the days is used", () => {
+    expect(show(done)).toMatch(
+      /<h3 id="report-heading" tabindex="-1"[^>]*>What I assumed<\/h3>/,
     );
   });
 
-  it("is a smaller heading, with no picked-out word, under a question", () => {
-    const html = renderToStaticMarkup(
-      <BuildReportPanel
-        tripId="trip-1"
-        report={done}
-        problem={null}
-        onChoose={() => {}}
-        onContinue={() => {}}
-        onHide={() => {}}
-        headline={false}
-      />,
-    );
-    expect(html).toContain(">Your trip is built</h2>");
+  it("offers nothing to change on an archived trip", () => {
+    const html = show(done, true);
+    expect(html).toContain("Pace: relaxed (you told me).");
+    expect(html).not.toMatch(/<a |<button/);
   });
 
   it("lets every assumption be changed, at the step of the brief that holds it", () => {
@@ -94,7 +89,7 @@ describe("the report of a build on screen", () => {
   });
 
   it("shows each day's progress while the build runs", () => {
-    const html = show({
+    const html = building({
       ...done,
       building: true,
       days: [
@@ -112,7 +107,7 @@ describe("the report of a build on screen", () => {
   });
 
   it("says why a build stopped and offers to continue", () => {
-    const html = show(
+    const html = building(
       {
         ...done,
         building: true,

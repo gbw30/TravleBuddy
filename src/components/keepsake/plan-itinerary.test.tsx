@@ -155,6 +155,39 @@ const render = (readOnly = false, shown: PlanView = view) =>
     />,
   );
 
+describe("the days of a finished plan", () => {
+  const html = renderToStaticMarkup(
+    <PlanItinerary
+      spread
+      view={view}
+      chosen={{ p1: card("p1", "Tokyo National Museum") }}
+      focusSlotId={null}
+      readOnly={false}
+      {...handlers}
+    />,
+  );
+
+  it("opens every day, with each place's kind, note and options", () => {
+    expect(html).not.toContain("<details");
+    expect(html.match(/<section aria-label="Day /g)).toHaveLength(2);
+    expect(html).toContain("Museum, 2 h (estimate)");
+    expect(html).toContain('aria-label="Options for Tokyo National Museum"');
+    expect(html.match(/data-slot=/g)).toHaveLength(3);
+  });
+
+  it("shows the way between places and where there is time to wander (TB-ITN-02, TB-ITN-03)", () => {
+    expect(html).toContain("about 12 min on foot");
+    expect(html).toContain("Time to wander around Ueno Park, 60 min");
+    expect(html.match(/>Hide travel times and directions/g)).toHaveLength(2);
+  });
+
+  it("marks every row with its kind from the start, so that a filled row is as a fresh page draws it", () => {
+    expect(
+      html.match(/data-slot="[^"]+" data-entry="(open|place)"/g),
+    ).toHaveLength(3);
+  });
+});
+
 describe("PlanItinerary", () => {
   it("shows each day with its stamp, in time order", () => {
     const html = render();

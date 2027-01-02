@@ -19,7 +19,8 @@ import type { ReactNode } from "react";
 import { BackADay, EarlierClock } from "./back-a-day";
 import { DayStamp } from "./day-stamp";
 import { dayLabel, longDayLabel, shortDayLabel, weekdayName } from "./format";
-import { ItineraryRow } from "./itinerary-row";
+import { DaySheet } from "./day-sheet";
+import { ItineraryRow, PlaceRow } from "./itinerary-row";
 import { MoveMenu } from "./move-menu";
 import { RowTools } from "./row-tools";
 import { field, quiet } from "./styles";
@@ -48,14 +49,16 @@ const kindWord = {
  */
 function TravelLine({
   leg,
+  spread,
   className = "",
 }: {
   leg: TravelLeg;
+  spread: boolean;
   className?: string;
 }) {
   return (
     <p
-      className={`${className} relative py-2 pl-[5.6rem] font-sans text-[13px] text-muted before:absolute before:inset-y-0 before:left-[2.45rem] before:border-l-[1.5px] before:border-dotted before:border-ink/25`}
+      className={`${className} relative font-sans text-[13px] text-muted before:absolute before:inset-y-0 ${spread ? "py-0.5 pl-[6.6rem] before:left-[4.6rem]" : "py-2 pl-[5.6rem] before:left-[2.45rem]"} before:border-l-[1.5px] before:border-dotted before:border-ink/25`}
     >
       about {leg.minutes} min {meansPhrase[leg.means]}
       {leg.walk && `, or ${walkWords(leg.walk)} on foot`}
@@ -252,6 +255,7 @@ export function PlanItinerary({
   preview = null,
   landed = null,
   readOnly,
+  spread = false,
   onFocus,
   onMove,
   onRemove,
@@ -272,6 +276,8 @@ export function PlanItinerary({
   /** The slot a pick has just landed in: its row fills and is stamped (M1, M2). */
   landed?: { slotId: string } | null;
   readOnly: boolean;
+  /** A finished plan: every day open on a sheet of its own. */
+  spread?: boolean;
   onFocus: (slotId: string) => void;
   onMove: (fromSlotId: string, toSlotId: string) => void;
   onRemove: (slotId: string) => void;
@@ -280,6 +286,11 @@ export function PlanItinerary({
   onTransfer: (day: number, start: string) => void;
 }) {
   const current = currentDay(view, focusSlotId);
+  const cities = new Set(
+    view.days.flatMap((day) => day.entries.map((entry) => entry.city)),
+  );
+  // A row's distance to the one above; a day's own sheet sets them closer.
+  const apart = spread ? "" : "mt-2.5 first:mt-0";
   return (
     <div data-qa="live-itinerary" className="space-y-4">
       {view.unplaced.length > 0 && (
@@ -299,16 +310,27 @@ export function PlanItinerary({
           </ul>
         </div>
       )}
-      <div className="divide-y divide-ink/12">
+      <div
+        className={
+          spread
+            ? "grid gap-3.5 min-[701px]:grid-cols-2 min-[701px]:gap-5 lg:grid-cols-1 xl:grid-cols-2"
+            : "divide-y divide-ink/12"
+        }
+      >
         {view.days.map((day) => {
-          const row = (entry: PlanEntry, index: number) => {
+          // `travel`: the way to a row and the area it is in, which a day's own sheet folds away.
+          const row = (entry: PlanEntry, index: number, travel: boolean) => {
             if (entry.type === "commitment") {
               return (
                 <li
                   key={`c-${entry.commitmentId}`}
-                  className={entry.travelIn ? "" : "mt-2.5 first:mt-0"}
+                  className={
+                    spread ? "my-2" : entry.travelIn ? "" : "mt-2.5 first:mt-0"
+                  }
                 >
-                  {entry.travelIn && <TravelLine leg={entry.travelIn} />}
+                  {travel && entry.travelIn && (
+                    <TravelLine leg={entry.travelIn} spread={spread} />
+                  )}
                   {entry.window ? (
                     <WindowRow
                       time={entry.start ?? "—"}
@@ -323,6 +345,7 @@ export function PlanItinerary({
                     />
                   ) : (
                     <TicketStub
+                      small={spread}
                       reservation={entry.commitmentKind === "RESERVATION"}
                       time={entry.start ?? "—"}
                       title={entry.title}
@@ -370,11 +393,12 @@ export function PlanItinerary({
             }
             if (entry.type === "transfer") {
               return (
-                <li key={`t-${index}`} className="mt-2.5 first:mt-0">
+                <li key={`t-${index}`} className={apart}>
                   <ItineraryRow
                     time={entry.start}
                     title={`Travel from ${entry.from} to ${entry.to}, about ${hours(entry.minutes)}, assumed, not booked${entry.arriveLocal ? `. You arrive about ${entry.arriveLocal}, ${entry.to} time` : ""}`}
                     variant="wander"
+                    spread={spread}
                   >
                     {!readOnly && (
                       <form
@@ -407,11 +431,12 @@ export function PlanItinerary({
             }
             if (entry.type === "breakfast-at-stay") {
               return (
-                <li key={`b-${index}`} className="mt-2.5 first:mt-0">
+                <li key={`b-${index}`} className={apart}>
                   <ItineraryRow
                     time={entry.start}
                     title="Breakfast where you stay"
                     variant="wander"
+                    spread={spread}
                   />
                 </li>
               );
@@ -420,7 +445,7 @@ export function PlanItinerary({
               const place = placeWordFor(entry.mode);
               const long = allowed(entry.minutes);
               return (
-                <li key={`a-${index}`} className="mt-2.5 first:mt-0">
+                <li key={`a-${index}`} className={apart}>
                   <ItineraryRow
                     time={entry.start}
                     title={
@@ -433,6 +458,7 @@ export function PlanItinerary({
                           : `To the ${place} and check-in, ${long} allowed, from ${entry.start}`
                     }
                     variant="wander"
+                    spread={spread}
                   >
                     <p className="basis-full font-sans text-[13px] leading-6 text-muted">
                       {place === null
@@ -445,22 +471,24 @@ export function PlanItinerary({
             }
             if (entry.type === "return") {
               return (
-                <li key={`r-${index}`} className="mt-2.5 first:mt-0">
+                <li key={`r-${index}`} className={apart}>
                   <ItineraryRow
                     time={entry.start}
                     title={`Back to ${entry.stay}, ${meansWord[entry.travel.means]}, about ${entry.travel.minutes} min (estimate)`}
                     variant="wander"
+                    spread={spread}
                   />
                 </li>
               );
             }
             if (entry.type === "wander") {
               return (
-                <li key={`w-${index}`} className="mt-2.5 first:mt-0">
+                <li key={`w-${index}`} className={apart}>
                   <ItineraryRow
                     time={entry.start}
-                    title={`Time to wander${entry.area ? ` around ${entry.area}` : ""}, ${hours(entry.minutes)}`}
+                    title={`Time to wander${travel && entry.area ? ` around ${entry.area}` : ""}, ${hours(entry.minutes)}`}
                     variant="wander"
+                    spread={spread}
                   />
                 </li>
               );
@@ -471,14 +499,98 @@ export function PlanItinerary({
               entry.type === "place" && landed?.slotId === entry.slotId;
             const card =
               entry.type === "place" ? chosen[entry.placeId] : undefined;
+            const note =
+              entry.type === "place"
+                ? `${card ? `${kindLabel(card.kind)}, ` : ""}${hours(entry.minutes)}${entry.minutesEstimated ? " (estimate)" : ""}`
+                : "";
+            // The rules not confirmed come last; Details says why.
+            const flag =
+              entry.type === "place"
+                ? [
+                    ...entry.flags.flatMap(({ message, fix }) => [
+                      message,
+                      fix,
+                    ]),
+                    unconfirmedWords(card?.unconfirmed),
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || null
+                : null;
+            const tools = entry.type === "place" && (
+              <RowTools name={card?.name ?? "this place"}>
+                <button
+                  type="button"
+                  className={quiet}
+                  aria-label={`Details for ${card?.name}`}
+                  onClick={() => onLook(entry.placeId)}
+                >
+                  Details
+                </button>
+                {!readOnly && (
+                  <>
+                    <button
+                      type="button"
+                      className={quiet}
+                      aria-label={`Swap ${card?.name}`}
+                      aria-pressed={active}
+                      onClick={() => onFocus(entry.slotId)}
+                    >
+                      {active ? "Choosing a swap" : "Swap"}
+                    </button>
+                    <MoveMenu
+                      label={`Move ${card?.name} to…`}
+                      placeholder="Move to…"
+                      action="Move"
+                      actionLabel={`Move ${card?.name} to the chosen slot`}
+                      options={slotOptions(view, entry.slotId)}
+                      onChoose={(to) => onMove(entry.slotId, to)}
+                    />
+                    <MoveMenu
+                      label={`Visit length for ${card?.name}`}
+                      placeholder="Length…"
+                      action="Set"
+                      actionLabel={`Set the visit length for ${card?.name}`}
+                      options={[
+                        { value: "0", label: "Usual length" },
+                        ...[30, 45, 60, 90, 120, 180, 240].map((m) => ({
+                          value: String(m),
+                          label: hours(m),
+                        })),
+                      ]}
+                      onChoose={(value) =>
+                        onMinutes(
+                          entry.slotId,
+                          value === "0" ? null : Number(value),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={quiet}
+                      aria-label={`Remove ${card?.name}`}
+                      onClick={() => onRemove(entry.slotId)}
+                    >
+                      Remove
+                    </button>
+                  </>
+                )}
+              </RowTools>
+            );
             return (
               <li
                 key={entry.slotId}
                 data-slot={entry.slotId}
+                data-entry={entry.type}
                 className={`relative ${
-                  entry.type === "place" && entry.travelIn
-                    ? ""
-                    : "mt-2.5 first:mt-0"
+                  spread
+                    ? entry.type === "open"
+                      ? "my-2"
+                      : travel && entry.type === "place" && entry.travelIn
+                        ? ""
+                        : "border-ink/10 [[data-entry=place]+&]:border-t"
+                    : entry.type === "place" && entry.travelIn
+                      ? ""
+                      : "mt-2.5 first:mt-0"
                 } ${justLanded ? "pick-landed" : ""}`}
                 draggable={entry.type === "place" && !readOnly}
                 onDragStart={(event) =>
@@ -493,9 +605,10 @@ export function PlanItinerary({
                   }
                 }}
               >
-                {entry.type === "place" && entry.travelIn && (
+                {travel && entry.type === "place" && entry.travelIn && (
                   <TravelLine
                     leg={entry.travelIn}
+                    spread={spread}
                     className={justLanded ? "leg-unfold" : ""}
                   />
                 )}
@@ -531,92 +644,35 @@ export function PlanItinerary({
                     </span>
                   </div>
                 ) : entry.type === "place" ? (
-                  <ItineraryRow
-                    time={entry.start}
-                    title={card?.name ?? "A place"}
-                    variant="item"
-                    flag={
-                      // The rules not confirmed come last; Details says why.
-                      [
-                        ...entry.flags.flatMap(({ message, fix }) => [
-                          message,
-                          fix,
-                        ]),
-                        unconfirmedWords(card?.unconfirmed),
-                      ]
-                        .filter(Boolean)
-                        .join(" ") || null
-                    }
-                  >
-                    <RowTools name={card?.name ?? "this place"}>
-                      <button
-                        type="button"
-                        className={quiet}
-                        aria-label={`Details for ${card?.name}`}
-                        onClick={() => onLook(entry.placeId)}
-                      >
-                        Details
-                      </button>
-                      {!readOnly && (
-                        <>
-                          <button
-                            type="button"
-                            className={quiet}
-                            aria-label={`Swap ${card?.name}`}
-                            aria-pressed={active}
-                            onClick={() => onFocus(entry.slotId)}
-                          >
-                            {active ? "Choosing a swap" : "Swap"}
-                          </button>
-                          <MoveMenu
-                            label={`Move ${card?.name} to…`}
-                            placeholder="Move to…"
-                            action="Move"
-                            actionLabel={`Move ${card?.name} to the chosen slot`}
-                            options={slotOptions(view, entry.slotId)}
-                            onChoose={(to) => onMove(entry.slotId, to)}
-                          />
-                          <MoveMenu
-                            label={`Visit length for ${card?.name}`}
-                            placeholder="Length…"
-                            action="Set"
-                            actionLabel={`Set the visit length for ${card?.name}`}
-                            options={[
-                              { value: "0", label: "Usual length" },
-                              ...[30, 45, 60, 90, 120, 180, 240].map((m) => ({
-                                value: String(m),
-                                label: hours(m),
-                              })),
-                            ]}
-                            onChoose={(value) =>
-                              onMinutes(
-                                entry.slotId,
-                                value === "0" ? null : Number(value),
-                              )
-                            }
-                          />
-                          <button
-                            type="button"
-                            className={quiet}
-                            aria-label={`Remove ${card?.name}`}
-                            onClick={() => onRemove(entry.slotId)}
-                          >
-                            Remove
-                          </button>
-                        </>
-                      )}
-                    </RowTools>
-                    <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[13px] text-muted">
-                      {card && `${kindLabel(card.kind)}, `}
-                      {hours(entry.minutes)}
-                      {entry.minutesEstimated ? " (estimate)" : ""}
-                    </span>
-                  </ItineraryRow>
+                  spread ? (
+                    <PlaceRow
+                      time={entry.start}
+                      title={card?.name ?? "A place"}
+                      kind={card ? kindLabel(card.kind) : null}
+                      note={note}
+                      flag={flag}
+                    >
+                      {tools}
+                    </PlaceRow>
+                  ) : (
+                    <ItineraryRow
+                      time={entry.start}
+                      title={card?.name ?? "A place"}
+                      variant="item"
+                      flag={flag}
+                    >
+                      {tools}
+                      <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[13px] text-muted">
+                        {note}
+                      </span>
+                    </ItineraryRow>
+                  )
                 ) : (
                   <ItineraryRow
                     time={entry.start}
                     title={slotWord[entry.kind]}
                     variant="open"
+                    spread={spread}
                     active={active}
                   >
                     {!active && !readOnly && (
@@ -634,6 +690,44 @@ export function PlanItinerary({
               </li>
             );
           };
+          const label = `Day ${day.day}, ${dayLabel(day.date)}`;
+          const rows = (travel: boolean) => (
+            <>
+              <DayRows
+                day={day}
+                row={(entry, index) => row(entry, index, travel)}
+              />
+              {day.stayNote && (
+                <p className="mt-3 font-sans text-[13px] leading-6 text-muted">
+                  {day.stayNote}
+                </p>
+              )}
+              {day.returnNote && (
+                <p className="mt-3 font-sans text-[13px] leading-6 text-muted">
+                  {day.returnNote}
+                </p>
+              )}
+            </>
+          );
+          if (spread) {
+            const here = new Set(day.entries.map((entry) => entry.city));
+            return (
+              <DaySheet
+                key={day.day}
+                day={day}
+                label={label}
+                // A day that changes city names both above their own rows.
+                city={cities.size > 1 && here.size < 2 ? day.city : null}
+                hasTravel={day.entries.some(
+                  (entry) =>
+                    ("travelIn" in entry && Boolean(entry.travelIn)) ||
+                    (entry.type === "wander" && Boolean(entry.area)),
+                )}
+              >
+                {rows}
+              </DaySheet>
+            );
+          }
           const dots = dayDots(day, focusSlotId);
           const open = dots.filter((dot) => dot === "open" || dot === "active");
           // The day being chosen is open, and so is a day a pick is landing in.
@@ -643,10 +737,7 @@ export function PlanItinerary({
               (entry) => isSlot(entry) && entry.slotId === landed?.slotId,
             );
           return (
-            <section
-              key={day.day}
-              aria-label={`Day ${day.day}, ${dayLabel(day.date)}`}
-            >
+            <section key={day.day} aria-label={label}>
               {/* Every other day folds to one line; its rows stay in the page. */}
               <details open={unfolded} className="group/day">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -681,19 +772,7 @@ export function PlanItinerary({
                     ›
                   </span>
                 </summary>
-                <div className="pt-1.5 pb-5">
-                  <DayRows day={day} row={row} />
-                  {day.stayNote && (
-                    <p className="mt-3 font-sans text-[13px] leading-6 text-muted">
-                      {day.stayNote}
-                    </p>
-                  )}
-                  {day.returnNote && (
-                    <p className="mt-3 font-sans text-[13px] leading-6 text-muted">
-                      {day.returnNote}
-                    </p>
-                  )}
-                </div>
+                <div className="pt-1.5 pb-5">{rows(true)}</div>
               </details>
             </section>
           );

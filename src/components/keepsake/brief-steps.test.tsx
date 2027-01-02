@@ -90,9 +90,11 @@ describe("the trip brief on screen", () => {
     }
   });
 
-  it("names the step it is on, out of five", () => {
-    expect(at(0)).toContain("Step 1 of 5: Where and when");
-    expect(at(4)).toContain("Step 5 of 5: Review");
+  it("names the step it is on, out of five, its name for screen readers only", () => {
+    expect(at(0)).toContain(
+      'Step 1 of 5, Tokyo in May<span class="sr-only">: Where and when</span>',
+    );
+    expect(at(4)).toContain('<span class="sr-only">: Review</span>');
   });
 
   it("puts one headline on each step and says the intro once", () => {
@@ -111,14 +113,15 @@ describe("the trip brief on screen", () => {
       expect(html, `step ${step + 1}`).not.toContain("<em>");
       expect(html.match(/Step \d of 5/g), `step ${step + 1}`).toHaveLength(1);
       // A trip with its own name says it here; the default title is no name.
-      expect(html).toContain("· Tokyo in May</p>");
-      expect(at(step, { ...brief, title: "New trip" })).not.toContain(
-        "New trip",
-      );
+      expect(html).toContain(", Tokyo in May<span");
+      // A trip with the default title is named after its cities.
+      const unnamed = at(step, { ...brief, title: "New trip" });
+      expect(unnamed).not.toContain("New trip");
+      expect(unnamed).toContain(", Trip to Tokyo<span");
     }
   });
 
-  it("ends each step with one main action, and the keepsake after it", () => {
+  it("ends each step with one main action, the papers before the form", () => {
     for (const [step, action] of [
       [0, "Next"],
       [3, "Next"],
@@ -127,9 +130,10 @@ describe("the trip brief on screen", () => {
       const html = at(step);
       const order = [
         "<h1",
+        'data-qa="trip-papers"',
         `>${action}</button>`,
         ">Talk it through instead</button>",
-        'data-qa="trip-keepsake"',
+        "Photo: ",
       ].map((part) => html.indexOf(part));
       expect(order, `step ${step + 1}`).toEqual(
         [...order].sort((a, b) => a - b),
@@ -157,10 +161,34 @@ describe("the trip brief on screen", () => {
     expect(html).toContain("Tokyo");
     expect(html).toContain('value="2027-05-10"');
     expect(html).toContain(">Next<");
-    // A button that moves a city says which one, in words that read cleanly.
-    expect(html).toContain('aria-label="Earlier: move Tokyo"');
-    expect(html).not.toContain('sr-only">:');
     expect(html).not.toContain(">Back<");
+  });
+
+  it("lays an answered question on paper and an open one in dashes", () => {
+    const answered = /rounded-paper [^"]*border-transparent/g;
+    const open = /rounded-paper border-\[1\.5px\] border-dashed/g;
+    expect(at(0).match(answered)).toHaveLength(3);
+    expect(at(0).match(open)).toBeNull();
+    // Step 3 has nothing said about the budget or how firm the dates are.
+    expect(at(2).match(answered)).toHaveLength(1);
+    expect(at(2).match(open)).toHaveLength(2);
+  });
+
+  it("asks for nights and order only where there is something to enter", () => {
+    const where = (cities: TripFacts["cities"]) =>
+      renderToStaticMarkup(
+        <WhereFields facts={{ ...facts, cities }} set={() => {}} />,
+      );
+    const one = where(facts.cities);
+    expect(one).toContain("Japan, 4 nights");
+    expect(one).not.toContain('data-field="nights-0"');
+    expect(one).not.toContain("Earlier");
+    const two = where([...facts.cities, ...facts.cities]);
+    expect(two).toContain('data-field="nights-1"');
+    // A button that moves a city says which one, in words that read cleanly.
+    expect(two).toContain('aria-label="Earlier: move Tokyo"');
+    expect(two).not.toContain('sr-only">:');
+    expect(two).not.toContain("4 nights");
   });
 
   it("says nothing is wrong with an untouched step, even an empty one", () => {
@@ -235,9 +263,12 @@ describe("the trip brief on screen", () => {
 
   it("shows the whole brief in sentences in step 5, each part with a way to edit it", () => {
     const html = at(4);
-    expect(html).toContain("Tokyo for 4 nights.");
+    // Where and when is the tag; what is decided, the tickets beside it.
+    expect(html).toContain("10–14 May 2027, 4 nights");
     expect(html).toContain("The trip is for: Birdwatching.");
     expect(html.match(/>Edit</g)).toHaveLength(4);
+    expect(html).toContain('Edit<span class="sr-only"> Where and when</span>');
+    expect(html).toContain('Edit<span class="sr-only"> Already decided</span>');
     expect(html).toContain('Edit<span class="sr-only"> Your style</span>');
     expect(html).toContain(">Build my trip<");
   });

@@ -29,6 +29,9 @@ describe("the login page", () => {
     expect(html).toMatch(/<h1[^>]*>Sign in<\/h1>/);
     expect(html).toContain("Sign in with Google");
     expect(html).not.toContain("isn’t open yet");
+    // Nothing on the page looks like a trip of the visitor's own.
+    expect(html).toContain("Where to?");
+    expect(html).not.toContain("Tokyo");
     expect(await show({ error: "AccessDenied" })).toContain('role="alert"');
   });
 
@@ -39,6 +42,11 @@ describe("the login page", () => {
     expect(html).toMatch(/<h1[^>]*>TravleBuddy isn’t open yet<\/h1>/);
     expect(html).toContain('href="/prototype"');
     expect(html).toContain("Go to the front page");
+    // The tag is about the trip that the main button opens, and says so.
+    expect(html).toContain("<p>10–12 May 2027</p><p>A sample trip</p>");
+    expect(html.indexOf("See a sample trip")).toBeLessThan(
+      html.indexOf("Sign in with Google"),
+    );
     expect(html).toContain("Sign in with Google");
     expect(html).not.toContain("friend@example.com");
   });

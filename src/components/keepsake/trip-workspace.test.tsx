@@ -327,3 +327,165 @@ describe("the papers on the trip page", () => {
     ).toMatch(/Photo: <a[^>]*>PierreSelim/);
   });
 });
+
+describe("a finished plan", () => {
+  const castle = card("p1", "Castle");
+  const filled = {
+    type: "place" as const,
+    city: "Tokyo",
+    slotId: "d1-morning",
+    kind: "morning",
+    start: "09:30",
+    placeId: "p1",
+    minutes: 60,
+    minutesEstimated: true,
+    travelIn: null,
+    flags: [
+      {
+        rule: "hours-unknown",
+        message: "Opening hours are not known.",
+        fix: "Check before you go.",
+      },
+    ],
+  };
+  const lines = {
+    building: false,
+    days: [],
+    built: ["2 days in Tokyo.", "I chose 1 place."],
+    assumed: [{ line: "Pace: I will keep a balanced pace.", step: 4 }],
+    unfitted: [
+      {
+        line: "Nothing I know fits the morning on day 2.",
+        slotId: "d2-morning",
+      },
+    ],
+    unsure: [
+      {
+        line: "I do not know the opening hours of Castle. Check before you go.",
+        slotId: null,
+      },
+    ],
+  };
+  const withDays = (second: object, build: object | null) =>
+    ({
+      ...plan("d2-morning", []),
+      chosen: { p1: castle },
+      view: {
+        ...view,
+        days: [
+          { ...view.days[0], entries: [filled] },
+          { ...view.days[1], entries: [second] },
+        ],
+      },
+      build,
+    }) as unknown as PlanSnapshot;
+  const built = withDays(morning(2), lines);
+  const full = {
+    ...withDays({ ...filled, slotId: "d2-morning" }, null),
+    proposal: null,
+  };
+  const page = (initial: PlanSnapshot, readOnly = false) =>
+    renderToStaticMarkup(
+      <TripWorkspace
+        tripId="trip-1"
+        revision={1}
+        initial={initial}
+        readOnly={readOnly}
+        name={<h1>Trip to Tokyo</h1>}
+        finish={<button>Mark the plan as finished</button>}
+        archivedNote="Tokyo 2 nights."
+        decided={<p>Two tickets</p>}
+      />,
+    );
+
+  it("offers no change in the report of an archived trip", () => {
+    const html = page(built, true);
+    expect(html).toContain(">This trip is archived</h2>");
+    expect(html).toContain("Restore it to change anything.");
+    expect(html).not.toContain("Pace of the days");
+    expect(html).toContain("Nothing I know fits the morning on day 2.");
+    expect(html).not.toMatch(/>(Change|Let me choose|Hide this report)</);
+  });
+
+  it("says of an archived trip what was built and all that is known, and isn't building it", () => {
+    const html = page(withDays(morning(2), { ...lines, building: true }), true);
+    expect(html).toContain(
+      "Restore it to change anything. 2 days in Tokyo. I chose 1 place.",
+    );
+    expect(html).not.toContain("Building your trip");
+  });
+
+  it("keeps the region that reads changes out in the page while it is empty", () => {
+    expect(page(built)).toMatch(
+      /id="plan-message" aria-live="polite" class="(?![^"]*empty:hidden)/,
+    );
+  });
+
+  it("holds no day in a fieldset, where Chromium loses the tickets in a narrower window", () => {
+    const html = page(built);
+    expect(html).toContain("Day 1");
+    expect(html).not.toContain("<fieldset");
+  });
+
+  it("shows the days first after a build, and links to its report", () => {
+    const html = page(built);
+    expect(html).toMatch(
+      /<h2 id="plan-heading"[^>]*>Your trip is built<\/h2><p[^>]*>2 days in Tokyo. I chose 1 place.<\/p>/,
+    );
+    expect(html).toContain('href="#report-heading"');
+    expect(html.indexOf('data-qa="live-itinerary"')).toBeLessThan(
+      html.indexOf('data-qa="build-report"'),
+    );
+    // Every day is open, and nothing is being chosen.
+    expect(html).not.toContain("<details");
+    expect(html).not.toContain("choosing now");
+    expect(html).not.toContain('data-qa="itinerary-toggle"');
+    expect(html).toContain('aria-label="Choose Day 2, 09:30 Morning"');
+    expect(html).toContain('data-qa="build-rest"');
+    // A slot is open: the plan isn't offered as finished yet.
+    expect(html).not.toContain("Mark the plan as finished");
+    expect(html).toContain("Tokyo 10 May 2027");
+  });
+
+  it("offers to finish a plan whose slots are all filled", () => {
+    const html = page(full as PlanSnapshot);
+    expect(html).toContain(">Every slot is filled</h2>");
+    expect(html).toContain("2 of 2 slots chosen");
+    expect(html).toContain("Mark the plan as finished");
+    expect(html).not.toContain('data-qa="build-report"');
+    expect(html).toContain("Two tickets");
+  });
+
+  it("warns on a place's row with the plan's own flag", () => {
+    expect(page(built)).toMatch(
+      /<span class="sr-only">Needs a look: <\/span>Opening hours are not known. Check before you go./,
+    );
+  });
+
+  it("keeps the build's progress, not the days, in front while it runs", () => {
+    const html = page(
+      withDays(morning(2), {
+        ...lines,
+        building: true,
+        days: [{ day: 1, date: "2027-05-10", built: false }],
+      }),
+    );
+    expect(html).toContain(">Building your trip</h2>");
+    expect(html).not.toContain('id="plan-heading"');
+  });
+
+  it("opens on the cards when a slot was asked for, with a way back to the days", () => {
+    const html = renderToStaticMarkup(
+      <TripWorkspace
+        tripId="trip-1"
+        revision={1}
+        initial={built}
+        readOnly={false}
+        slot="d2-morning"
+        name={<h1>Trip to Tokyo</h1>}
+      />,
+    );
+    expect(html).toContain("Back to your days");
+    expect(html).not.toContain('id="plan-heading"');
+  });
+});

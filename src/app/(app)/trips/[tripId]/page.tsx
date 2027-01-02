@@ -11,12 +11,13 @@ import {
 import { LuggageTag } from "@/components/keepsake/luggage-tag";
 import { PhotoLine } from "@/components/keepsake/place-origins";
 import { PlanStateButton } from "@/components/keepsake/plan-state-button";
-import { cardTitle, quiet } from "@/components/keepsake/styles";
+import { buttonSecond, cardTitle, quiet } from "@/components/keepsake/styles";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
 import { TripCommitments } from "@/components/keepsake/trip-commitments";
 import { TripConversation } from "@/components/keepsake/trip-conversation";
 import { TripFactsDrawer } from "@/components/keepsake/trip-facts-drawer";
 import { TripMoreMenu } from "@/components/keepsake/trip-more-menu";
+import { factSentences } from "@/components/keepsake/trip-papers";
 import { TripPhoto, tripPhoto } from "@/components/keepsake/trip-photo";
 import {
   NameCard,
@@ -114,13 +115,16 @@ export default async function TripPage({
 
   const city = facts.cities[0]?.city.name;
   const { photo, ofCity } = tripPhoto(city, trip.id, commitments);
-  // A photograph that is not of the city gets the city on a tag beside it.
-  const hung = Boolean(city) && !ofCity;
+  // No city yet hangs a blank tag. A photograph that is not of the city gets the city on a tag beside it.
+  const hung = !city || !ofCity;
   // The trip's name is small: the question below is the headline (1B).
   // On a phone a long name takes the whole line, and the buttons go under it.
   const longName = name.length > 28;
   const header = (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:gap-x-8">
+    <header
+      key="name"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:gap-x-8"
+    >
       <h1
         className={`font-headline text-[26px] leading-[1.06] font-normal tracking-serif text-balance [overflow-wrap:anywhere] ${longName ? "max-[701px]:col-span-2 max-[701px]:text-[19px]" : "max-[701px]:text-[23px]"}`}
       >
@@ -152,7 +156,7 @@ export default async function TripPage({
               <PlanStateButton
                 tripId={trip.id}
                 revision={trip.revision}
-                finished={trip.state !== "planning"}
+                action={trip.state === "planning" ? "finish" : "reopen"}
               />
             </>
           )}
@@ -179,15 +183,38 @@ export default async function TripPage({
       </p>
     </header>
   );
+  // The one thing left to decide: the plan is finished, or the trip comes back.
+  const decision = (trip.archived || trip.state === "planning") && (
+    <PlanStateButton
+      key="finish"
+      tripId={trip.id}
+      revision={trip.revision}
+      action={trip.archived ? "restore" : "finish"}
+      className={buttonSecond}
+    />
+  );
   const archived = trip.archived && (
     <>
       <p className="mt-4 max-w-[36rem] text-[15px] text-ink/80 min-[701px]:mt-10">
         This trip is archived. Restore it to change anything.
       </p>
+      <div className="mt-3.5">{decision}</div>
       <div className="mt-6 max-w-[640px]">
         <TripSoFar facts={facts} commitments={commitments} asking={null} />
       </div>
     </>
+  );
+
+  const decided = (
+    <TripCommitments
+      key={`${trip.id}-${trip.archived}`}
+      tripId={trip.id}
+      revision={trip.revision}
+      initial={{ commitments, clashes }}
+      cities={positionedCities(facts.cities)}
+      readOnly={trip.archived}
+      headingClass={cardTitle}
+    />
   );
 
   return (
@@ -199,10 +226,17 @@ export default async function TripPage({
         shape="strip"
         className="mt-3.5 h-[138px] max-[701px]:mt-1 max-[701px]:h-28"
       >
-        {hung && city && (
+        {hung && (
           <div className="absolute top-3.5 right-[max(44px,calc(50vw-560px))] rotate-3 max-[701px]:hidden">
             {/* The city alone: the dates beside it are the whole trip's. */}
-            <LuggageTag title={city} size="slim" className="[--string:60px]" />
+            <LuggageTag
+              title={city ?? "Where to?"}
+              blank={!city}
+              size="slim"
+              className="[--string:60px]"
+            >
+              {!city && <p>No city yet</p>}
+            </LuggageTag>
           </div>
         )}
       </TripPhoto>
@@ -222,6 +256,9 @@ export default async function TripPage({
           hung={hung}
           photo={photo.photo}
           ask={ask}
+          decided={decided}
+          finish={decision}
+          archivedNote={factSentences(facts, plan.view.pace)}
           tripSoFar={
             <TripSoFar
               facts={facts}
@@ -242,20 +279,9 @@ export default async function TripPage({
           <div className="mt-6">
             <PhotoLine photo={photo.photo} />
           </div>
+          <div className="mt-10 max-w-[640px] lg:max-w-none">{decided}</div>
         </>
       )}
-
-      <div className="mt-10 max-w-[640px] lg:max-w-none">
-        <TripCommitments
-          key={`${trip.id}-${trip.archived}`}
-          tripId={trip.id}
-          revision={trip.revision}
-          initial={{ commitments, clashes }}
-          cities={positionedCities(facts.cities)}
-          readOnly={trip.archived}
-          headingClass={cardTitle}
-        />
-      </div>
     </main>
   );
 }

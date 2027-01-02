@@ -25,7 +25,7 @@ export default async function BriefPage({
   if (brief.archived) redirect(`/trips/${tripId}`);
 
   return (
-    <main className="py-8 md:py-12">
+    <main className="pb-8 md:pb-12">
       <BriefSteps
         key={tripId}
         initial={brief}

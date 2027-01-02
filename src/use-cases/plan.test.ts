@@ -862,6 +862,30 @@ describe("proposals outside guided planning", () => {
   });
 });
 
+describe("a finished build with a slot still open", () => {
+  beforeEach(() => {
+    mocks.readBuild.mockResolvedValue({
+      nextDay: 99,
+      built: {},
+      close: [],
+      empty: [],
+      unreachable: false,
+    });
+  });
+
+  it("has no cards made, recorded or announced that nobody asked for (TB-CRD-12)", async () => {
+    expect(await load()).toMatchObject({ proposal: null, holding: null });
+    expect(await load("d9-nowhere")).toMatchObject({ proposal: null });
+    expect(mocks.recordPresented).not.toHaveBeenCalled();
+    expect(mocks.appendMessages).not.toHaveBeenCalled();
+    expect(mocks.gatherSights).not.toHaveBeenCalled();
+  });
+
+  it("has them for a slot that is named", async () => {
+    expect((await load("d1-morning"))?.proposal?.slotId).toBe("d1-morning");
+  });
+});
+
 describe("the agent's offer of a saved place", () => {
   const shelved = place("s9", "viewpoint", "Tokyo Skytree");
   beforeEach(() => {

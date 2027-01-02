@@ -13,6 +13,7 @@ const sizes = {
   large: papers.large,
   slim: papers.slim,
   fact: papers.fact,
+  trip: papers.trip,
 };
 const shells = [
   "",
@@ -58,6 +59,31 @@ export function LuggageTag({
           {children}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A city the traveller has added, as a tag lying on its side, with its controls. */
+export function LyingTag({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div data-qa="luggage-tag" className={papers.lying}>
+      <span className="min-w-0 flex-1 basis-32 [overflow-wrap:anywhere]">
+        <span className="block font-serif text-[24px] leading-[1.1]">
+          {title}
+        </span>
+        {note && (
+          <span className="block font-sans text-sm text-muted">{note}</span>
+        )}
+      </span>
+      {children}
     </div>
   );
 }

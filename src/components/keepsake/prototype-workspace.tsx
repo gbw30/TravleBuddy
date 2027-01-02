@@ -280,7 +280,7 @@ export function PrototypeWorkspace({
             className="mb-12 rounded-sheet bg-card p-6 shadow-print md:p-8"
           >
             <h2 id="report-heading" className={sectionTitle}>
-              Your trip is <em>built</em>
+              Your trip is built
             </h2>
             <div className="mt-5 grid gap-x-10 gap-y-6 text-[15px] sm:grid-cols-2">
               <div>
@@ -411,12 +411,7 @@ export function PrototypeWorkspace({
                   <h2
                     className={`mt-3 ${options.built ? cardTitle : sectionTitle}`}
                   >
-                    Choosing your{" "}
-                    {options.built ? (
-                      activeSlot.label.toLowerCase()
-                    ) : (
-                      <em>{activeSlot.label.toLowerCase()}</em>
-                    )}
+                    Choosing your {activeSlot.label.toLowerCase()}
                   </h2>
                 </div>
               )}

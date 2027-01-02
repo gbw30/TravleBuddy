@@ -46,14 +46,14 @@ describe("the trip so far", () => {
   });
 });
 
-describe("what is still to come", () => {
+describe("what is still open", () => {
   it("is one sentence, with no empty rows", () => {
     const html = renderToStaticMarkup(
       <TripSoFar facts={facts} commitments={[]} asking={null} />,
     );
     expect(html).not.toContain("<dl");
     expect(html).toContain(
-      "Still to come: where to, when, who, budget, what it is for.",
+      "Still open: where to, when, who, budget, what the trip is for.",
     );
   });
 
@@ -63,7 +63,7 @@ describe("what is still to come", () => {
     );
     expect(html).toContain("Asking now");
     expect(html).toContain(
-      "Still to come: where to, when, budget, what it is for.",
+      "Still open: where to, when, budget, what the trip is for.",
     );
   });
 });
@@ -78,5 +78,26 @@ describe("the trip's name on screen", () => {
     );
     expect(tripName("New trip", [])).toBe("New trip");
     expect(tripName("Honeymoon", cities("Kyoto"))).toBe("Honeymoon");
+  });
+});
+
+describe("the nights of a trip to one city", () => {
+  it("are the trip's, where the city has none of its own", () => {
+    const html = renderToStaticMarkup(
+      <TripSoFar
+        facts={{
+          ...facts,
+          startDate: "2027-05-10",
+          endDate: "2027-05-13",
+          cities: [
+            { city: { name: "Tokyo" }, nights: null },
+          ] as TripFacts["cities"],
+        }}
+        commitments={[]}
+        asking={null}
+      />,
+    );
+    expect(html).toContain("<span>3 nights</span>");
+    expect(html).not.toContain("? nights");
   });
 });

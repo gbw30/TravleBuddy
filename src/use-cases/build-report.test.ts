@@ -486,6 +486,25 @@ describe("the report of a build", () => {
     ]);
   });
 
+  it("says what to check before leaving ahead of the choices that were close", () => {
+    const unsure = report({
+      view: view([
+        [
+          at("d1-morning", "Castle", ["hours-unknown"]),
+          at("d1-lunch", "Corner Noodles"),
+        ],
+      ]),
+      progress: progress({
+        built: { "d1-morning": "Castle", "d1-lunch": "Corner Noodles" },
+        close: ["d1-lunch"],
+      }),
+    }).unsure.map(({ line }) => line);
+    expect(unsure).toEqual([
+      "I do not know the opening hours of Castle. Check before you go.",
+      "Two places were close for lunch on day 1. I chose Corner Noodles.",
+    ]);
+  });
+
   it("words a breakfast like the other meals, and counts it as a place to eat at", () => {
     const withBreakfast = report({
       view: view([

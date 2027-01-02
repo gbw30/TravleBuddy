@@ -4,14 +4,16 @@ import { redirect } from "next/navigation";
 
 import { DevSignInButton, SignInButton } from "@/components/auth/auth-buttons";
 import { returnPath } from "@/components/auth/return-path";
-import { coverFor } from "@/components/keepsake/city-cover";
+import { LuggageTag } from "@/components/keepsake/luggage-tag";
 import { PhotoCredit } from "@/components/keepsake/photo-credit";
 import {
   buttonLarge,
-  pageTitle,
+  headlineCard,
   quietLarge,
 } from "@/components/keepsake/styles";
+import { TripPhoto, tripPhoto } from "@/components/keepsake/trip-photo";
 import { Wordmark } from "@/components/keepsake/wordmark";
+import { homeTrips } from "@/features/prototype/sample-home";
 import { auth } from "@/lib/auth";
 import { areSignUpsOpen, isDevLoginEnabled } from "@/lib/env";
 
@@ -33,7 +35,8 @@ const words = {
   },
 };
 
-const print = coverFor("kyoto", "login")!;
+// The trip that "See a sample trip" opens.
+const sample = homeTrips[0]!;
 
 export default async function LoginPage({
   searchParams,
@@ -52,73 +55,101 @@ export default async function LoginPage({
   const { title, lead } = open ? words.open : words.closed;
   // Turned away because it isn't open is an answer, not a failure.
   const refused = !open && error === "AccessDenied";
+  // Open: a journey without a city yet. Closed: the sample trip, named as one.
+  const { photo } = tripPhoto(
+    open ? undefined : "Tokyo",
+    "login",
+    open ? [{ title: "Flight" }] : [],
+  );
 
   return (
-    <main className="keepsake-paper flex min-h-dvh flex-1 flex-col text-[17px] leading-[1.55]">
-      <header className="mx-auto w-full max-w-[1240px] px-5 pt-6 md:px-10 md:pt-7">
-        <Wordmark href="/" />
-      </header>
-      <div className="mx-auto grid w-full max-w-[1240px] flex-1 content-center items-center gap-12 px-5 py-12 md:grid-cols-[1fr_400px] md:px-10 md:py-16">
-        <section>
-          <h1 className={pageTitle}>{title}</h1>
-          <p className="mt-5 max-w-[32rem] text-[17px] text-ink/80 md:text-[19px]">
-            {lead}
-          </p>
-          {refused ? (
-            <p role="status" className="mt-5 text-[15px] font-medium">
-              {words.closed.refused}
+    <main className="keepsake-paper travel-paper min-h-dvh flex-1 text-[17px] leading-[1.55]">
+      <div className="mx-auto max-w-[1240px] px-5 pb-8 md:px-10">
+        <header className="pt-6 md:pt-7">
+          <Wordmark href="/" />
+        </header>
+        <TripPhoto
+          photo={photo}
+          className="mt-4 h-[230px] min-[701px]:mt-[22px] min-[701px]:h-[600px]"
+        >
+          <div className="absolute top-[42px] right-5 rotate-3 min-[701px]:top-[120px] min-[701px]:right-[max(40px,calc(50vw-540px))]">
+            <LuggageTag
+              title={open ? "Where to?" : "Tokyo"}
+              blank={open}
+              size="large"
+              className="[--string:260px]"
+            >
+              {!open && (
+                <>
+                  <p>{sample.dates}</p>
+                  <p>A sample trip</p>
+                </>
+              )}
+            </LuggageTag>
+          </div>
+        </TripPhoto>
+        {/* On a wide window never so short that the credit runs up into the photograph. */}
+        <div className="-mt-[46px] min-[701px]:-mt-[340px] min-[701px]:min-h-[366px]">
+          <section
+            className={`${headlineCard} px-5 pt-6 pb-5 min-[701px]:w-[min(660px,60%)] min-[701px]:px-12 min-[701px]:pt-[42px] min-[701px]:pb-[38px]`}
+          >
+            <h1 className="font-headline text-[38px] leading-[1.02] font-normal tracking-headline text-balance max-[341px]:text-[33px] min-[701px]:text-[46px] lg:text-[60px]">
+              {title}
+            </h1>
+            <p className="mt-2.5 max-w-[31rem] text-base min-[701px]:mt-4 min-[701px]:text-[18px]">
+              {lead}
             </p>
-          ) : (
-            error && (
-              <p role="alert" className="mt-5 text-[15px] text-stamp">
-                Sign-in did not finish. Try again.
+            {refused ? (
+              <p role="status" className="mt-4 text-[15px] font-semibold">
+                {words.closed.refused}
               </p>
-            )
-          )}
-          {open ? (
-            <div className="mt-8">
-              <SignInButton redirectTo={redirectTo} />
-            </div>
-          ) : (
-            <>
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-                <Link
-                  href="/prototype"
-                  prefetch={false}
-                  className={buttonLarge}
-                >
-                  {words.closed.sample}
-                </Link>
-                <Link href="/" className={quietLarge}>
-                  {words.closed.front}
-                </Link>
+            ) : (
+              error && (
+                <p role="alert" className="mt-4 text-[15px] text-stamp">
+                  Sign-in did not finish. Try again.
+                </p>
+              )
+            )}
+            {open ? (
+              <div className="mt-5 min-[701px]:mt-[26px]">
+                <SignInButton redirectTo={redirectTo} />
               </div>
-              <div className="mt-8 flex max-w-[32rem] flex-wrap items-center gap-x-3 border-t border-row-edge pt-5 text-[15px] text-muted">
-                <p>{words.closed.access}</p>
-                <SignInButton redirectTo={redirectTo} className={quietLarge} />
+            ) : (
+              <>
+                <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 min-[701px]:mt-[26px]">
+                  <Link
+                    href="/prototype"
+                    prefetch={false}
+                    className={buttonLarge}
+                  >
+                    {words.closed.sample}
+                  </Link>
+                  <Link href="/" className={quietLarge}>
+                    {words.closed.front}
+                  </Link>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 border-t border-ink/15 pt-2 text-[15px] text-muted min-[701px]:mt-[22px] min-[701px]:pt-3">
+                  <p>{words.closed.access}</p>
+                  <SignInButton
+                    redirectTo={redirectTo}
+                    className={quietLarge}
+                  />
+                </div>
+              </>
+            )}
+            {isDevLoginEnabled() && (
+              <div className="mt-5 border-t border-ink/15 pt-3">
+                <DevSignInButton redirectTo={redirectTo} />
+                <p className="text-[13px] text-muted">
+                  Development only. Signs in a fixed local user without Google.
+                </p>
               </div>
-            </>
-          )}
-          {isDevLoginEnabled() && (
-            <div className="mt-8 max-w-[32rem] border-t border-row-edge pt-5">
-              <DevSignInButton redirectTo={redirectTo} />
-              <p className="mt-2 text-[13px] text-muted">
-                Development only. Signs in a fixed local user without Google.
-              </p>
-            </div>
-          )}
-        </section>
-        <figure className="w-full max-w-[400px] -rotate-2 justify-self-center rounded-photo bg-card p-2.5 shadow-print">
-          {/* eslint-disable-next-line @next/next/no-img-element -- static sample photos */}
-          <img
-            src={print.src}
-            alt={print.alt}
-            className="block h-[200px] w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10 md:h-[480px]"
-          />
-          <figcaption className="mt-2 text-[11px] text-muted">
-            Photo: <PhotoCredit photo={print.photo} />, via Wikimedia Commons
-          </figcaption>
-        </figure>
+            )}
+          </section>
+        </div>
+        <p className="mt-5 text-xs text-muted min-[701px]:mt-[26px]">
+          Photo: <PhotoCredit photo={photo.photo} />, via Wikimedia Commons
+        </p>
       </div>
     </main>
   );

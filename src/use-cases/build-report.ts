@@ -344,29 +344,7 @@ export function buildReportOf(input: {
     );
   const checkIt = fixedSentence("check-first", "Check before you go.");
   const unsure: ReportLine[] = [
-    ...some(
-      close,
-      ({ slotId, place }) => ({
-        line: say(
-          fixedSentence("close-for-slot", "Two places were close for {slot}.", [
-            at(slotId),
-          ]),
-          sentence("close-chose", "I chose {place}.", [
-            fromPlace("place", place.name, place, null),
-          ]),
-        ),
-        slotId,
-      }),
-      (more) =>
-        fixedSentence("close-more", "{choices} close too.", [
-          counted(
-            "choices",
-            count(more, "more choice was", "more choices were"),
-            "close-choices",
-            more,
-          ),
-        ]),
-    ),
+    // What to check before leaving comes before the choices that were close.
     ...(unconfirmed.length > 0
       ? [
           {
@@ -418,6 +396,29 @@ export function buildReportOf(input: {
           },
         ]
       : []),
+    ...some(
+      close,
+      ({ slotId, place }) => ({
+        line: say(
+          fixedSentence("close-for-slot", "Two places were close for {slot}.", [
+            at(slotId),
+          ]),
+          sentence("close-chose", "I chose {place}.", [
+            fromPlace("place", place.name, place, null),
+          ]),
+        ),
+        slotId,
+      }),
+      (more) =>
+        fixedSentence("close-more", "{choices} close too.", [
+          counted(
+            "choices",
+            count(more, "more choice was", "more choices were"),
+            "close-choices",
+            more,
+          ),
+        ]),
+    ),
     ...(progress.unreachable
       ? [
           {

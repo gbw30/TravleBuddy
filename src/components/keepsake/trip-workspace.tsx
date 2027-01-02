@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  useTransition,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -22,7 +24,7 @@ import { callApi, changeTrip, patiently } from "@/lib/trip-api";
 import type { PlanSnapshot } from "@/use-cases/plan-snapshot";
 
 import { AgentMessage } from "./agent-message";
-import { BuildReportPanel } from "./build-report";
+import { BuildProgress, PlanReport } from "./build-report";
 import { CardRow } from "./card-row";
 import { CloserLook } from "./closer-look";
 import { DiscardReasons } from "./discard-reasons";
@@ -44,6 +46,7 @@ import {
   SampleLine,
 } from "./place-origins";
 import { Postcard } from "./postcard";
+import { dayLines, Postmark } from "./postmark";
 import { Shelf } from "./shelf";
 import { NameCard } from "./trip-so-far";
 import {
@@ -56,6 +59,7 @@ import {
   quiet,
   sectionTitle,
 } from "./styles";
+import { useKeepFocus } from "./use-keep-focus";
 import { essentialFacts, type CardPlace } from "./types";
 
 /** What the list of places found by name says of one, under its name. */
@@ -126,9 +130,45 @@ export function onNewPage(
 }
 
 /**
+ * Whether the plan's days are what there is to see: a build has reported, no
+ * slot is open, or nothing can change any more.
+ */
+function isDone({ view, build }: PlanSnapshot, readOnly: boolean): boolean {
+  if (view.blockers.length > 0 || view.days.length === 0) return false;
+  if (readOnly) return true;
+  if (build?.building) return false;
+  return (
+    build !== null ||
+    view.days.every((day) => day.entries.every(({ type }) => type !== "open"))
+  );
+}
+
+/**
+ * Everything in it is off while the page is brought up to date. Not a fieldset:
+ * in Chromium the tickets and the stamps' pictures inside one, which size
+ * themselves by their container, vanish when the window is made narrower.
+ */
+function Held({
+  while: off,
+  className = "",
+  children,
+}: {
+  while: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div inert={off} className={`min-w-0 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/**
  * The planning workspace (PRD 6) under the trip's name card: the question or
  * the cards for the slot being chosen on the left, and on the right the
- * itinerary as a paper sheet, from the first question to the last pick. The
+ * itinerary as a paper sheet, from the first question to the last pick. Once
+ * the plan is finished its days come first, each on a sheet of its own. The
  * server holds the plan; every action goes to it and the plan it answers is
  * shown.
  */
@@ -144,6 +184,9 @@ export function TripWorkspace({
   name,
   hung = false,
   photo,
+  finish,
+  archivedNote,
+  decided,
   children,
 }: {
   tripId: string;
@@ -164,7 +207,13 @@ export function TripWorkspace({
   hung?: boolean;
   /** The photograph above, to be credited below. */
   photo?: SamplePhoto;
-  /** What stands between the card and the plan. */
+  /** Under a finished plan: its one decision left, or an archived trip's way back. */
+  finish?: ReactNode;
+  /** What is said of an archived trip above its days. */
+  archivedNote?: string;
+  /** What was decided before the plan: beside the days, or under the plan. */
+  decided?: ReactNode;
+  /** What stands between the card and a plan with no days to show. */
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -195,7 +244,10 @@ export function TripWorkspace({
   const [problem, setProblem] = useState<string | null>(null);
   /** What the plan says after a place the traveller added was removed. */
   const [removed, setRemoved] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  /** A stale screen is being brought up to date: until it is, every change would be refused. */
+  const [catching, startCatching] = useTransition();
+  const busy = sending || catching;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [found, setFound] = useState<CardDto[] | null>(null);
   const [searchNote, setSearchNote] = useState("");
@@ -204,7 +256,12 @@ export function TripWorkspace({
   const [buildProblem, setBuildProblem] = useState<string | null>(null);
   const [reportHidden, setReportHidden] = useState(false);
   const building = useRef(false);
+  /** A slot of a finished plan is being chosen again; the days come back after it. */
+  const [choosing, setChoosing] = useState(Boolean(slot && initial.proposal));
   const [starting, setStarting] = useState(false);
+  useKeepFocus(busy || starting);
+  /** Set from a Choose until its cards are read, by whichever read comes last. */
+  const toChoose = useRef(false);
 
   // Set when a slot is chosen in the itinerary; its Choose button may be hidden.
   const refocus = useRef(false);
@@ -218,7 +275,40 @@ export function TripWorkspace({
   }, [plan]);
 
   const { view, proposal } = plan;
-  const focus = proposal?.slotId ?? null;
+  const done = isDone(plan, readOnly);
+  const finished =
+    done && (readOnly || !(choosing && (proposal || plan.holding)));
+  // The conversation keeps the place it had when the page opened: moved, it
+  // would lose what is being typed.
+  const [askFirst] = useState(asking || !finished);
+  const report =
+    plan.build && !plan.build.building && !reportHidden ? plan.build : null;
+
+  // The days and the cards take each other's place, and the report goes: the
+  // focus goes to the slot it was about, else to the headline, never nowhere.
+  const returnTo = useRef<string | null>(null);
+  const layout = `${finished} ${finished && report !== null} ${readOnly} ${Boolean(finish)}`;
+  const shownLayout = useRef(layout);
+  useLayoutEffect(() => {
+    if (shownLayout.current === layout) return;
+    shownLayout.current = layout;
+    const row =
+      returnTo.current &&
+      document.querySelector(`[data-slot="${CSS.escape(returnTo.current)}"]`);
+    returnTo.current = null;
+    if (finished && row) {
+      row.scrollIntoView({ block: "center" });
+      row.querySelector("button")?.focus({ preventScroll: true });
+    } else if (document.activeElement === document.body) {
+      (
+        document.getElementById("plan-heading") ??
+        document.getElementById("choosing-heading") ??
+        document.getElementById("the-plan")
+      )?.focus();
+    }
+  }, [layout, finished]);
+  // No slot is in hand among the days, whatever was last chosen.
+  const focus = finished ? null : (proposal?.slotId ?? null);
   const focusEntry = view.days
     .flatMap((day) => day.entries.map((entry) => ({ day, entry })))
     .find(({ entry }) => "slotId" in entry && entry.slotId === focus);
@@ -248,8 +338,12 @@ export function TripWorkspace({
     if (!newest()) return null;
     if (result.ok) {
       show(result.data.plan);
+      if (toChoose.current) setChoosing(true);
+      toChoose.current = false;
       return null;
     }
+    toChoose.current = false;
+    refocus.current = false;
     setProblem(result.message);
     return result.retryAfter ? result.message : null;
   }
@@ -279,6 +373,7 @@ export function TripWorkspace({
     if (next.show) {
       // What belonged to the slot before goes with it, as a remount did.
       show(next.show);
+      setChoosing(slot !== undefined);
       setDiscarding(null);
       setFound(null);
       setProblem(null);
@@ -297,14 +392,30 @@ export function TripWorkspace({
    * follows from it, by the effect above.
    */
   function catchUp(error: string) {
-    if (error === "stale_revision") router.refresh();
+    if (error === "stale_revision") startCatching(() => router.refresh());
+  }
+
+  /**
+   * The days again, after a pick or without one. The slot a conversation named
+   * leaves the address too, or the next load would open its cards once more.
+   */
+  function leaveCards() {
+    toChoose.current = false;
+    wanted.current = null;
+    setPreviewing(null);
+    setChoosing(false);
+    shownSlot.current = undefined;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("slot")) return;
+    url.searchParams.delete("slot");
+    window.history.replaceState(null, "", url);
   }
 
   async function send(
     action: PlanAction,
     nextFocus?: string | null,
   ): Promise<PlanSnapshot | null> {
-    setBusy(true);
+    setSending(true);
     setProblem(null);
     setRemoved(null);
     const result = await changeTrip<{ plan: PlanSnapshot }>(
@@ -314,7 +425,7 @@ export function TripWorkspace({
       { action, ...(nextFocus ? { focus: nextFocus } : {}) },
       "/plan",
     );
-    setBusy(false);
+    setSending(false);
     if (result.ok) return result.data.plan;
     setProblem(result.message);
     catchUp(result.error);
@@ -330,7 +441,9 @@ export function TripWorkspace({
     if (building.current) return;
     building.current = true;
     setBuildProblem(null);
+    setProblem(null);
     setReportHidden(false);
+    leaveCards();
     setStarting(start);
     for (let first = start; ; ) {
       const body = first ? { start: true } : {};
@@ -406,14 +519,17 @@ export function TripWorkspace({
     const next = await send({ type: "pick", slotId, placeId });
     if (!next) return;
     setFound(null);
-    setPreviewing(null);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const at = Date.now();
     // On a phone with the itinerary folded away, the copy lands on its bar
     // and the postmark is pressed there, where it is seen (finding 7).
     const toggle = document.querySelector('[data-qa="itinerary-toggle"]');
-    const bar = !sheetOpen && (toggle?.getClientRects().length ?? 0) > 0;
+    const toDays = isDone(next, readOnly);
+    const bar =
+      !toDays && !sheetOpen && (toggle?.getClientRects().length ?? 0) > 0;
+    if (toDays && !finished) returnTo.current = slotId;
     flushSync(() => {
+      leaveCards();
       show(next);
       setLanded({ slotId, at, bar });
     });
@@ -503,10 +619,9 @@ export function TripWorkspace({
   }
 
   const blocked = view.blockers.length > 0;
-  const reportShown =
-    plan.build && (plan.build.building || !reportHidden) ? plan.build : null;
-  // One large headline: a waiting question, else the build report, else the slot.
-  const slotIsHeadline = !asking && !reportShown;
+  const progress = !readOnly && plan.build?.building ? plan.build : null;
+  // One large headline: a waiting question, else the build, else the slot.
+  const slotIsHeadline = !asking && !progress;
   const slots = view.days
     .flatMap((day) => day.entries)
     .filter((entry) => entry.type === "open" || entry.type === "place");
@@ -559,20 +674,25 @@ export function TripWorkspace({
         : {}),
     });
   }
+  /** Choose, Swap and Let me choose: the cards for one slot. */
+  function choose(slotId: string) {
+    // On a phone the sheet closes on Choose; keyboard focus goes to the cards.
+    setSheetOpen(false);
+    refocus.current = true;
+    toChoose.current = true;
+    setProblem(null);
+    void refresh(slotId);
+  }
   const itinerary = (
     <PlanItinerary
+      spread={finished}
       view={view}
       chosen={plan.chosen}
-      focusSlotId={focus}
-      preview={preview}
+      focusSlotId={finished ? null : focus}
+      preview={finished ? null : preview}
       landed={landed?.bar ? null : landed}
       readOnly={readOnly}
-      onFocus={(slotId) => {
-        // On a phone the sheet closes on Choose; keyboard focus goes to the cards.
-        setSheetOpen(false);
-        refocus.current = true;
-        void refresh(slotId);
-      }}
+      onFocus={choose}
       onMove={(fromSlotId, toSlotId) =>
         act({ type: "move", fromSlotId, toSlotId }, focus)
       }
@@ -592,34 +712,197 @@ export function TripWorkspace({
       onTransfer={(day, start) => act({ type: "transfer", day, start }, focus)}
     />
   );
+  // An empty shelf says nothing the cards' Save does not.
+  const shelf = view.shelf.some((item) => plan.chosen[item.placeId]) && (
+    <Held while={catching}>
+      <Shelf
+        places={view.shelf.flatMap((item) =>
+          plan.chosen[item.placeId]
+            ? [
+                {
+                  ...toCardPlace(plan.chosen[item.placeId]),
+                  shelfReason: item.reason,
+                  unconfirmed: plan.chosen[item.placeId].unconfirmed,
+                },
+              ]
+            : [],
+        )}
+        showPhoto
+        openSlots={readOnly ? [] : slotOptions(view)}
+        onPlace={(placeId, slotId) => pick(placeId, slotId)}
+        onLook={(placeId) =>
+          plan.chosen[placeId] && setLooking(toCardPlace(plan.chosen[placeId]))
+        }
+      />
+    </Held>
+  );
+  const pace = (
+    <>
+      <p className={eyebrow}>Pace of the days</p>
+      <p className="mt-1.5 flex flex-wrap gap-2">
+        {PACES.map((pace) => (
+          <button
+            key={pace}
+            type="button"
+            aria-pressed={view.pace === pace}
+            disabled={readOnly || busy}
+            className={chip}
+            onClick={() => act({ type: "pace", pace }, null)}
+          >
+            {pace[0].toUpperCase() + pace.slice(1)}
+          </button>
+        ))}
+      </p>
+    </>
+  );
+  const buildRest = !readOnly && openSlots > 0 && !plan.build?.building && (
+    <button
+      type="button"
+      data-qa="build-rest"
+      className={quiet}
+      disabled={busy || starting}
+      onClick={() => void runBuild(true)}
+    >
+      {starting ? "Building…" : "Build the rest for me"}
+    </button>
+  );
+  const undoButton = !readOnly && (
+    <button
+      type="button"
+      className={quiet}
+      disabled={!plan.canUndo || busy}
+      onClick={undo}
+    >
+      Undo
+    </button>
+  );
+  const firstDay = view.days[0];
+  const provisional = view.provisionalDates && firstDay && (
+    <div className="max-w-[620px]">
+      <AgentMessage>
+        You have not set dates, so I am planning as if you arrive on{" "}
+        {dayLabel(firstDay.date)}. Change the dates in the facts at any time.
+      </AgentMessage>
+    </div>
+  );
+  // It stays in sight above the rows: what was refused may be far down the days.
+  const refusal = (
+    <p
+      role="alert"
+      className="sticky top-3 z-10 w-fit max-w-[700px] font-sans text-[15px] text-stamp not-empty:mt-3 not-empty:rounded-[4px] not-empty:bg-card not-empty:px-4 not-empty:py-2.5 not-empty:shadow-lift"
+    >
+      {problem}
+    </p>
+  );
+  const days = finished && (
+    <Held while={catching}>
+      <h2
+        id="plan-heading"
+        tabIndex={-1}
+        className={`focus:outline-none ${asking ? cardTitle : sectionTitle}`}
+      >
+        {readOnly
+          ? "This trip is archived"
+          : report || openSlots > 0
+            ? "Your trip is built"
+            : "Every slot is filled"}
+      </h2>
+      <p className="mt-2.5 max-w-[60ch] text-[17px] leading-normal max-[701px]:mt-1.5 max-[701px]:text-[16px]">
+        {readOnly
+          ? [
+              "Restore it to change anything.",
+              ...(plan.build?.built ?? []),
+            ].join(" ")
+          : report || openSlots > 0
+            ? plan.build?.built.join(" ")
+            : "Swap, move or remove anything, and I will check the plan again."}
+      </p>
+      {readOnly && archivedNote && (
+        <p className="mt-1.5 max-w-[66ch] text-[15px] leading-normal text-ink/80">
+          {archivedNote}
+        </p>
+      )}
+      {readOnly && finish && <div className="mt-3.5">{finish}</div>}
+      {report && (
+        <p className="mt-1 lg:hidden">
+          <a href="#report-heading" className={quiet}>
+            What I assumed, and what to check
+          </a>
+        </p>
+      )}
+      <div
+        id="plan-message"
+        aria-live="polite"
+        className="max-w-[700px] space-y-3 not-empty:mt-4"
+      >
+        {provisional}
+        {removed && <AgentMessage>{removed}</AgentMessage>}
+      </div>
+      {refusal}
+      <div className="mt-[22px] max-[701px]:mt-4">{itinerary}</div>
+      {!readOnly && (
+        <div className="mt-[22px] flex flex-wrap items-end justify-between gap-x-6 gap-y-3.5">
+          <div>{pace}</div>
+          <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 font-sans text-[13px] text-muted">
+            <span>
+              {chosenSlots} of {slots.length} slots chosen
+            </span>
+            {buildRest}
+            {undoButton}
+            {openSlots === 0 && finish}
+          </div>
+        </div>
+      )}
+    </Held>
+  );
 
   return (
     <>
-      <NameCard hung={hung}>
+      <NameCard
+        hung={hung}
+        mark={
+          finished &&
+          !hung &&
+          !view.provisionalDates && (
+            <Postmark
+              lines={dayLines(firstDay.city, firstDay.date)}
+              spoken={dayLines(firstDay.city, firstDay.date).join(" ")}
+              className="shadow-[0_6px_16px_rgb(29_26_22/0.16)] [--d:96px]"
+            />
+          )
+        }
+      >
         {name}
         <SampleLine {...origins} />
       </NameCard>
-      {children}
+      {!finished && children}
       <section
+        id="the-plan"
+        tabIndex={-1}
         data-qa="trip-workspace"
         aria-label="The plan"
-        className="mt-3 pt-7 pb-6 md:pb-8 max-[701px]:mt-1 max-[701px]:pt-0"
+        className={`mt-3 pt-7 focus:outline-none max-[701px]:mt-1 ${finished ? "pb-6 md:pb-8 max-[701px]:pt-4" : "max-[701px]:pt-0"}`}
       >
-        {reportShown && (
-          <BuildReportPanel
-            tripId={tripId}
-            report={reportShown}
+        {progress && (
+          <BuildProgress
+            report={progress}
             headline={!asking}
             problem={buildProblem}
-            onChoose={(slotId) => void refresh(slotId)}
             onContinue={() => void runBuild(false)}
-            onHide={() => setReportHidden(true)}
           />
         )}
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-14">
+        <div
+          className={
+            finished
+              ? "grid items-start gap-x-11 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_372px]"
+              : "lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-14"
+          }
+        >
           <div className="min-w-0 space-y-8 max-[701px]:space-y-3">
-            {ask}
-            {blocked ? (
+            {askFirst && ask}
+            {finished ? (
+              days
+            ) : blocked ? (
               // While a question waits, the conversation is asking for what is
               // missing; the trip so far shows it on the sheet.
               !asking && (
@@ -646,16 +929,23 @@ export function TripWorkspace({
               )
             ) : (
               <>
-                <div className="space-y-5 max-[701px]:space-y-2">
-                  {view.provisionalDates && view.days[0] && (
-                    <div className="max-w-[620px]">
-                      <AgentMessage>
-                        You have not set dates, so I am planning as if you
-                        arrive on {dayLabel(view.days[0].date)}. Change the
-                        dates in the facts at any time.
-                      </AgentMessage>
-                    </div>
+                <Held
+                  while={catching}
+                  className="space-y-5 max-[701px]:space-y-2"
+                >
+                  {done && (
+                    <button
+                      type="button"
+                      className={quiet}
+                      onClick={() => {
+                        returnTo.current = focus;
+                        leaveCards();
+                      }}
+                    >
+                      Back to your days
+                    </button>
                   )}
+                  {provisional}
 
                   <div className="space-y-2.5 max-[701px]:space-y-2 max-[341px]:space-y-0.5">
                     {focusSlot && focusEntry && (
@@ -685,12 +975,6 @@ export function TripWorkspace({
                         <AgentMessage>
                           I can suggest places to eat once you have told me
                           about food. Answer or skip that question and I will.
-                        </AgentMessage>
-                      )}
-                      {!readOnly && !proposal && !plan.holding && (
-                        <AgentMessage>
-                          Every slot is filled. Swap, move or remove anything in
-                          the itinerary, and I will check the plan again.
                         </AgentMessage>
                       )}
                       {proposal?.status === "pending" && (
@@ -757,14 +1041,9 @@ export function TripWorkspace({
                         </div>
                       )}
                       {heard && <AgentMessage>{heard}</AgentMessage>}
-                      <p
-                        role="alert"
-                        className="font-sans text-[15px] text-stamp"
-                      >
-                        {problem}
-                      </p>
                     </div>
                   </div>
+                  {refusal}
 
                   {cards.length > 0 && focus && (
                     <CardRow count={cards.length}>
@@ -977,177 +1256,160 @@ export function TripWorkspace({
                       </details>
                     )}
                   </div>
-                </div>
+                </Held>
 
-                {/* An empty shelf says nothing the cards' Save does not. */}
-                {view.shelf.some((item) => plan.chosen[item.placeId]) && (
-                  <Shelf
-                    places={view.shelf.flatMap((item) =>
-                      plan.chosen[item.placeId]
-                        ? [
-                            {
-                              ...toCardPlace(plan.chosen[item.placeId]),
-                              shelfReason: item.reason,
-                              unconfirmed:
-                                plan.chosen[item.placeId].unconfirmed,
-                            },
-                          ]
-                        : [],
-                    )}
-                    showPhoto
-                    openSlots={readOnly ? [] : slotOptions(view)}
-                    onPlace={(placeId, slotId) => pick(placeId, slotId)}
-                    onLook={(placeId) =>
-                      plan.chosen[placeId] &&
-                      setLooking(toCardPlace(plan.chosen[placeId]))
-                    }
-                  />
-                )}
+                {shelf}
                 <PlaceCredit {...origins} photo={photo} />
               </>
             )}
+            {!askFirst && ask}
             {blocked && photo && <PhotoLine photo={photo} />}
           </div>
 
           {/* The itinerary is a sheet of paper; on a phone, the bar at the
             foot of the screen. */}
-          <aside
-            aria-label={sheetName}
-            data-foot-bar
-            className="fixed inset-x-3 bottom-3 z-10 lg:relative lg:inset-auto lg:z-auto lg:mt-0"
-          >
-            <div className="relative overflow-hidden rounded-sheet bg-card shadow-[0_0_0_1px_rgb(29_26_22/0.1),0_12px_32px_rgb(29_26_22/0.08)] lg:overflow-visible lg:px-[22px] lg:pt-[22px] lg:pb-[26px]">
-              <button
-                type="button"
-                data-qa="itinerary-toggle"
-                aria-expanded={sheetOpen}
-                aria-controls="itinerary-sheet"
-                onClick={() => setSheetOpen((open) => !open)}
-                // The phone's postmark is pressed inside this bar, so it grows to hold it.
-                className={`flex w-full items-center gap-2.5 px-[18px] text-ink lg:hidden ${stamped ? "min-h-20" : "min-h-14"} ${sheetOpen ? "border-b border-row-edge" : ""}`}
-              >
-                <span className="font-serif text-[19px]">{sheetName}</span>
-                {!blocked && (
-                  <small className="ml-auto font-sans text-[13px] text-muted">
-                    {chosenSlots} of {slots.length} chosen
-                  </small>
+          {finished ? (
+            report && (
+              <div key="beside" className="max-w-[700px] min-w-0">
+                <PlanReport
+                  tripId={tripId}
+                  report={report}
+                  readOnly={readOnly}
+                  onChoose={choose}
+                  onHide={() => setReportHidden(true)}
+                />
+              </div>
+            )
+          ) : (
+            <aside
+              key="sheet"
+              aria-label={sheetName}
+              data-foot-bar
+              className="fixed inset-x-3 bottom-3 z-10 lg:relative lg:inset-auto lg:z-auto lg:mt-0"
+            >
+              <div className="relative overflow-hidden rounded-sheet bg-card shadow-[0_0_0_1px_rgb(29_26_22/0.1),0_12px_32px_rgb(29_26_22/0.08)] lg:overflow-visible lg:px-[22px] lg:pt-[22px] lg:pb-[26px]">
+                <button
+                  type="button"
+                  data-qa="itinerary-toggle"
+                  aria-expanded={sheetOpen}
+                  aria-controls="itinerary-sheet"
+                  onClick={() => setSheetOpen((open) => !open)}
+                  // The phone's postmark is pressed inside this bar, so it grows to hold it.
+                  className={`flex w-full items-center gap-2.5 px-[18px] text-ink lg:hidden ${stamped ? "min-h-20" : "min-h-14"} ${sheetOpen ? "border-b border-row-edge" : ""}`}
+                >
+                  <span className="font-serif text-[19px]">{sheetName}</span>
+                  {!blocked && (
+                    <small className="ml-auto font-sans text-[13px] text-muted">
+                      {chosenSlots} of {slots.length} chosen
+                    </small>
+                  )}
+                  <svg
+                    aria-hidden
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`${blocked ? "ml-auto" : ""} ${sheetOpen ? "rotate-180" : ""}`}
+                  >
+                    <path d="M3 9l4-4 4 4" />
+                  </svg>
+                </button>
+                {stamped && (
+                  <span
+                    aria-hidden
+                    data-qa="picked-stamp"
+                    className="pick-stamp pick-stamp-bar"
+                  >
+                    Picked
+                    <br />
+                    {shortDayLabel(stamped.date)}
+                    <br />
+                    {stamped.start}
+                  </span>
                 )}
-                <svg
-                  aria-hidden
-                  width="14"
-                  height="14"
-                  viewBox="0 0 14 14"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={`${blocked ? "ml-auto" : ""} ${sheetOpen ? "rotate-180" : ""}`}
+                <div
+                  id="itinerary-sheet"
+                  className={
+                    sheetOpen
+                      ? "max-h-[65vh] overflow-y-auto overscroll-contain p-4 lg:max-h-none lg:overflow-visible lg:p-0"
+                      : "hidden lg:block"
+                  }
                 >
-                  <path d="M3 9l4-4 4 4" />
-                </svg>
-              </button>
-              {stamped && (
-                <span
-                  aria-hidden
-                  data-qa="picked-stamp"
-                  className="pick-stamp pick-stamp-bar"
-                >
-                  Picked
-                  <br />
-                  {shortDayLabel(stamped.date)}
-                  <br />
-                  {stamped.start}
-                </span>
-              )}
-              <div
-                id="itinerary-sheet"
-                className={
-                  sheetOpen
-                    ? "max-h-[65vh] overflow-y-auto overscroll-contain p-4 lg:max-h-none lg:overflow-visible lg:p-0"
-                    : "hidden lg:block"
-                }
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className={`hidden lg:block ${cardTitle}`}>
-                    {sheetName}
-                  </h2>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className={`hidden lg:block ${cardTitle}`}>
+                      {sheetName}
+                    </h2>
+                    {blocked ? (
+                      <span className="font-sans text-[13px] text-muted">
+                        becomes the itinerary
+                      </span>
+                    ) : (
+                      undoButton
+                    )}
+                  </div>
                   {blocked ? (
-                    <span className="font-sans text-[13px] text-muted">
-                      becomes the itinerary
-                    </span>
+                    <div className="mt-4">{tripSoFar}</div>
                   ) : (
-                    !readOnly && (
-                      <button
-                        type="button"
-                        className={quiet}
-                        disabled={!plan.canUndo || busy}
-                        onClick={undo}
-                      >
-                        Undo
-                      </button>
-                    )
+                    <>
+                      {/* The count of chosen slots and the build (3A). */}
+                      <div className="mt-2.5 mb-3 grid gap-[7px] font-sans text-[13px] text-muted">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
+                          <span>
+                            {chosenSlots} of {slots.length} slots chosen
+                          </span>
+                          {buildRest}
+                        </div>
+                        <span
+                          aria-hidden
+                          className="block h-[3px] overflow-hidden rounded-full bg-ink/12"
+                        >
+                          <i
+                            className="block h-full bg-ink motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-settle"
+                            style={{
+                              width: `${slots.length ? (chosenSlots / slots.length) * 100 : 0}%`,
+                            }}
+                          />
+                        </span>
+                      </div>
+                      <div className="mb-3">{pace}</div>
+                      <Held while={catching}>{itinerary}</Held>
+                    </>
                   )}
                 </div>
-                {blocked ? (
-                  <div className="mt-4">{tripSoFar}</div>
-                ) : (
-                  <>
-                    {/* The count of chosen slots and the build (3A). */}
-                    <div className="mt-2.5 mb-3 grid gap-[7px] font-sans text-[13px] text-muted">
-                      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
-                        <span>
-                          {chosenSlots} of {slots.length} slots chosen
-                        </span>
-                        {!readOnly &&
-                          openSlots > 0 &&
-                          !plan.build?.building && (
-                            <button
-                              type="button"
-                              data-qa="build-rest"
-                              className={quiet}
-                              disabled={busy || starting}
-                              onClick={() => void runBuild(true)}
-                            >
-                              {starting ? "Building…" : "Build the rest for me"}
-                            </button>
-                          )}
-                      </div>
-                      <span
-                        aria-hidden
-                        className="block h-[3px] overflow-hidden rounded-full bg-ink/12"
-                      >
-                        <i
-                          className="block h-full bg-ink motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-settle"
-                          style={{
-                            width: `${slots.length ? (chosenSlots / slots.length) * 100 : 0}%`,
-                          }}
-                        />
-                      </span>
-                    </div>
-                    <div className="mb-3">
-                      <p className={eyebrow}>Pace of the days</p>
-                      <p className="mt-1.5 flex flex-wrap gap-2">
-                        {PACES.map((pace) => (
-                          <button
-                            key={pace}
-                            type="button"
-                            aria-pressed={view.pace === pace}
-                            disabled={readOnly || busy}
-                            className={chip}
-                            onClick={() => act({ type: "pace", pace }, null)}
-                          >
-                            {pace[0].toUpperCase() + pace.slice(1)}
-                          </button>
-                        ))}
-                      </p>
-                    </div>
-                    {itinerary}
-                  </>
-                )}
               </div>
+            </aside>
+          )}
+          {finished && report && shelf && (
+            <div className="mt-3 lg:col-span-full">{shelf}</div>
+          )}
+          {/* One place for good, which only the grid moves: in another, the
+            booking being typed in it would be lost. */}
+          {decided && (
+            <div
+              key="decided"
+              className={
+                !finished
+                  ? "mt-16 max-w-[640px] md:mt-[72px] lg:col-span-full lg:mt-6 lg:max-w-none xl:mt-4"
+                  : report
+                    ? "mt-3 min-w-0 lg:col-span-full"
+                    : "max-w-[700px] min-w-0 lg:col-start-2 lg:row-start-1"
+              }
+            >
+              {decided}
             </div>
-          </aside>
+          )}
+          {finished && !report && shelf && (
+            <div className="mt-3 lg:col-span-full">{shelf}</div>
+          )}
+          {finished && (
+            <div className="mt-3 lg:col-span-full">
+              <PlaceCredit {...origins} photo={photo} />
+            </div>
+          )}
         </div>
 
         <CloserLook

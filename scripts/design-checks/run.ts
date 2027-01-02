@@ -84,6 +84,7 @@ type Row = {
 type Data = {
   guided: string;
   quick: string;
+  built: string;
   kyoto: string;
   drawer: string;
   /** A guided trip waiting on "when", and one of two cities on "nights". */
@@ -1533,6 +1534,7 @@ async function setUp(call: Call): Promise<Data> {
         );
       }
       revision = answer.json.revision ?? revision;
+      return answer.json;
     };
     return { id, change };
   };
@@ -1618,6 +1620,23 @@ async function setUp(call: Call): Promise<Data> {
     },
   });
 
+  // The same kind of trip, built: its days first, the report beside them.
+  const built = await trip("QUICK", []);
+  await built.change("put", "/brief", {
+    facts: {
+      cities: [{ city: await city("Lisbon"), nights: null }],
+      startDate: "2027-08-10",
+      endDate: "2027-08-12",
+      adults: 2,
+      children: 0,
+    },
+  });
+  // One day a request, and the last says that it is done.
+  for (let start = true, done = false; !done; start = false) {
+    const answer = await built.change("post", "/build", start ? { start } : {});
+    done = answer.data?.done ?? true;
+  }
+
   // A trip to Kyoto, which no sample traveller plans: the place the walk adds
   // by hand is saved for that city and stays out of their plans.
   const kyoto = await trip("QUICK", []);
@@ -1684,6 +1703,7 @@ async function setUp(call: Call): Promise<Data> {
   return {
     guided: guided.id,
     quick: quick.id,
+    built: built.id,
     kyoto: kyoto.id,
     drawer: drawer.id,
     askingWhen: askingWhen.id,
@@ -2394,6 +2414,52 @@ async function removeOwnPlace(
   ];
 }
 
+/** On a built trip: to the cards and back, and the report away, without losing the days or what is being typed. */
+async function finishedPlan(page: Page, data: Data): Promise<Row> {
+  const problems: string[] = [];
+  const title = page.locator('[data-qa="commitments"] input[name="title"]');
+  const button = (name: string | RegExp) => page.getByRole("button", { name });
+  const expectAll = async (when: string) => {
+    const typed = await title.inputValue().catch(() => "");
+    if (typed !== "Dinner at Den") {
+      problems.push(`${when}, the booking being typed is gone`);
+    }
+    if ((await page.evaluate(() => document.activeElement?.tagName)) === "BODY")
+      problems.push(`${when}, the focus is nowhere`);
+    const headline = await page
+      .locator("#plan-heading")
+      .textContent({ timeout: 5_000 })
+      .catch(() => null);
+    if (!headline) problems.push(`${when}, the days are gone`);
+    return headline;
+  };
+  await open(page, `/trips/${data.built}`);
+  await page.locator('[data-qa="commitments"] summary').click();
+  await title.fill("Dinner at Den");
+  const options = button(/^Options for /).first();
+  await options.click();
+  await button(/^Swap /)
+    .first()
+    .click();
+  await button("Back to your days").click();
+  await page.waitForTimeout(400);
+  await expectAll("after the cards");
+  const gaps = await page.getByRole("button", { name: /^Choose/ }).count();
+  await button("Hide this report").click();
+  await page.waitForTimeout(400);
+  const headline = await expectAll("with the report hidden");
+  if (gaps > 0 && headline === "Every slot is filled") {
+    problems.push(`it says "${headline}" over ${gaps} open slots`);
+  }
+  return row(
+    "Trip, built",
+    "The cards and back, and the report hidden, keep the days, the focus and a booking being typed",
+    "TB-DSN-04",
+    problems,
+    "the days, the focus and the typed booking stay",
+  );
+}
+
 /** The trip changes in another tab: one pick is refused and says so, the next one saves. */
 async function changedElsewhere(
   page: Page,
@@ -2509,6 +2575,14 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
     { name: "Home", path: "/home" },
     { name: "Create", path: "/trips/new" },
     { name: "Trip", path: `/trips/${data.guided}`, cards: true },
+    {
+      name: "Trip, built",
+      path: `/trips/${data.built}`,
+      shows: [
+        ["the days first", "#plan-heading:has-text('Your trip is built')"],
+        ["the report", "#report-heading"],
+      ],
+    },
     { name: "Brief", path: `/trips/${data.quick}/brief` },
     { name: "Profile", path: "/profile" },
     {
@@ -2582,6 +2656,7 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   // Last: the screens above may show the place.
   rows.push(...(await removeOwnPlace(desktop.page, admin, data)));
   rows.push(await changedElsewhere(desktop.page, admin, data));
+  rows.push(await finishedPlan(desktop.page, data));
   return rows;
 }
 
@@ -2640,6 +2715,7 @@ async function main() {
         if (data) {
           await admin("delete", `/trips/${data.guided}`);
           await admin("delete", `/trips/${data.quick}`);
+          await admin("delete", `/trips/${data.built}`);
           await admin("delete", `/trips/${data.kyoto}`);
           await admin("delete", `/trips/${data.drawer}`);
           await admin("delete", `/trips/${data.askingWhen}`);

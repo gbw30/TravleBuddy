@@ -112,9 +112,11 @@ describe("the top of the trip page", () => {
     expect(html).toContain('data-qa="trip-photo"');
     expect(html).toContain(">Archived, dates to be set</p>");
     expect(html).toContain("This trip is archived.");
+    // Its way back stands on the page, not only in the menu (the menu says "Restore").
+    expect(html).toContain(">Restore this trip</button>");
     expect(html).toMatch(/Photo: <a href="https:\/\/commons/);
-    // No city, no tag.
-    expect(html).not.toContain('data-qa="luggage-tag"');
+    // No city yet hangs a blank tag.
+    expect(html).toMatch(/data-qa="luggage-tag".*>Where to\?<\/p>/);
   });
 
   it("hangs the city on a tag only where the photograph is not of it", async () => {

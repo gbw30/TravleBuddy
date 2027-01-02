@@ -444,8 +444,8 @@ body {
   background-image: var(--grain);
 }
 
-/* The signed-in screens and the sample trip. The landing page, sign-in and
-   the error pages keep the plain .keepsake-paper above. */
+/* Sign-in, the signed-in screens and the sample trip. The landing page and the
+   error pages keep the plain .keepsake-paper above. */
 :is(html, body):has(.travel-paper) {
   background: var(--color-page);
 }

@@ -35,7 +35,7 @@ export default function PrototypeHome() {
             Sample · {stateLabel[current.state]} · {current.dates}
           </p>
           <h1 className={`mt-4 ${pageTitle}`}>
-            Tokyo is waiting on <em>five choices.</em>
+            Tokyo is waiting on five choices.
           </h1>
           <p className="mt-5 max-w-[30rem] text-[19px] text-ink/80">
             {current.title}. Your flight, your hotel and your teamLab ticket are

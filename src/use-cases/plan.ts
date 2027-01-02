@@ -238,6 +238,11 @@ function focusSlot(
   return open.find(({ entry }) => !isMeal(entry.kind)) ?? open[0] ?? null;
 }
 
+const isSlotOf = (view: PlanView, slotId: string | undefined): boolean =>
+  view.days.some((day) =>
+    day.entries.some((entry) => isSlot(entry) && entry.slotId === slotId),
+  );
+
 /** The trip's taste in the form the ranking understands (TB-RSN-02). */
 export type Limits = ReturnType<typeof limitsInUse>;
 
@@ -887,16 +892,23 @@ async function readPlan(
     trip.planningMode === "GUIDED" &&
     taste.food === undefined;
 
+  // A finished build is looked at, not filled: its cards are made only for a
+  // slot that was asked for, or they would count as shown unseen (TB-CRD-12).
+  const inFocus = (view: PlanView, picks?: PlanState["picks"]) =>
+    trip.archived ||
+    (saved.build &&
+      saved.build.nextDay > view.days.length &&
+      !isSlotOf(view, wanted))
+      ? null
+      : focusSlot(view, wanted, picks);
+
   // Then what hangs on the choices: the places in the plan, those its cards
   // would be made from, and what is on record for both. Which slot is in
   // focus is known before the places are, unless one in the plan is gone.
-  const likely = trip.archived
-    ? null
-    : focusSlot(
-        buildPlanView(state, layoutOf(trip, taste)),
-        wanted,
-        state.picks,
-      );
+  const likely = inFocus(
+    buildPlanView(state, layoutOf(trip, taste)),
+    state.picks,
+  );
   const offering = likely && !waitsForFood(likely) ? likely : null;
   const [context, ahead, known, record] = await Promise.all([
     contextFor(trip, state, userId, [], taste),
@@ -934,7 +946,7 @@ async function readPlan(
   );
 
   const view = buildPlanView(state, context);
-  const focus = trip.archived ? null : focusSlot(view, wanted);
+  const focus = inFocus(view);
   const progress = view.days.length > 0 ? saved.build : null;
   const limits = limitsFor(personal, said);
   const holding = focus !== null && waitsForFood(focus);

@@ -27,9 +27,11 @@ import {
   eyebrow,
   fieldControl,
   fieldLabel,
+  openPaper,
   quiet,
 } from "./styles";
 import { inWords, TicketStub } from "./ticket-stub";
+import { useKeepFocus } from "./use-keep-focus";
 import { WindowRow } from "./window-row";
 
 const kindWord: Record<CommitmentKind, string> = {
@@ -274,6 +276,7 @@ export function TripCommitments({
   cities,
   readOnly,
   headingClass = eyebrow,
+  asStep = false,
 }: {
   tripId: string;
   revision: number;
@@ -282,6 +285,8 @@ export function TripCommitments({
   cities: City[];
   readOnly: boolean;
   headingClass?: string;
+  /** Alone as a step of the brief, whose headline already names it. */
+  asStep?: boolean;
 }) {
   const router = useRouter();
   // What our own last change returned, shown until the page reloads past it.
@@ -292,12 +297,16 @@ export function TripCommitments({
     local && local.revision >= revision ? local.saved : initial;
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useKeepFocus(busy);
   const [problem, setProblem] = useState<string | null>(null);
   const titleOf = (id: string) =>
     inWords(
       commitments.find((commitment) => commitment.id === id)?.title ??
         "another",
     );
+
+  // The dashed box: always under a step's tickets, and wherever none are.
+  const boxed = asStep || commitments.length === 0;
 
   async function send(
     method: "POST" | "PATCH" | "DELETE",
@@ -325,9 +334,34 @@ export function TripCommitments({
     return result.ok;
   }
 
+  const add = !readOnly && (
+    <details className="open:basis-full">
+      <summary
+        className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+      >
+        Add something already decided
+      </summary>
+      <CommitmentForm
+        cities={cities}
+        submitWord="Add"
+        busy={busy}
+        onSubmit={async (commitment, form) => {
+          if (await send("POST", null, { commitment })) form.reset();
+        }}
+      />
+    </details>
+  );
+
   return (
-    <section data-qa="commitments" aria-labelledby="commitments-heading">
-      <h2 id="commitments-heading" className={headingClass}>
+    <section
+      data-qa="commitments"
+      aria-labelledby="commitments-heading"
+      className="@container"
+    >
+      <h2
+        id="commitments-heading"
+        className={asStep ? "sr-only" : headingClass}
+      >
         Already decided
       </h2>
       <p role="alert" className="mt-1 text-[15px] text-stamp">
@@ -335,13 +369,9 @@ export function TripCommitments({
           `${clashes.length === 1 ? "Two of these overlap" : "Some of these overlap"}. I have kept them all; change whichever is wrong.`}
         {problem && ` ${problem}`}
       </p>
-      {commitments.length === 0 && (
-        <p className="mt-2 text-[15px] text-muted">
-          Nothing yet. Add a booked flight, a hotel, a reservation or a sight
-          you will not miss, and I will plan around it.
-        </p>
-      )}
-      <ul className="mt-2 space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-5 lg:space-y-0">
+      <ul
+        className={`mt-2 empty:hidden ${asStep ? "space-y-3.5" : "space-y-3 @2xl:grid @2xl:grid-cols-2 @2xl:items-start @2xl:gap-x-8 @2xl:gap-y-5 @2xl:space-y-0"}`}
+      >
         {commitments.map((c) => {
           const against = clashes
             .filter((clash) => clash.first === c.id || clash.second === c.id)
@@ -434,7 +464,7 @@ export function TripCommitments({
                     onClick={() => setEditing(c.id)}
                   >
                     Change
-                    <span className="sr-only"> {c.title}</span>
+                    <span className="sr-only"> {inWords(c.title)}</span>
                   </button>
                   <button
                     type="button"
@@ -443,7 +473,7 @@ export function TripCommitments({
                     onClick={() => send("DELETE", c.id)}
                   >
                     Remove
-                    <span className="sr-only"> {c.title}</span>
+                    <span className="sr-only"> {inWords(c.title)}</span>
                   </button>
                 </div>
               )}
@@ -451,22 +481,24 @@ export function TripCommitments({
           );
         })}
       </ul>
-      {!readOnly && (
-        <details className="mt-4 lg:max-w-[640px]">
-          <summary
-            className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
-          >
-            Add something already decided
-          </summary>
-          <CommitmentForm
-            cities={cities}
-            submitWord="Add"
-            busy={busy}
-            onSubmit={async (commitment, form) => {
-              if (await send("POST", null, { commitment })) form.reset();
-            }}
-          />
-        </details>
+      {/* One box whether or not it is drawn: a form being filled in stays. */}
+      {(boxed || add) && (
+        <div
+          className={
+            boxed
+              ? `${openPaper} ${asStep ? "mt-5" : "mt-3"} flex flex-wrap items-center justify-between gap-x-5 gap-y-0.5`
+              : "mt-4 lg:max-w-[640px]"
+          }
+        >
+          {boxed && (
+            <p className="max-w-[62ch] text-pretty">
+              {commitments.length === 0
+                ? "Nothing yet. Add a booked flight, a hotel, a reservation or a sight you will not miss, and I will plan around it."
+                : "A hotel, another ticket, a sight you will not miss?"}
+            </p>
+          )}
+          {add}
+        </div>
       )}
     </section>
   );

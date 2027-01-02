@@ -462,10 +462,13 @@ export function DatesControl({
   month: first,
   dates,
   onDates: setDates,
+  saysRange = true,
 }: {
   month: string;
   dates: Dates;
   onDates: (dates: Dates) => void;
+  /** False where the range already stands above: then it is only read out. */
+  saysRange?: boolean;
 }) {
   const [month, setMonth] = useState(first);
   const { start, end } = dates;
@@ -551,7 +554,10 @@ export function DatesControl({
           );
         })}
       </div>
-      <p role="status" className="text-[13px]">
+      <p
+        role="status"
+        className={!saysRange && start && end ? "sr-only" : "text-[13px]"}
+      >
         {start && end
           ? `${shortDayLabel(start)} to ${shortDayLabel(end)} · ${nightWords(nightsBetween(start, end))}`
           : start

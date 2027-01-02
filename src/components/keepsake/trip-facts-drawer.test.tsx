@@ -6,8 +6,10 @@ import type { TripFacts } from "@/features/trips/contracts";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 import {
+  DisplacedList,
   displacedWords,
   draftChange,
+  DrawerFoot,
   keptWords,
   layoutChange,
   newDraft,
@@ -239,6 +241,35 @@ describe("the trip facts drawer (F2)", () => {
       "Castle, on day 2, comes off that day and stays chosen for day 1. The trip now ends before day 2.",
     );
     expect(displacedWords(item)).not.toMatch(/\b(you|your|pick)\b/i);
+  });
+
+  it("scrolls a long list of picks in a region of its own, with Save outside it", () => {
+    const displaced = Array.from({ length: 35 }, (_, at) => ({
+      slotId: `slot-${at}`,
+      placeId: `p-${at}`,
+      name: `Place ${at}`,
+      day: 2,
+      date: "2027-04-11",
+      reason: "The trip now ends before day 2.",
+      stays: null,
+    }));
+    const html = renderToStaticMarkup(
+      <DrawerFoot
+        changes={<DisplacedList displaced={displaced} />}
+        saving={false}
+        blocked={false}
+        problem={null}
+        onCancel={() => {}}
+      />,
+    );
+    const region = html.match(
+      /<div role="group" aria-label="What this changes" tabindex="0" class="[^"]*overflow-y-auto[^"]*"><ul[^>]*>(.*?)<\/ul><\/div>/,
+    )!;
+    expect(region[1]!.match(/<li>/g)).toHaveLength(35);
+    expect(region[1]).not.toContain("Save changes");
+    expect(html.indexOf("Save changes")).toBeGreaterThan(
+      region.index! + region[0].length,
+    );
   });
 
   it("says no pick keeps its day when the trip has none", () => {

@@ -20,9 +20,7 @@ export default function ErrorPage({
         <Wordmark href="/" />
       </div>
       <section className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col items-start justify-center px-5 py-16 md:px-10">
-        <h1 className={`max-w-[14ch] ${pageTitle}`}>
-          Something went <em>wrong.</em>
-        </h1>
+        <h1 className={`max-w-[14ch] ${pageTitle}`}>Something went wrong.</h1>
         <p className="mt-5 max-w-[32rem] text-lg text-ink/80 md:text-xl">
           This page could not be shown.
         </p>

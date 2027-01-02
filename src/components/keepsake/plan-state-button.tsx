@@ -1,40 +1,56 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { changeTrip } from "@/lib/trip-api";
 
 import { quiet } from "./styles";
+import { useKeepFocus } from "./use-keep-focus";
 
-/** Marks the plan finished, or reopens it (TB-HOM-05). */
+const words = {
+  finish: "Mark the plan as finished",
+  reopen: "Reopen the plan",
+  restore: "Restore this trip",
+};
+
+/** Marks the plan finished, reopens it (TB-HOM-05), or restores an archived trip. */
 export function PlanStateButton({
   tripId,
   revision,
-  finished,
+  action,
+  className = quiet,
 }: {
   tripId: string;
   revision: number;
-  finished: boolean;
+  action: keyof typeof words;
+  className?: string;
 }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  // Held until the page has read the trip again, and with it the new state.
+  const [reading, startReading] = useTransition();
+  const busy = sending || reading;
+  useKeepFocus(busy);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function toggle() {
-    setBusy(true);
-    const result = await changeTrip(tripId, revision, "PATCH", {
-      action: finished ? "reopen" : "finish",
-    });
-    setBusy(false);
+    setSending(true);
+    const result = await changeTrip(tripId, revision, "PATCH", { action });
+    setSending(false);
     setProblem(result.ok ? null : result.message);
-    router.refresh();
+    startReading(() => router.refresh());
   }
 
   return (
     <>
-      <button type="button" disabled={busy} onClick={toggle} className={quiet}>
-        {finished ? "Reopen the plan" : "Mark the plan as finished"}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={toggle}
+        className={className}
+      >
+        {words[action]}
       </button>
       <p
         role="status"

@@ -46,6 +46,12 @@ export const cardTitle = `${display} text-[24px] leading-[1.06] tracking-serif m
 /** A sheet of paper lying on the page. */
 export const panel =
   "rounded-paper bg-card shadow-[0_0_0_1px_rgb(29_26_22/0.1),0_10px_26px_rgb(29_26_22/0.07)]";
+/** Paper that isn't filled in yet: an open question, an empty slot, nothing booked. */
+export const openSheet =
+  "rounded-paper border-[1.5px] border-dashed border-ink/50";
+/** The same for a line of text or a single booking. */
+export const openPaper =
+  "rounded-[4px] border-[1.5px] border-dashed border-ink/50 px-[18px] py-3.5 font-sans text-[15px] leading-[1.45]";
 /** The card with a screen's name or headline, lying over the photograph above it. */
 export const headlineCard = "relative rounded-[4px] bg-card shadow-lift";
 /** A card that can be picked: it rises to meet the pointer. */

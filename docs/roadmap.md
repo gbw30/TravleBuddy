@@ -176,6 +176,9 @@ Built so far:
 
 - **The landing page** ([PRD 15.6](prd.md#156-the-landing-page)): one day of travel in ten scenes under a painted sky that goes from morning to night, with a plane that flies the whole page. It is the third version. The third was chosen on 2026-12-28 out of five pitches shown as full scrolling pages. It was reviewed independently, and the five faults that had to be fixed are fixed.
 - **The signed-in screens:** a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons.
+- **The photograph and the travel papers** (2027-01-01): every screen behind the sign-in, and sign-in itself, has one photograph, and papers that each carry a fact: luggage tags for cities and for what the traveller told, tickets for bookings, postage stamps for kinds of places, postmarks for a city's day. A finished plan shows its days first, with the report beside them (TB-DSN-01, TB-DSN-10).
+- **Home without a trip** (2027-01-01): one open day of the sample trip as a picture of the traveller's own, with a call to plan the first one (TB-HOM-07).
+- **Six findings of the branch review** (2027-01-01): saving again after a change somewhere else, a change of facts that moves many picks, the diet and allergy mark on every card of a place to eat, days in the air and over the date line, and at most five open requests about a place fact.
 - **Speed** (2026-12-28): reads go side by side, a plan version is written in one statement, and a built day reads its city's places once. On the development server a pick went from 1,187 to 387 ms, undo from 1,033 to 325, a Quick plan day from 1,475 to 469 and the trip page from 797 to 305. A change that another one overtook now answers `stale_revision` instead of a 500, and a process keeps at most five changes open at once.
 - **Four pieces of 2026-12-31:** tabs, search and filters on Saved for later (TB-ITN-28); Besley as the headline typeface; true words on who chose a place, with the trace of a fact kept internal (TB-RSN-05, TB-TRU-07); and the five-step brief in the look of Home and Create.
 - **Sample places** (2027-01-01): a trip that uses them says so in one line under its name (TB-DSN-11).
@@ -200,7 +203,6 @@ Decided by the developer:
 
 Open:
 
-- The calm palette, detail and background on the other screens, with fewer accented headline words (TB-DSN-10). Each gets a mockup first (TB-DSN-12).
 - An eastward flight over the date line: the repeated date under the city of arrival (TB-ITN-26, TB-ITN-07). Since 2027-01-01 the day before the flight keeps its slots.
 - The new landing page on a real phone with Safari.
 - The migration `20270101010000_trace_requests` on QA and on production, each before the code is deployed there.

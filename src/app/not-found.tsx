@@ -11,7 +11,7 @@ export default function NotFound() {
       </div>
       <section className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col items-start justify-center px-5 py-16 md:px-10">
         <h1 className={`max-w-[14ch] ${pageTitle}`}>
-          This page is not on the <em>map.</em>
+          This page is not on the map.
         </h1>
         <p className="mt-5 max-w-[32rem] text-lg text-ink/80 md:text-xl">
           There is nothing at this address.

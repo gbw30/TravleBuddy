@@ -30,6 +30,7 @@ import {
   FirmnessChoice,
   problemField,
   PURPOSES,
+  Sheet,
   WhenFields,
   WhereFields,
   WhoFields,
@@ -43,20 +44,28 @@ import {
   chipLarge,
   eyebrow,
   field,
-  pageTitle,
+  headlineCard,
   panel,
   quiet,
   quietLarge,
 } from "./styles";
+import { TripPhoto, tripPhoto } from "./trip-photo";
+import { PhotoLine } from "./place-origins";
 import { TripCommitments } from "./trip-commitments";
-import { TripKeepsake } from "./trip-keepsake";
+import { TripPapers } from "./trip-papers";
+import { tripName } from "./trip-so-far";
 
 // The question that leads a step, and the ones that follow it on "Your style".
 const legend = cardTitle;
 const legendSmall =
   "font-headline text-[20px] leading-[1.15] font-normal tracking-headline text-balance";
+/** A heading over a part of the review. */
+const partHeading =
+  "font-headline text-[22px] leading-[1.1] font-normal tracking-serif text-balance";
 const aside = "mt-1 font-sans text-[13px] text-muted";
-const paper = `${panel} space-y-9 p-5 sm:p-8`;
+const sheetSpace =
+  "px-[30px] pt-6 pb-7 max-[701px]:px-4 max-[701px]:pt-[18px] max-[701px]:pb-5";
+const sheets = "grid gap-[18px] max-[701px]:gap-3.5";
 const sheet = "rounded-card border border-row-edge bg-card px-4 py-3";
 // Reading size for every field on the brief; 16 px on touch so an iPhone does not zoom.
 const readable =
@@ -309,9 +318,8 @@ export function BriefSteps({
 
   const last = BRIEF_STEPS.length - 1;
 
-  /** In the review the route leads, and what I only assume is quieter. */
+  /** In the review what I only assume is quieter. */
   function lineClass(part: number, line: number): string | undefined {
-    if (part === 1 && line === 0) return `${cardTitle} mb-3`;
     const from = part === 4 ? brief.style[line]?.from : undefined;
     return from === "default" || from === "none" ? "text-muted" : undefined;
   }
@@ -379,23 +387,42 @@ export function BriefSteps({
     router.push(`/trips/${brief.tripId}`);
   }
 
+  const name = tripName(brief.title, facts.cities);
+  const { photo } = tripPhoto(
+    facts.cities[0]?.city.name,
+    brief.tripId,
+    brief.commitments,
+  );
+
   return (
-    <div
-      data-qa="trip-brief"
-      data-ready={ready}
-      className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-x-20"
-    >
-      <div ref={form} className="min-w-0">
-        <div className={`max-w-[640px] ${clearOfBar}`}>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+    <>
+      <TripPhoto
+        photo={photo}
+        shape="strip"
+        className="mt-3.5 h-[138px] max-[701px]:mt-1 max-[701px]:h-28"
+      />
+      {/* Pulled up over the photograph's lower edge. */}
+      <div
+        data-qa="trip-brief"
+        data-ready={ready}
+        className="-mt-28 max-[701px]:-mt-[76px] lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 xl:gap-x-[60px]"
+      >
+        <div
+          className={`${headlineCard} mb-7 max-w-[700px] px-[30px] pt-5 pb-[22px] max-[701px]:-mx-2.5 max-[701px]:mb-[18px] max-[701px]:px-3.5 max-[701px]:pt-3 max-[701px]:pb-3.5 lg:col-start-1 ${clearOfBar}`}
+        >
+          <h1 className="font-headline text-[44px] leading-[1.02] font-normal tracking-headline text-balance max-[701px]:text-[31px] max-[341px]:text-[27px]">
+            {STEPS[step]!.headline}
+          </h1>
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 max-[701px]:mt-0.5">
             <p
               ref={marker}
               tabIndex={-1}
               data-qa="brief-progress"
-              className={`${eyebrow} [overflow-wrap:anywhere] outline-none`}
+              className="font-sans text-sm font-medium [overflow-wrap:anywhere] outline-none max-[701px]:text-[13px]"
             >
-              Step {step + 1} of {BRIEF_STEPS.length}: {BRIEF_STEPS[step]}
-              {brief.title !== NEW_TRIP_TITLE && ` · ${brief.title}`}
+              Step {step + 1} of {BRIEF_STEPS.length}
+              {name !== NEW_TRIP_TITLE && `, ${name}`}
+              <span className="sr-only">: {BRIEF_STEPS[step]}</span>
             </p>
             {/* Saves first: nothing else on the site edits cities or firmness. */}
             <button
@@ -409,21 +436,33 @@ export function BriefSteps({
               Back to the trip
             </button>
           </div>
-          <ProgressLine
-            count={BRIEF_STEPS.length}
-            current={step}
-            className="mt-2"
-          />
-          <h1 className={`mt-7 ${pageTitle}`}>{STEPS[step]!.headline}</h1>
           {STEPS[step]!.intro && (
-            <p className="mt-4 text-[17px] text-pretty text-ink/75">
+            <p className="mt-0.5 max-w-[58ch] text-[15px] leading-[1.5] text-pretty text-muted max-[701px]:text-sm max-[701px]:leading-[1.45]">
               {STEPS[step]!.intro}
             </p>
           )}
+          <ProgressLine
+            count={BRIEF_STEPS.length}
+            current={step}
+            className="mt-3.5 max-[701px]:mt-2.5"
+          />
+        </div>
 
-          <div className={`mt-8 ${readable}`}>
-            {step === 0 && (
-              <div className={paper}>
+        {/* Below lg only the review has room for the papers: they are part of it. */}
+        <TripPapers
+          facts={facts}
+          commitments={step === 1 ? undefined : brief.commitments}
+          onEdit={step === last ? go : undefined}
+          className={`lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:pt-28 ${step === last ? "max-w-[700px] max-lg:mb-[22px]" : "max-lg:hidden"}`}
+        />
+
+        <div
+          ref={form}
+          className={`min-w-0 max-w-[700px] lg:col-start-1 ${readable} ${clearOfBar}`}
+        >
+          {step === 0 && (
+            <div className={sheets}>
+              <Sheet answered={facts.cities.length > 0} className={sheetSpace}>
                 <Question asks="Where are you going?">
                   <WhereFields
                     facts={facts}
@@ -431,6 +470,13 @@ export function BriefSteps({
                     problem={problemOf("where")}
                   />
                 </Question>
+              </Sheet>
+              <Sheet
+                answered={Boolean(
+                  facts.startDate || (facts.lengthNights && facts.timeOfYear),
+                )}
+                className={sheetSpace}
+              >
                 <Question asks="When?">
                   <WhenFields
                     facts={facts}
@@ -438,6 +484,8 @@ export function BriefSteps({
                     problem={problemOf("when")}
                   />
                 </Question>
+              </Sheet>
+              <Sheet answered={Boolean(facts.adults)} className={sheetSpace}>
                 <Question asks="Who is travelling?">
                   <WhoFields
                     facts={facts}
@@ -445,26 +493,27 @@ export function BriefSteps({
                     problem={problemOf("who")}
                   />
                 </Question>
-              </div>
-            )}
+              </Sheet>
+            </div>
+          )}
 
-            {step === 1 && (
-              <div className={paper}>
-                <TripCommitments
-                  tripId={brief.tripId}
-                  revision={brief.revision}
-                  initial={{
-                    commitments: brief.commitments,
-                    clashes: brief.clashes,
-                  }}
-                  cities={positionedCities(brief.facts.cities)}
-                  readOnly={false}
-                />
-              </div>
-            )}
+          {step === 1 && (
+            <TripCommitments
+              tripId={brief.tripId}
+              revision={brief.revision}
+              initial={{
+                commitments: brief.commitments,
+                clashes: brief.clashes,
+              }}
+              cities={positionedCities(brief.facts.cities)}
+              readOnly={false}
+              asStep
+            />
+          )}
 
-            {step === 2 && (
-              <div className={paper}>
+          {step === 2 && (
+            <div className={sheets}>
+              <Sheet answered={Boolean(facts.purpose)} className={sheetSpace}>
                 <Question asks="What is this trip for?">
                   <Chips
                     large
@@ -483,6 +532,11 @@ export function BriefSteps({
                     }
                   />
                 </Question>
+              </Sheet>
+              <Sheet
+                answered={Boolean(facts.budgetAmount)}
+                className={sheetSpace}
+              >
                 <Question
                   asks="What is the budget?"
                   note={
@@ -502,6 +556,11 @@ export function BriefSteps({
                     onChange={(budgetFirmness) => setFact({ budgetFirmness })}
                   />
                 </Question>
+              </Sheet>
+              <Sheet
+                answered={facts.datesFirmness !== null}
+                className={sheetSpace}
+              >
                 <Question asks="How firm are the dates?">
                   <FirmnessChoice
                     name="dates-firmness"
@@ -513,83 +572,93 @@ export function BriefSteps({
                     onChange={(datesFirmness) => setFact({ datesFirmness })}
                   />
                 </Question>
-              </div>
-            )}
+              </Sheet>
+            </div>
+          )}
 
-            {step === 3 && (
-              <div className="space-y-5">
-                {styleSheets(brief.style).map((answers) => (
-                  <div key={answers[0].topic} className={paper}>
-                    {answers.map((answer) => {
-                      const leads = answer === brief.style[0];
-                      const changed = style[answer.topic];
-                      return (
-                        <Question
-                          key={answer.topic}
-                          asks={answer.asks}
-                          small={!leads}
-                          note={
-                            changed || answer.from === "trip"
-                              ? "For this trip."
-                              : answer.from === "profile"
-                                ? `What I remember (${answer.source}).`
-                                : `If you leave this: ${answer.assumes}`
+          {step === 3 && (
+            <div className={sheets}>
+              {styleSheets(brief.style).map((answers) => (
+                <Sheet
+                  key={answers[0].topic}
+                  answered={answers.some(
+                    (answer) =>
+                      (style[answer.topic] ?? answer.values).length > 0,
+                  )}
+                  className={`${sheetSpace} grid gap-[34px]`}
+                >
+                  {answers.map((answer) => {
+                    const leads = answer === brief.style[0];
+                    const changed = style[answer.topic];
+                    return (
+                      <Question
+                        key={answer.topic}
+                        asks={answer.asks}
+                        small={!leads}
+                        note={
+                          changed || answer.from === "trip"
+                            ? "For this trip."
+                            : answer.from === "profile"
+                              ? `What I remember (${answer.source}).`
+                              : `If you leave this: ${answer.assumes}`
+                        }
+                      >
+                        <Chips
+                          large={leads}
+                          options={answer.choices}
+                          selected={changed ?? answer.values}
+                          onToggle={(value) =>
+                            setStyle((current) => ({
+                              ...current,
+                              [answer.topic]: toggleStyle(
+                                answer,
+                                current[answer.topic] ?? answer.values,
+                                value,
+                              ),
+                            }))
                           }
-                        >
-                          <Chips
-                            large={leads}
-                            options={answer.choices}
-                            selected={changed ?? answer.values}
-                            onToggle={(value) =>
-                              setStyle((current) => ({
-                                ...current,
-                                [answer.topic]: toggleStyle(
-                                  answer,
-                                  current[answer.topic] ?? answer.values,
-                                  value,
-                                ),
-                              }))
-                            }
-                          />
-                          {answer.topic === "food" && (
-                            <p className={`${aside} mt-3`}>
-                              Dietary rules and allergies on your profile hold
-                              for every trip; a trip can add to them.
-                              {brief.allergies.length > 0 &&
-                                ` Allergies I respect: ${brief.allergies.join(", ")}.`}{" "}
-                              <Link href="/profile" className={quiet}>
-                                Open your profile
-                              </Link>
-                            </p>
-                          )}
-                        </Question>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            )}
+                        />
+                        {answer.topic === "food" && (
+                          <p className={`${aside} mt-3`}>
+                            Dietary rules and allergies on your profile hold for
+                            every trip; a trip can add to them.
+                            {brief.allergies.length > 0 &&
+                              ` Allergies I respect: ${brief.allergies.join(", ")}.`}{" "}
+                            <Link href="/profile" className={quiet}>
+                              Open your profile
+                            </Link>
+                          </p>
+                        )}
+                      </Question>
+                    );
+                  })}
+                </Sheet>
+              ))}
+            </div>
+          )}
 
-            {step === 4 && (
-              <>
-                {/* One letter about the trip: where, when and who lead it, the rest follows. */}
-                <div className={`${panel} px-5 sm:px-8`}>
-                  {brief.review.map((part, index) => (
+          {step === 4 && (
+            <>
+              {/* Where, when and what is decided stand in the papers above. */}
+              <div className={`${panel} px-[30px] py-1.5 max-[701px]:px-4`}>
+                {brief.review
+                  .filter((part) => part.step >= 3)
+                  .map((part) => (
                     <section
                       key={part.step}
                       className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 border-t border-ink/12 py-6 first:border-t-0 sm:py-7"
                     >
-                      <h2 className={`${eyebrow} self-center`}>{part.title}</h2>
+                      <h2 className={`${partHeading} self-center`}>
+                        {part.title}
+                      </h2>
                       <button
                         type="button"
-                        className={quiet}
+                        className={`${quiet} justify-end self-center`}
                         onClick={() => go(part.step - 1)}
                       >
                         Edit<span className="sr-only"> {part.title}</span>
                       </button>
-                      <ul
-                        className={`col-span-2 mt-1.5 space-y-1.5 [overflow-wrap:anywhere] ${index === 0 ? "text-[17px]" : "text-[15px]"}`}
-                      >
+                      <ul className="col-span-2 mt-1.5 space-y-1.5 text-[15px] [overflow-wrap:anywhere]">
                         {part.lines.map((line, at) => (
                           <li key={line} className={lineClass(part.step, at)}>
                             {line}
@@ -598,120 +667,119 @@ export function BriefSteps({
                       </ul>
                     </section>
                   ))}
-                </div>
+              </div>
 
-                <div className="mt-10">
-                  <label htmlFor="brief-said" className={legend}>
-                    Anything else I should know?
-                  </label>
-                  <p className={aside}>
-                    I show you how I understood it before I use any of it.
-                  </p>
-                  <textarea
-                    id="brief-said"
-                    rows={3}
-                    maxLength={600}
-                    value={said}
-                    onChange={(event) => setSaid(event.target.value)}
-                    className={`${field} mt-3 block w-full text-[15px]`}
-                  />
-                  <button
-                    type="button"
-                    className={`${buttonSecond} mt-3`}
-                    disabled={busy || said.trim() === (brief.said?.text ?? "")}
-                    onClick={save}
-                  >
-                    Show me how you understood it
-                  </button>
+              <div className="mt-10">
+                <label htmlFor="brief-said" className={partHeading}>
+                  Anything else I should know?
+                </label>
+                <p className={aside}>
+                  I show you how I understood it before I use any of it.
+                </p>
+                <textarea
+                  id="brief-said"
+                  rows={3}
+                  maxLength={600}
+                  value={said}
+                  onChange={(event) => setSaid(event.target.value)}
+                  className={`${field} mt-3 block w-full text-[15px]`}
+                />
+                <button
+                  type="button"
+                  className={`${buttonSecond} mt-3`}
+                  disabled={busy || said.trim() === (brief.said?.text ?? "")}
+                  onClick={save}
+                >
+                  Show me how you understood it
+                </button>
 
-                  {brief.said && (
-                    <div data-qa="brief-said" className="mt-5 space-y-4">
-                      {brief.said.understood.length > 0 && (
-                        <div>
-                          <p className={eyebrow}>How I understood it</p>
-                          <ul className="mt-2 space-y-2">
-                            {brief.said.understood.map((item) => (
-                              <li
-                                key={`${item.topic}-${item.value}`}
-                                className={`${sheet} flex flex-wrap items-center justify-between gap-x-4 gap-y-1`}
-                              >
-                                <span className="text-[15px]">
-                                  {item.name}: {item.label}
+                {brief.said && (
+                  <div data-qa="brief-said" className="mt-5 space-y-4">
+                    {brief.said.understood.length > 0 && (
+                      <div>
+                        <p className={eyebrow}>How I understood it</p>
+                        <ul className="mt-2 space-y-2">
+                          {brief.said.understood.map((item) => (
+                            <li
+                              key={`${item.topic}-${item.value}`}
+                              className={`${sheet} flex flex-wrap items-center justify-between gap-x-4 gap-y-1`}
+                            >
+                              <span className="text-[15px]">
+                                {item.name}: {item.label}
+                              </span>
+                              {item.inUse ? (
+                                <span className="font-sans text-[13px] text-muted">
+                                  In use for this trip
                                 </span>
-                                {item.inUse ? (
-                                  <span className="font-sans text-[13px] text-muted">
-                                    In use for this trip
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={quiet}
+                                  disabled={busy}
+                                  onClick={() => {
+                                    const answer = brief.style.find(
+                                      (entry) => entry.topic === item.topic,
+                                    );
+                                    if (!answer) return;
+                                    send({
+                                      style: {
+                                        [item.topic]: toggleStyle(
+                                          answer,
+                                          answer.values,
+                                          item.value,
+                                        ),
+                                      },
+                                    });
+                                  }}
+                                >
+                                  Use this
+                                  <span className="sr-only">
+                                    {" "}
+                                    for {item.name}: {item.label}
                                   </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className={quiet}
-                                    disabled={busy}
-                                    onClick={() => {
-                                      const answer = brief.style.find(
-                                        (entry) => entry.topic === item.topic,
-                                      );
-                                      if (!answer) return;
-                                      send({
-                                        style: {
-                                          [item.topic]: toggleStyle(
-                                            answer,
-                                            answer.values,
-                                            item.value,
-                                          ),
-                                        },
-                                      });
-                                    }}
-                                  >
-                                    Use this
-                                    <span className="sr-only">
-                                      {" "}
-                                      for {item.name}: {item.label}
-                                    </span>
-                                  </button>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {brief.said.unused.length > 0 && (
-                        <div>
-                          <p className={eyebrow}>Kept as you said it</p>
-                          <p className={aside}>
-                            I could not turn this into an answer, so it does not
-                            affect suggestions yet.
-                          </p>
-                          <ul className="mt-2 space-y-1 text-[15px]">
-                            {brief.said.unused.map((sentence) => (
-                              <li key={sentence}>“{sentence}”</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {brief.said.allergies.length > 0 && (
-                        <p className="text-[15px]">
-                          An allergy holds for every trip, so it belongs on your
-                          profile: {brief.said.allergies.join(", ")}.{" "}
-                          <Link href="/profile" className={quiet}>
-                            Add it to your profile
-                          </Link>
+                                </button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {brief.said.unused.length > 0 && (
+                      <div>
+                        <p className={eyebrow}>Kept as you said it</p>
+                        <p className={aside}>
+                          I could not turn this into an answer, so it does not
+                          affect suggestions yet.
                         </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
+                        <ul className="mt-2 space-y-1 text-[15px]">
+                          {brief.said.unused.map((sentence) => (
+                            <li key={sentence}>“{sentence}”</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {brief.said.allergies.length > 0 && (
+                      <p className="text-[15px]">
+                        An allergy holds for every trip, so it belongs on your
+                        profile: {brief.said.allergies.join(", ")}.{" "}
+                        <Link href="/profile" className={quiet}>
+                          Add it to your profile
+                        </Link>
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Below lg the step's main action stays at the foot of the screen;
             there the wrapper steps aside so the bar can stick in the long column. */}
-        <div className="max-lg:contents lg:mt-8 lg:flex lg:max-w-[640px] lg:items-end lg:justify-between lg:gap-x-5">
+        <div className="max-lg:contents lg:col-start-1 lg:mt-8 lg:flex lg:max-w-[700px] lg:items-end lg:justify-between lg:gap-x-5 lg:self-start">
           <div
             data-foot-bar
-            className="sticky bottom-0 z-10 -mx-5 mt-8 border-t border-ink/12 bg-paper px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-10 md:px-10 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 [@media(height<30rem)]:static"
+            className="sticky bottom-0 z-10 -mx-5 mt-8 border-t border-ink/12 bg-page px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-10 md:px-10 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 [@media(height<30rem)]:static"
           >
             <p
               role="status"
@@ -756,12 +824,9 @@ export function BriefSteps({
           </button>
         </div>
       </div>
-
-      <div className="hidden lg:block">
-        <div className="sticky top-8">
-          <TripKeepsake tripId={brief.tripId} facts={facts} />
-        </div>
+      <div className="mt-[34px]">
+        <PhotoLine photo={photo.photo} />
       </div>
-    </div>
+    </>
   );
 }

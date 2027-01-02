@@ -10,14 +10,20 @@ export function TicketStub({
   title,
   note,
   reservation = false,
+  small = false,
 }: {
   time: string;
   title: string;
   note?: string;
   reservation?: boolean;
+  /** Among a day's places. */
+  small?: boolean;
 }) {
   return (
-    <div data-qa="ticket-stub" className={styles.ticket}>
+    <div
+      data-qa="ticket-stub"
+      className={`${styles.ticket} ${small ? styles.ticketSmall : ""}`}
+    >
       <div
         className={`${styles.torn} ${reservation ? "[--stock:var(--color-plum)]" : ""}`}
       >
