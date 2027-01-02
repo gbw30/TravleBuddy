@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMemoryClient } from "@/features/memory/fake-memory-client";
+import type { PlaceDto } from "@/features/places/contracts";
+import { noHistory, noTaste, proposeCards } from "@/features/recommendations";
 import {
   computed,
   fillAll,
@@ -67,6 +69,7 @@ const names: Record<string, string> = {
 };
 const osm = {
   origin: "OSM",
+  kind: "temple",
   originRef: "node/123",
   openingHours: "Mo-Su 06:00-17:00",
   serves: [] as string[],
@@ -458,12 +461,12 @@ describe("an answer on the reason", () => {
       "p1",
     );
     for (const line of [
-      "From 22 December 2026, 12:00 UTC, its card said:",
-      `"${fillAll(reason)}"`,
+      "From 22 December 2026, 12:00 UTC, its card said, among other things:",
+      `"${fillAll([reason[0], reason[2]])}"`,
       '- "morning": worked out by TravleBuddy from your plan',
       '- "Tokyo": worked out by TravleBuddy from your plan',
-      '- "vegetarian": from your profile, which holds what you told TravleBuddy and what it learned from your trips',
-      '- "vegan": from the place\'s listing, tag diet:*, fetched 1 November 2026, 08:00 UTC',
+      "- A food or allergy rule of yours played a part: from your profile, which holds what you told TravleBuddy and what it learned from your trips. This email does not say which rule. You can see your rules when you are signed in.",
+      "- What the card said of the place's food: from the place's listing, tag diet:*, fetched 1 November 2026, 08:00 UTC",
       '- "Its listed hours cover the whole visit.": worked out by TravleBuddy from the opening hours in the place\'s listing, tag opening_hours',
       "Source: OpenStreetMap",
     ]) {
@@ -477,7 +480,152 @@ describe("an answer on the reason", () => {
     ]);
     ask({ about: "reason" });
     const text = await list();
+    expect(text).toContain('- "morning": worked out');
+    expect(text).toContain(
+      `its card said, among other things, in these or similar words:\n"${fillAll([reason[0], reason[2]])}"`,
+    );
     expect(text).not.toMatch(/vegetarian|vegan|secret/);
+  });
+
+  describe("never names a food or allergy rule (TB-TRU-09)", () => {
+    const SECRET = /vegan|vegetarian|halal|peanut|shellfish/i;
+    const answer = async (...wordings: object[]) => {
+      rows.traceRequests.length = 0;
+      state.readCardWordings.mockResolvedValue(wordings);
+      ask({ about: "reason" });
+      const text = await list();
+      expect(text).toContain("You asked where the reason");
+      return text;
+    };
+    const eatery = (over: Partial<PlaceDto>): PlaceDto => ({
+      id: "p1",
+      origin: "OSM",
+      name: "Sometaro",
+      kind: "restaurant",
+      cityKey: "tokyo|japan",
+      latitude: 35.71,
+      longitude: 139.79,
+      address: null,
+      openingHours: null,
+      notable: false,
+      serves: [],
+      servesNot: [],
+      originRef: "node/1",
+      tags: {},
+      lastEditedAt: null,
+      fetchedAt: null,
+      hoursDoubt: null,
+      ...over,
+    });
+    const limits = [
+      { food: ["vegan"] },
+      { food: ["vegetarian", "halal"] },
+      { allergies: ["peanut"] },
+      { food: ["vegan"], allergies: ["peanut", "shellfish"] },
+    ];
+    const places = (["OSM", "SAMPLE"] as const).flatMap((origin) => [
+      eatery({ id: `${origin}-silent`, name: `${origin} one`, origin }),
+      eatery({
+        id: `${origin}-yes`,
+        name: `${origin} two`,
+        origin,
+        serves: ["vegan", "vegetarian", "halal"],
+        tags: { "diet:vegan": "yes", "diet:halal": "only" },
+      }),
+    ]);
+
+    it("whatever the card of a suggestion said about it", async () => {
+      const templates = new Set<string>();
+      for (const limit of limits) {
+        const { sentences } = proposeCards({
+          slot: {
+            id: "d2-lunch",
+            kind: "lunch",
+            date: "2027-05-11",
+            start: "12:30",
+          },
+          cityName: "Tokyo",
+          from: null,
+          candidates: places,
+          taken: [],
+          kindsInDay: [],
+          history: noHistory,
+          taste: { ...noTaste, ...limit } as typeof noTaste,
+        });
+        for (const made of Object.values(sentences)) {
+          templates.add(made[1].template);
+          expect(fillAll(made)).toMatch(SECRET);
+          const text = await answer(
+            wording({ shown: fillAll(made), sentences: made }),
+          );
+          expect(text).not.toMatch(SECRET);
+          expect(text).toContain(
+            "A food or allergy rule of yours played a part",
+          );
+          // The rest of the reason is still told.
+          expect(text).toContain('"It fits your lunch in Tokyo.');
+        }
+      }
+      expect([...templates].sort()).toEqual([
+        "allergy-only",
+        "diet-allergy-confirmed-listing",
+        "diet-allergy-confirmed-sample",
+        "diet-allergy-unconfirmed",
+        "diet-confirmed-listing",
+        "diet-confirmed-sample",
+        "diet-unconfirmed",
+      ]);
+    });
+
+    it("nor in a sentence it does not know, in reworded text, a tag or a ref", async () => {
+      const unknown = sentence("new-one", "You avoid {thing}.", [
+        fromTraveller("thing", "peanut", "profile:peanut"),
+      ]);
+      const tagged = fixedSentence("diet-new", "It has {x}.", [
+        fromPlace("x", "vegan", place, "diet:vegan"),
+      ]);
+      for (const one of [
+        wording({ shown: fillAll([unknown]), sentences: [unknown] }),
+        wording({ shown: fillAll([tagged]), sentences: [tagged] }),
+        wording({
+          shown: "Good for your peanut allergy.",
+          sentences: [reason[0]],
+        }),
+        wording({ shown: "Good for vegans.", sentences: reason }),
+      ])
+        expect(await answer(one)).not.toMatch(SECRET);
+      expect(
+        await answer(
+          wording({ shown: fillAll([unknown]), sentences: [unknown] }),
+        ),
+      ).toContain("- Something else it said is left out of this email.");
+    });
+
+    it("nor by the title of the trip a taste is remembered from", async () => {
+      const recalled = sentence(
+        "interest-recalled",
+        "I remember from your trip “{trip}” that you like {interest}.",
+        [
+          fromTraveller("trip", "Our halal week", "profile:e1"),
+          fromTraveller("interest", "museums", "profile:e1"),
+        ],
+      );
+      const text = await answer(
+        wording({ shown: fillAll([recalled]), sentences: [recalled] }),
+      );
+      expect(text).not.toMatch(SECRET);
+      expect(text).toContain(
+        "“(its title is left out here)” that you like museums.",
+      );
+      expect(text).toContain('- "museums": from your profile');
+    });
+
+    it("quotes only the sentences on who chose a place that it knows", async () => {
+      const made = [sentence("chosen-for-your-rule", "Chosen: it is vegan.")];
+      expect(
+        await answer(wording({ shown: fillAll(made), sentences: made })),
+      ).not.toMatch(SECRET);
+    });
   });
 
   it("adds the newest suggestion when the newest words only say who chose the place", async () => {
@@ -498,7 +646,7 @@ describe("an answer on the reason", () => {
     ask({ about: "reason" });
     const text = await list();
     expect(text).toContain('"I suggested this for day 2."');
-    expect(text).toContain(`"${fillAll(reason)}"`);
+    expect(text).toContain(`"${fillAll([reason[0], reason[2]])}"`);
     expect(text).not.toContain("Older.");
   });
 
@@ -512,18 +660,25 @@ describe("an answer on the reason", () => {
   };
 
   it("names every origin of a fact that rests on several", async () => {
+    const origins =
+      "from your profile, which holds what you told TravleBuddy and what it learned from your trips, and from your answers for this trip";
+    const refs = "profile:e1,profile:e2,trip-taste:food";
     expect(
       await linesFor(
-        sentence("x", "You eat {rules} food.", [
-          fromTraveller(
-            "rules",
-            "vegan and halal",
-            "profile:e1,profile:e2,trip-taste:food",
-          ),
+        sentence("interest-said", "You said you like {interest}.", [
+          fromTraveller("interest", "museums", refs),
+        ]),
+      ),
+    ).toContain(`- "museums": ${origins}`);
+    rows.traceRequests.length = 0;
+    expect(
+      await linesFor(
+        fixedSentence("diet-unconfirmed", "You eat {rules} food.", [
+          fromTraveller("rules", "vegan and halal", refs),
         ]),
       ),
     ).toContain(
-      '- "vegan and halal": from your profile, which holds what you told TravleBuddy and what it learned from your trips, and from your answers for this trip',
+      `- A food or allergy rule of yours played a part: ${origins}. This email does not say which rule. You can see your rules when you are signed in.`,
     );
   });
 
@@ -546,8 +701,8 @@ describe("an answer on the reason", () => {
   it("says a sample place's facts come from the sample data, not from a listing", async () => {
     state.readPlaceTrace.mockResolvedValue({ ...osm, origin: "SAMPLE" });
     const lines = await linesFor(
-      sentence("x", "Known: {known}.", [
-        fromPlace("known", "old", { id: "p1", fetchedAt: null }, null),
+      sentence("less-touristy", "Known: {notability}.", [
+        fromPlace("notability", "old", { id: "p1", fetchedAt: null }, null),
       ]),
       fixedSentence("hours-listed", "Its listed hours cover the whole visit."),
     );
@@ -564,7 +719,9 @@ describe("an answer on the reason", () => {
         wording(),
       ]);
       ask({ about: "reason" });
-      expect(await list()).toContain(`"${fillAll(reason)}"`);
+      const text = await list();
+      expect(text).toContain('its card said:\n"You chose this for day 2."');
+      expect(text).toContain(`"${fillAll([reason[0], reason[2]])}"`);
     }
   });
 
@@ -592,6 +749,24 @@ describe("an answer on the reason", () => {
     ).toContain(
       "- What it says about you: from what you said when you asked for other places",
     );
+  });
+
+  it("says of a place to eat that its card can show more than was kept", async () => {
+    const chosen = [
+      fixedSentence("chosen-agent", "I chose this for day {day}.", [
+        computed("day", "2", "plan-day", {}),
+      ]),
+    ];
+    const more =
+      "On a place to eat, the card also says what is known about your food and allergy rules, if you gave any. This email does not repeat that.";
+    state.readPlaceTrace.mockResolvedValue({ ...osm, kind: "restaurant" });
+    expect(await linesFor(...chosen)).toContain(more);
+    // Where a rule is spoken of already, once is enough.
+    rows.traceRequests.length = 0;
+    expect(await linesFor(...reason)).not.toContain(more);
+    state.readPlaceTrace.mockResolvedValue(osm);
+    rows.traceRequests.length = 0;
+    expect(await linesFor(...chosen)).not.toContain(more);
   });
 
   it("says the card can show other words now", async () => {

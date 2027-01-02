@@ -12,4 +12,6 @@ The site can't send email, so **nothing tells you that a request came in**. Look
 3. **Close it:** `npm run trace:requests -- answered <id>`, with the same `DB_TARGET`.
 4. **Clean the mailbox.** Closing a request also deletes those answered more than 90 days ago. Delete your sent answers and their replies of that age too. Go by their age, not only by the list that is printed: a request that was deleted with its trip or account is not on it, and its answer stays in your mailbox until you delete it here.
 
+The prepared answer never says which food or allergy rule a traveller has, only that one played a part (TB-TRU-09). It leaves out the titles of other trips, and repeats the names of places, which can name a kind of food. Don't add it by hand, and don't answer a follow-up question about it by email: the traveller sees their rules when signed in.
+
 Send the answer only to the address printed with the request. If the note asks for the traveller's own data, answer it as a request for personal data, never as the wrong form.

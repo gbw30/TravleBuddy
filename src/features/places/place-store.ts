@@ -425,6 +425,7 @@ export async function getPlaces(
 /** Where a place's facts came from, as far as it was kept. Never shown on a screen (TB-TRU-07). */
 export type PlaceTrace = Pick<
   PlaceRow,
+  | "kind"
   | "origin"
   | "originRef"
   | "openingHours"
@@ -450,6 +451,7 @@ export async function readPlaceTrace(
   });
   return (
     row && {
+      kind: row.kind,
       origin: row.origin,
       originRef: row.originRef,
       openingHours: row.openingHours,

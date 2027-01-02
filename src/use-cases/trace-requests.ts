@@ -16,11 +16,13 @@ import {
   type TraceRequestInput,
 } from "@/features/memory/contracts";
 import { getPlaces, readPlaceTrace, type PlaceTrace } from "@/features/places";
+import type { PlaceKind } from "@/features/places/contracts";
+import { mayEatAt } from "@/features/recommendations/contracts";
 import { getTrip, listTrips } from "@/features/trips";
 import { NEW_TRIP_TITLE } from "@/features/trips/contracts";
 import { accountEmail } from "@/lib/authorization-rules";
 import { db } from "@/lib/db";
-import type { Fact, Sentence } from "@/lib/wording";
+import { fillAll, type Fact, type Sentence } from "@/lib/wording";
 
 // Asking where a fact about a place comes from (TB-TRU-07 to TB-TRU-10). The
 // first half is the form on the Profile page. The second is the command the
@@ -342,12 +344,67 @@ const ABOUT_YOU: Record<string, string> = {
   "less-touristy": "from what you said when you asked for other places",
 };
 
+/**
+ * The sentences an answer may repeat. A card can also say which food or
+ * allergy rule a traveller has: an email never does (TB-TRU-09). So a sentence
+ * is repeated only when it is named here, and a new one is left out until it
+ * is.
+ */
+const REPEATED =
+  /^(chosen(-(agent|suggested|traveller|moved|unknown|days))?|slot-(city|travel)|told(-and-adds|-but-adds)?|(interest|quiet|lively|on-foot)-(said|recalled)|too-far|less-touristy|hours-(listed|sample|open|unknown))$/;
+const aboutFood = ({ template }: Sentence) => /^(diet|allergy)-/.test(template);
+
+/** The sentence without the title of another trip: a traveller can write anything there. */
+const withoutTitle = (made: Sentence): Sentence => ({
+  ...made,
+  facts: made.facts.map((fact) =>
+    fact.gap === "trip"
+      ? { ...fact, value: "(its title is left out here)" }
+      : fact,
+  ),
+});
+
+/** What an answer says of a food or allergy rule: that one counted and where it stands, never which. */
+function foodRuleLines(sentences: Sentence[], sample: boolean): string[] {
+  const facts = sentences.filter(aboutFood).flatMap((made) => made.facts);
+  const origins = (type: Fact["source"]["type"]) => [
+    ...new Set(
+      facts
+        .filter(({ source }) => source.type === type)
+        // Any tag it names would name the rule.
+        .map(({ source }) =>
+          originOf(
+            {
+              gap: "",
+              value: "",
+              source:
+                source.type === "place" ? { ...source, tag: "diet:*" } : source,
+            },
+            sample,
+          ),
+        ),
+    ),
+  ];
+  const yours = origins("traveller");
+  const places = origins("place");
+  return [
+    `- A food or allergy rule of yours played a part${yours.length > 0 ? `: ${yours.join("; ")}` : ""}. This email does not say which rule. You can see your rules when you are signed in.`,
+    ...(places.length > 0
+      ? [`- What the card said of the place's food: ${places.join("; ")}`]
+      : []),
+  ];
+}
+
 /** The words once on the card, and where each fact the traveller could read in them came from. */
 function wordingLines(
   { shown, sentences, createdAt }: CardWording,
   sample: boolean,
 ): string[] {
-  const rests = sentences.flatMap((made: Sentence): [string, string][] => {
+  const repeated = sentences
+    .filter(({ template }) => REPEATED.test(template))
+    .map(withoutTitle);
+  const aside = repeated.length < sentences.length;
+  const rests = repeated.flatMap((made: Sentence): [string, string][] => {
     if (made.facts.length > 0) {
       return made.facts.map((fact) => [fact.value, originOf(fact, sample)]);
     }
@@ -364,16 +421,27 @@ function wordingLines(
     ];
   });
   return [
-    `From ${when(createdAt)}, its card said:`,
-    `"${clean(shown)}"`,
+    // The sentences are quoted, never the words shown: reworded ones could say more.
+    ...(repeated.length > 0
+      ? [
+          `From ${when(createdAt)}, its card said${aside ? ", among other things" : ""}${shown === fillAll(sentences) ? "" : ", in these or similar words"}:`,
+          `"${clean(fillAll(repeated))}"`,
+        ]
+      : [`From ${when(createdAt)}, its card gave a reason:`]),
     ...rests
       .filter(([words]) => shown.includes(words))
       .map(([words, origin]) => `- "${clean(words)}": ${origin}`),
-    ...sentences.flatMap(({ template }) =>
+    ...repeated.flatMap(({ template }) =>
       ABOUT_YOU[template]
         ? [`- What it says about you: ${ABOUT_YOU[template]}`]
         : [],
     ),
+    ...(sentences.some(aboutFood) ? foodRuleLines(sentences, sample) : []),
+    ...(sentences.some(
+      (made) => !REPEATED.test(made.template) && !aboutFood(made),
+    )
+      ? ["- Something else it said is left out of this email."]
+      : []),
     "",
   ];
 }
@@ -384,7 +452,11 @@ function wordingLines(
  * newest that give a reason come with them. What the card shows now can be
  * older words again, or words that are not on record.
  */
-function reasonLines(wordings: CardWording[], sample: boolean): string[] {
+function reasonLines(
+  wordings: CardWording[],
+  place: PlaceTrace | null,
+): string[] {
+  const sample = place?.origin === "SAMPLE";
   const givesReason = ({ sentences }: CardWording) =>
     sentences.some(({ template }) => !/^chosen(-|$)/.test(template));
   const shown = [...new Set([wordings[0], wordings.find(givesReason)])].flatMap(
@@ -395,6 +467,15 @@ function reasonLines(wordings: CardWording[], sample: boolean): string[] {
   }
   return [
     ...shown.flatMap((wording) => wordingLines(wording, sample)),
+    // What a card adds about the rules of today is not kept with its words.
+    ...(place &&
+    mayEatAt(place.kind as PlaceKind) &&
+    !shown.some(({ sentences }) => sentences.some(aboutFood))
+      ? [
+          "On a place to eat, the card also says what is known about your food and allergy rules, if you gave any. This email does not repeat that.",
+          "",
+        ]
+      : []),
     `These are the newest words kept for its card${shown.length > 1 ? ", and the newest that give a reason" : ""}. The card can show others now.`,
     "",
   ];
@@ -425,7 +506,7 @@ function bodyOf(
       return [
         `You asked where the reason on the card of ${name} comes from.`,
         "",
-        ...reasonLines(wordings, place?.origin === "SAMPLE"),
+        ...reasonLines(wordings, place),
         ...source(),
       ];
     case "other":

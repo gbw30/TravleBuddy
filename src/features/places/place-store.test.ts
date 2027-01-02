@@ -599,6 +599,7 @@ describe("the trace of a place", () => {
       }),
     );
     expect(await readPlaceTrace("p1", "user-1")).toEqual({
+      kind: "temple",
       origin: "OSM",
       originRef: "node/1",
       openingHours: "Mo-Su 06:00-17:00",
