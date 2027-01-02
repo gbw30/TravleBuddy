@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import {
   NEW_TRIP_TITLE,
@@ -8,6 +8,7 @@ import {
 
 import { Stamp } from "./day-stamp";
 import { dateRange, dayLabel, nightsBetween } from "./format";
+import { headlineCard } from "./styles";
 import { TicketStub } from "./ticket-stub";
 
 const nightWords = (count: number) =>
@@ -24,6 +25,27 @@ export function tripName(title: string, cities: TripFacts["cities"]): string {
   const names = cities.map(({ city }) => city.name);
   // Worded as a trip started with its cities is named.
   return `Trip to ${new Intl.ListFormat("en-GB").format(names)}`;
+}
+
+/**
+ * The card with the trip's name, lying over the photograph. It is never so
+ * short that what follows runs up into the photograph. With a luggage tag hung
+ * beside it, a narrow window makes it leave the tag room.
+ */
+export function NameCard({
+  hung = false,
+  children,
+}: {
+  hung?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`${headlineCard} -mt-[126px] px-[22px] pt-3.5 pb-[13px] max-[701px]:-mx-2.5 max-[701px]:-mt-[76px] max-[701px]:px-3 max-[701px]:pt-[5px] max-[701px]:pb-[9px] max-[341px]:pb-1.5 flex min-h-[84px] flex-col justify-center min-[701px]:min-h-[100px] ${hung ? "min-[701px]:max-w-[min(700px,calc(100%-240px))]" : "min-[701px]:max-w-[700px]"}`}
+    >
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -54,7 +76,7 @@ export function TripSoFar({
       "when",
       "When",
       facts.startDate
-        ? `${dateRange(facts.startDate, facts.endDate)}${nights !== null ? ` · ${nightWords(nights)}` : ""}`
+        ? `${dateRange(facts.startDate, facts.endDate)}${nights !== null ? `, ${nightWords(nights)}` : ""}`
         : facts.lengthNights
           ? `${nightWords(facts.lengthNights)}${facts.timeOfYear ? ` in ${month(facts.timeOfYear)}` : ""}`
           : null,
@@ -104,11 +126,11 @@ export function TripSoFar({
             ticket.endTime && `arrives ${ticket.endTime}`,
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(", ")}
         />
       ))}
       {facts.cities.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-1 gap-y-3 font-mono text-[11px] font-medium tracking-[0.12em] text-terracotta-deep uppercase">
+        <p className="flex flex-wrap items-center gap-x-1 gap-y-3 font-mono text-[11px] font-medium tracking-[0.12em] text-muted uppercase">
           {facts.cities.map(({ city, nights: stay }, index) => (
             <Fragment key={index}>
               {index > 0 && (
@@ -133,7 +155,7 @@ export function TripSoFar({
               <dt className="w-[70px] shrink-0 text-[13px] text-muted">
                 {label}
               </dt>
-              <dd className={value ? "" : "font-medium text-terracotta-deep"}>
+              <dd className={value ? "" : "font-medium"}>
                 {value ?? "Asking now"}
               </dd>
             </div>

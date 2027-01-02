@@ -160,7 +160,7 @@ describe("TripConversation", () => {
       }),
     );
     expect(html).toContain("The conversation so far (4)");
-    expect(html).toContain("Senso-ji · Ueno Park");
+    expect(html).toContain("Senso-ji, Ueno Park");
     expect(html.indexOf("How packed should the days be?")).toBeLessThan(
       html.indexOf("Relaxed"),
     );
@@ -197,23 +197,21 @@ describe("TripConversation", () => {
       snapshot({ waiting: { ...QUESTIONS.who, step: { at: 3, of: 7 } } }),
     );
     expect(html).toMatch(
-      /<legend[^>]*>[\s\S]*<h2[^>]*>Who is <em>travelling\?<\/em><\/h2>/,
+      /<legend[^>]*>[\s\S]*<h2[^>]*>Who is travelling\?<\/h2>/,
     );
     expect(html).toMatch(
-      /aria-current="step"[^>]*>[\s\S]*?The trip<span[^>]*> · 3 of 7/,
+      /aria-current="step"[^>]*>[\s\S]*?The trip<span[^>]*>, 3 of 7/,
     );
     // The count is the script's: eight trip questions when the nights are asked.
     expect(
       render(
         snapshot({ waiting: { ...QUESTIONS.who, step: { at: 4, of: 8 } } }),
       ),
-    ).toMatch(/The trip<span[^>]*> · 4 of 8/);
+    ).toMatch(/The trip<span[^>]*>, 4 of 8/);
     expect(words(html)).toContain("✓Tickets");
     // What comes after the question sentence is said small, under it.
     const day = render(snapshot({ waiting: QUESTIONS.day_shape }));
-    expect(day).toMatch(
-      /<h2[^>]*>Early starts, or late <em>nights\?<\/em><\/h2>/,
-    );
+    expect(day).toMatch(/<h2[^>]*>Early starts, or late nights\?<\/h2>/);
     expect(day).toMatch(
       /<\/h2><span[^>]*>I move the whole day an hour earlier or later\.<\/span><\/legend>/,
     );
@@ -264,14 +262,14 @@ describe("TripConversation", () => {
       }),
     );
     expect(html).toMatch(
-      /<h2[^>]*>How many nights in each <em>city\?<\/em><\/h2><span[^>]*>Lisbon and Porto share 6 nights\.<\/span>/,
+      /<h2[^>]*>How many nights in each city\?<\/h2><span[^>]*>Lisbon and Porto share 6 nights\.<\/span>/,
     );
     expect(html).toContain('role="slider"');
     expect(html).toContain('aria-label="One night more in Porto"');
     expect(html).toContain(">Confirm</button>");
     expect(html).toContain('name="say"');
     expect(html).toContain("Skip this question");
-    expect(html).toMatch(/The trip<span[^>]*> · 3 of 8/);
+    expect(html).toMatch(/The trip<span[^>]*>, 3 of 8/);
   });
 
   it("shows an archived trip's thread with nothing to answer", () => {

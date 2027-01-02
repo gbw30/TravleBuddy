@@ -196,6 +196,24 @@ describe("keepsake components", () => {
     ).not.toContain("<img");
   });
 
+  it("keeps what a listing does not confirm apart from the next fact", () => {
+    const essentials =
+      "Market · about 9 min on foot · or 5 min by bus · not confirmed: vegan, nut allergy";
+    const html = renderToStaticMarkup(
+      <Postcard place={{ ...place, essentials }} showPhoto={false} />,
+    );
+    expect(html).toContain(
+      "About 9 min on foot, or 5 min by bus. Not confirmed: vegan, nut allergy. Price unknown",
+    );
+  });
+
+  it("says the kind of place to a screen reader, and the rest without dots", () => {
+    const html = renderToStaticMarkup(<Postcard place={place} showPhoto />);
+    expect(html).toMatch(
+      /<span id="[^"]+"[^>]*><span class="sr-only">Okonomiyaki, <\/span>9 min walk\. Price unknown<\/span>/,
+    );
+  });
+
   it("states unknown price and rating", () => {
     expect(priceLabel(null)).toBe("Price unknown");
     expect(priceLabel(2)).toBe("¥¥");
@@ -206,12 +224,12 @@ describe("keepsake components", () => {
   it("ticket stub is marked booked", () => {
     expect(
       renderToStaticMarkup(<TicketStub time="09:00" title="Hotel check-out" />),
-    ).toContain("BOOKED");
+    ).toContain(">Booked<");
   });
 
   it("day stamp has visible and spoken text", () => {
     const html = renderToStaticMarkup(<DayStamp city="Tokyo" day={2} />);
-    expect(html).toContain("TOKYO · DAY 2");
+    expect(html).toContain("TOKYO, DAY 2");
     expect(html).toContain('aria-label="Tokyo, day 2"');
   });
 

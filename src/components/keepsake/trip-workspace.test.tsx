@@ -72,8 +72,24 @@ const show = (initial: PlanSnapshot) =>
       revision={1}
       initial={initial}
       readOnly={false}
+      name={null}
     />,
   );
+
+describe("the trip's name card", () => {
+  it("shows the name and its actions over every planned trip", () => {
+    const html = renderToStaticMarkup(
+      <TripWorkspace
+        tripId="trip-1"
+        revision={1}
+        initial={plan("d1-morning", [])}
+        readOnly={false}
+        name={<h1>Trip to Tokyo</h1>}
+      />,
+    );
+    expect(html).toContain("<h1>Trip to Tokyo</h1>");
+  });
+});
 
 describe("a day named in the conversation", () => {
   const before = plan("d1-morning", [
@@ -83,15 +99,15 @@ describe("a day named in the conversation", () => {
   const named = plan("d2-morning", []);
 
   it("shows the named slot at once, before its cards are read, with nothing of the slot before", () => {
-    expect(show(before)).toMatch(/>Day 1<\/span> · Morning/);
+    expect(show(before)).toContain("Day 1, Monday 10 May, from 09:30");
     expect(show(before)).toContain('aria-label="Pick Tokyo National Museum"');
 
     const next = onNewPage("d1-morning", "d2-morning", named, "d1-morning");
     // The page's plan for the new slot is shown, and its cards are read.
     expect(next).toEqual({ show: named, read: "d2-morning" });
     const html = show(next.show!);
-    expect(html).toMatch(/>Day 2<\/span> · Morning/);
-    expect(html).not.toMatch(/>Day 1<\/span> · Morning/);
+    expect(html).toContain("Day 2, Tuesday 11 May, from 09:30");
+    expect(html).not.toContain("Day 1, Monday 10 May");
     expect(html).not.toContain("Pick Tokyo National Museum");
     expect(html).not.toContain("Pick Mori Art Museum");
   });
@@ -220,11 +236,45 @@ describe("what the plan still needs, while the conversation asks", () => {
           initial={blocked}
           readOnly={false}
           asking={asking}
+          name={null}
         />,
       );
     expect(render(true)).not.toContain("Before I can lay out the days");
     expect(render(false)).toContain(
       "Before I can lay out the days, I need to know how many nights you spend in each city",
     );
+  });
+});
+
+describe("the papers on the trip page", () => {
+  const offered = plan("d2-morning", [card("p1", "Mori Art Museum")]);
+
+  it("postmarks a suggested card with its city and day", () => {
+    const html = show(offered);
+    expect(html).toMatch(/Tokyo<\/span><b[^>]*>11 May<\/b>/);
+  });
+
+  it("credits the photograph above, also while the plan is blocked", () => {
+    const credited = (initial: PlanSnapshot) =>
+      renderToStaticMarkup(
+        <TripWorkspace
+          tripId="trip-1"
+          revision={1}
+          initial={initial}
+          readOnly
+          name={null}
+          photo="journey-wing"
+        />,
+      );
+    expect(credited(offered)).toMatch(
+      /estimates\..*Photo: <a[^>]*>PierreSelim/,
+    );
+    expect(
+      credited({
+        ...offered,
+        view: { ...view, blockers: ["nights"], days: [] },
+        proposal: null,
+      }),
+    ).toMatch(/Photo: <a[^>]*>PierreSelim/);
   });
 });

@@ -16,7 +16,7 @@ import {
 import { MoveMenu } from "./move-menu";
 import { PlaceArt } from "./place-art";
 import { chip, eyebrow, field, quiet } from "./styles";
-import type { CardPlace } from "./types";
+import { placeKind, type CardPlace } from "./types";
 
 type ShelfProps = {
   /** Oldest saved first, as the plan keeps them. Shown latest first. */
@@ -233,16 +233,21 @@ export function ShelfView({
                     <PlaceArt
                       place={place}
                       showPhoto={showPhoto}
+                      kindBeside
                       className="aspect-square"
                     />
                     <div className="min-w-0 space-y-1.5 py-1 pr-2">
                       <button
                         type="button"
                         onClick={() => onLook(place.id)}
-                        className="block text-left font-serif text-[19px] leading-tight underline decoration-ink/25 underline-offset-4 [overflow-wrap:anywhere]"
+                        className="block text-left font-serif text-[19px] leading-tight underline pointer-coarse:min-h-11 decoration-ink/25 underline-offset-4 [overflow-wrap:anywhere]"
                       >
                         {place.name}
                       </button>
+                      {/* A thumbnail's stamp has no room for the word. */}
+                      <p className="font-sans text-[13px] text-muted">
+                        {placeKind(place)}
+                      </p>
                       <MoveMenu
                         label={`Place ${place.name} in…`}
                         placeholder="Place in…"

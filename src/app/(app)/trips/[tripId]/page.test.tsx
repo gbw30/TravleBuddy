@@ -1,9 +1,12 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   loadPlan: vi.fn(),
   loadConversation: vi.fn(),
   planningMode: "QUICK",
+  cities: [] as object[],
+  archived: false,
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -18,7 +21,7 @@ vi.mock("@/features/trips", () => ({
     id: "trip-1",
     revision: 1,
     title: "Kyoto",
-    archived: false,
+    archived: mocks.archived,
     state: "planning",
     planningMode: mocks.planningMode,
     startDate: null,
@@ -26,11 +29,14 @@ vi.mock("@/features/trips", () => ({
     clashes: [],
     commitments: [],
     facts: {
-      cities: [],
+      cities: mocks.cities,
       startDate: null,
       endDate: null,
       lengthNights: null,
       timeOfYear: null,
+      adults: null,
+      budgetAmount: null,
+      purpose: null,
     },
   }),
 }));
@@ -81,5 +87,40 @@ describe("the trip page", () => {
     });
     await open();
     expect(mocks.loadConversation).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the top of the trip page", () => {
+  const page = async (city?: string) => {
+    mocks.planningMode = "QUICK";
+    mocks.archived = true;
+    mocks.cities = city
+      ? [{ city: { name: city, timeZone: "Europe/Ljubljana" }, nights: null }]
+      : [];
+    mocks.loadPlan.mockReset();
+    mocks.loadPlan.mockResolvedValue(null);
+    return renderToStaticMarkup(
+      await TripPage({
+        params: Promise.resolve({ tripId: "trip-1" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+  };
+
+  it("names the trip over a credited photograph, its facts in words", async () => {
+    const html = await page();
+    expect(html).toContain('data-qa="trip-photo"');
+    expect(html).toContain(">Archived, dates to be set</p>");
+    expect(html).toContain("This trip is archived.");
+    expect(html).toMatch(/Photo: <a href="https:\/\/commons/);
+    // No city, no tag.
+    expect(html).not.toContain('data-qa="luggage-tag"');
+  });
+
+  it("hangs the city on a tag only where the photograph is not of it", async () => {
+    expect(await page("Ljubljana")).toMatch(
+      /data-qa="luggage-tag".*>Ljubljana<\/p><\/div>/,
+    );
+    expect(await page("Tokyo")).not.toContain('data-qa="luggage-tag"');
   });
 });

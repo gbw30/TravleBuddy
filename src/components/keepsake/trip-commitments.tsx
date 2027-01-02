@@ -19,7 +19,7 @@ import {
 } from "@/features/trips/contracts";
 import { changeTrip } from "@/lib/trip-api";
 
-import { dayLabel } from "./format";
+import { longDayLabel } from "./format";
 import { StayAddress } from "./stay-address";
 import {
   button,
@@ -29,7 +29,7 @@ import {
   fieldLabel,
   quiet,
 } from "./styles";
-import { TicketStub } from "./ticket-stub";
+import { inWords, TicketStub } from "./ticket-stub";
 import { WindowRow } from "./window-row";
 
 const kindWord: Record<CommitmentKind, string> = {
@@ -184,7 +184,7 @@ function CommitmentForm({
       {shape !== "ANY" && (
         <label className={fieldLabel}>
           {shape === "" || shape === "BETWEEN"
-            ? `${shape === "" ? "Starts at" : "From"} · ${shape === "" ? "optional" : "required"}`
+            ? `${shape === "" ? "Starts at" : "From"} (${shape === "" ? "optional" : "required"})`
             : shape === "AFTER"
               ? "From"
               : "By"}
@@ -201,7 +201,7 @@ function CommitmentForm({
         shape === "BETWEEN" ||
         (kind === "STAY" && shape === "AFTER")) && (
         <label className={fieldLabel}>
-          {shape === "BETWEEN" ? "To" : "Ends at · optional"}
+          {shape === "BETWEEN" ? "To" : "Ends at (optional)"}
           <input
             name="endTime"
             type="time"
@@ -213,7 +213,7 @@ function CommitmentForm({
       )}
       {(shape === "" || (kind === "STAY" && shape === "AFTER")) && (
         <label className={fieldLabel}>
-          Ends on another day · optional
+          Ends on another day (optional)
           <input
             name="endDate"
             type="date"
@@ -223,7 +223,7 @@ function CommitmentForm({
         </label>
       )}
       <label className={fieldLabel}>
-        Booking reference · optional
+        Booking reference (optional)
         <input
           name="reference"
           maxLength={80}
@@ -232,7 +232,7 @@ function CommitmentForm({
         />
       </label>
       <label className={`${fieldLabel} sm:col-span-2`}>
-        Note · optional
+        Note (optional)
         <input
           name="note"
           maxLength={500}
@@ -294,7 +294,10 @@ export function TripCommitments({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const titleOf = (id: string) =>
-    commitments.find((commitment) => commitment.id === id)?.title ?? "another";
+    inWords(
+      commitments.find((commitment) => commitment.id === id)?.title ??
+        "another",
+    );
 
   async function send(
     method: "POST" | "PATCH" | "DELETE",
@@ -338,7 +341,7 @@ export function TripCommitments({
           you will not miss, and I will plan around it.
         </p>
       )}
-      <ul className="mt-2 space-y-3">
+      <ul className="mt-2 space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-5 lg:space-y-0">
         {commitments.map((c) => {
           const against = clashes
             .filter((clash) => clash.first === c.id || clash.second === c.id)
@@ -346,21 +349,22 @@ export function TripCommitments({
               titleOf(clash.first === c.id ? clash.second : clash.first),
             );
           const note = [
-            c.date ? dayLabel(c.date) : "Date to be set",
-            kindWord[c.kind],
+            // A ticket's own title says what it is; anything else says its kind.
+            !/^(Flight|Train|Bus|Ferry)\b/.test(c.title) && kindWord[c.kind],
+            c.date ? longDayLabel(c.date, true) : "Date to be set",
             // A ticket's end is its arrival, perhaps on another day.
             c.endTime &&
-              `${c.kind === "TRANSPORT" ? "arrives" : c.kind === "STAY" ? "check out by" : "until"} ${c.endDate && c.endDate !== c.date ? `${dayLabel(c.endDate).slice(0, -5)} ` : ""}${c.endTime}`,
+              `${c.kind === "TRANSPORT" ? "arrives" : c.kind === "STAY" ? "check out by" : "until"} ${c.endDate && c.endDate !== c.date ? `${longDayLabel(c.endDate)} ` : ""}${c.endTime}`,
             c.reference,
           ]
             .filter(Boolean)
-            .join(" · ");
+            .join(", ");
 
           if (editing === c.id) {
             return (
               <li key={c.id} className="rounded-sheet bg-card p-4 shadow-sheet">
                 <p className="font-sans text-[13px] font-medium">
-                  Change “{c.title}”
+                  Change “{inWords(c.title)}”
                 </p>
                 <CommitmentForm
                   commitment={c}
@@ -387,18 +391,23 @@ export function TripCommitments({
                     window.shape === "ANY" ? "any" : (window.from ?? window.to!)
                   }
                   title={words.title}
-                  note={[note, words.note].filter(Boolean).join(" · ")}
+                  note={[note, words.note].filter(Boolean).join(", ")}
                   window={window}
                 />
               ) : c.startTime ? (
-                <TicketStub time={c.startTime} title={c.title} note={note} />
+                <TicketStub
+                  time={c.startTime}
+                  title={c.title}
+                  note={note}
+                  reservation={c.kind === "RESERVATION"}
+                />
               ) : (
                 <div className="rounded-photo border-[1.5px] border-dashed border-ink/25 px-4 py-3 text-[15px]">
                   <span className="block [overflow-wrap:anywhere]">
-                    {c.title}
+                    {inWords(c.title)}
                   </span>
                   <span className="block font-sans text-[13px] text-muted">
-                    {note} · no time yet, I will fit it in first
+                    {note}, no time yet, I will fit it in first
                   </span>
                 </div>
               )}
@@ -443,7 +452,7 @@ export function TripCommitments({
         })}
       </ul>
       {!readOnly && (
-        <details className="mt-4">
+        <details className="mt-4 lg:max-w-[640px]">
           <summary
             className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
           >

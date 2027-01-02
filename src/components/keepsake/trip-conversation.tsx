@@ -49,7 +49,7 @@ function Line({ message }: { message: ConversationMessage }) {
       {body.text}
       {body.kind === "proposal" && body.placeNames.length > 0 && (
         <span className="mt-0.5 block font-sans text-[13px] text-muted not-italic">
-          {body.placeNames.join(" · ")}
+          {body.placeNames.join(", ")}
         </span>
       )}
     </li>
@@ -69,8 +69,8 @@ function Said({ children }: { children: ReactNode }) {
 }
 
 /**
- * A question as the page's headline (1B): its question sentence large, with
- * one word picked out, and what comes before or after it small.
+ * A question as the page's headline (1B): its question sentence large, and
+ * what comes before or after it small.
  */
 export function splitPrompt(prompt: string) {
   const sentences = (
@@ -206,7 +206,6 @@ export function TripConversation({
 
   const { current, count } = stepOf(waiting);
   const prompt = waiting && splitPrompt(waiting.prompt);
-  const space = prompt?.head.lastIndexOf(" ") ?? -1;
   // "Or" only when there is something above to tap instead.
   const tappable =
     waiting !== null &&
@@ -239,13 +238,20 @@ export function TripConversation({
     <section
       data-qa="trip-conversation"
       aria-label="The conversation"
-      className="max-w-[700px] space-y-5 md:space-y-6"
+      className={`max-w-[700px] md:space-y-6 ${done ? "space-y-2" : "space-y-5"}`}
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-        {/* A narrow phone has no room for the avatar beside the steps. */}
+      {/* With nothing left to ask, the thread and the limited-mode line
+          stand beside the mark. A phone has no room for it. */}
+      <div
+        className={
+          done
+            ? "grid min-h-11 grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-3.5 max-[701px]:block"
+            : "flex flex-wrap items-center gap-x-4 gap-y-2.5"
+        }
+      >
         <span
           aria-hidden
-          className={`${avatar} ${stepsShown ? "max-sm:hidden" : ""}`}
+          className={`${avatar} max-[701px]:hidden ${done ? "row-span-2" : ""}`}
         >
           tb
         </span>
@@ -259,7 +265,7 @@ export function TripConversation({
                 <span key={step}>
                   {step}
                   {count && (
-                    <span className="max-[379px]:sr-only"> · {count}</span>
+                    <span className="max-[379px]:sr-only">, {count}</span>
                   )}
                 </span>
               ) : (
@@ -272,7 +278,7 @@ export function TripConversation({
           />
         )}
         {messages.length > 0 && (
-          <details className={done ? "open:basis-full" : "basis-full"}>
+          <details className={done ? "open:col-span-2" : "basis-full"}>
             <summary
               className={`${quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
             >
@@ -332,8 +338,7 @@ export function TripConversation({
                   </span>
                 )}
                 <h2 className={`${sectionTitle} [overflow-wrap:anywhere]`}>
-                  {prompt.head.slice(0, space + 1)}
-                  <em>{prompt.head.slice(space + 1)}</em>
+                  {prompt.head}
                 </h2>
                 {prompt.after && (
                   <span className="mt-3 block max-w-[52ch] font-sans text-[15px] text-muted">
@@ -469,7 +474,7 @@ export function TripConversation({
                   autoComplete="off"
                   disabled={busy}
                   placeholder={typeWords}
-                  className="w-full rounded-control bg-transparent px-1 py-1 font-serif text-[19px] text-ink italic transition-shadow duration-150 ease-settle placeholder:text-desk-muted focus-visible:shadow-[0_0_0_2px_var(--color-terracotta)] focus-visible:outline-none"
+                  className="w-full rounded-control bg-transparent px-1 py-1 font-serif text-[19px] text-ink italic transition-shadow duration-150 ease-settle placeholder:text-page-muted focus-visible:shadow-[0_0_0_2px_var(--color-terracotta)] focus-visible:outline-none"
                 />
               </label>
               <button

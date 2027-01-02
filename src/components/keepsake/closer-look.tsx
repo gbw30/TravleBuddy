@@ -6,7 +6,7 @@ import { PhotoCredit } from "./photo-credit";
 import { PlaceArt } from "./place-art";
 import { priceLabel, ratingLabel } from "./postcard";
 import { eyebrow, button, buttonSecond, quiet } from "./styles";
-import type { CardPlace } from "./types";
+import { essentialFacts, type CardPlace } from "./types";
 
 // Matches the closing transition in globals.css.
 const CLOSE_MS = 150;
@@ -97,7 +97,11 @@ export function CloserLook({
           <PlaceArt
             place={shown}
             showPhoto={showPhoto}
-            className="aspect-[4/3]"
+            kindBeside
+            className={
+              // Only a real photo earns the tall frame.
+              showPhoto && shown.photo ? "aspect-[4/3]" : "h-44"
+            }
           />
           <h2
             id="closer-look-title"
@@ -106,10 +110,10 @@ export function CloserLook({
             {shown.name}
           </h2>
           <p className="mt-1 font-sans text-[13px] text-muted">
-            {shown.essentials}
+            {essentialFacts(shown).join(". ")}
           </p>
           <p className="mt-3">{shown.summary}</p>
-          <p className={`${eyebrow} mt-5 text-terracotta`}>Why it suits you</p>
+          <p className={`${eyebrow} mt-5`}>Why it suits you</p>
           <p className="font-serif text-[19px] leading-snug italic">
             {shown.reason}
           </p>

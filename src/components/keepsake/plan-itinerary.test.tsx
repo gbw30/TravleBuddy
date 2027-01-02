@@ -158,7 +158,9 @@ const render = (readOnly = false, shown: PlanView = view) =>
 describe("PlanItinerary", () => {
   it("shows each day with its stamp, in time order", () => {
     const html = render();
-    expect(html).toContain("Day 1 · Mon 10 May");
+    expect(html).toMatch(
+      /<h3[^>]*>Day (<!-- -->)?1 <span[^>]*>Monday 10 May<\/span><\/h3>/,
+    );
     expect(html).toContain('aria-label="Tokyo, day 1"');
     expect(html.indexOf("Flight in")).toBeLessThan(
       html.indexOf("Tokyo National Museum"),
@@ -207,14 +209,14 @@ describe("PlanItinerary", () => {
       ],
     });
     expect(render(false, flight(120))).toContain(
-      "Leaves 10:00 London time · arrives 13:00 Rome time · 2 h",
+      "Leaves 10:00 London time, arrives 13:00 Rome time, 2 h",
     );
     expect(render(false, flight(null))).toContain(
-      "arrives 13:00 Rome time · length unknown",
+      "arrives 13:00 Rome time, length unknown",
     );
     // A ticket that lands on another date names it.
     expect(render(false, flight(1620, "2026-07-11"))).toContain(
-      "arrives Sat 11 Jul 13:00 Rome time · 27 h",
+      "arrives Sat 11 Jul 13:00 Rome time, 27 h",
     );
   });
 
@@ -238,13 +240,13 @@ describe("PlanItinerary", () => {
 
   it("keeps a place's row compact: its changes wait behind one button, still in the page", () => {
     const html = render();
-    expect(html).toContain("Museum · 2 h (estimate)");
+    expect(html).toContain("Museum, 2 h (estimate)");
     const tools = html.match(
       /<button[^>]*aria-expanded="false"[^>]*aria-label="Options for Tokyo National Museum"[^>]*>[\s\S]*?<\/button><span id="([^"]+)" hidden=""/,
     );
     expect(tools).not.toBeNull();
     // The button ends the title line, so it comes before the full-width note.
-    expect(tools!.index).toBeLessThan(html.indexOf("Museum · 2 h (estimate)"));
+    expect(tools!.index).toBeLessThan(html.indexOf("Museum, 2 h (estimate)"));
     // The menus are in the hidden part, out of the row's middle.
     const hidden = html.slice(html.indexOf(`id="${tools![1]}"`));
     expect(hidden).toContain("Move Tokyo National Museum to…");
@@ -254,8 +256,8 @@ describe("PlanItinerary", () => {
   it("marks the open slot being chosen, and offers the others", () => {
     const html = render();
     expect(html).toContain("choosing now");
-    expect(html).toContain('aria-label="Choose Day 2 · 09:30 Morning"');
-    expect(html).not.toContain('aria-label="Choose Day 1 · 19:00 Dinner"');
+    expect(html).toContain('aria-label="Choose Day 2, 09:30 Morning"');
+    expect(html).not.toContain('aria-label="Choose Day 1, 19:00 Dinner"');
   });
 
   it("says when a transfer arrives by the clock there, when that clock differs", () => {
@@ -271,17 +273,17 @@ describe("PlanItinerary", () => {
       })),
     };
     expect(render(false, abroad)).toContain(
-      "Travel from Tokyo to Kyoto · about 6 h · assumed, not booked · you arrive about 18:45, Kyoto time",
+      "Travel from Tokyo to Kyoto, about 6 h, assumed, not booked. You arrive about 18:45, Kyoto time",
     );
-    expect(render()).not.toContain("you arrive about");
+    expect(render()).not.toContain("You arrive about");
   });
 
   it("shows an assumed transfer as not booked, time to wander, and what is still to fit in", () => {
     const html = render();
     expect(html).toContain(
-      "Travel from Tokyo to Kyoto · about 6 h · assumed, not booked",
+      "Travel from Tokyo to Kyoto, about 6 h, assumed, not booked",
     );
-    expect(html).toContain("Time to wander around Ueno Park · 60 min");
+    expect(html).toContain("Time to wander around Ueno Park, 60 min");
     expect(html).toContain("Still to fit in");
     expect(html).toContain("Skytree");
   });
@@ -373,7 +375,7 @@ describe("PlanItinerary", () => {
     expect(html).toContain("Check in at Hotel Aurora");
     expect(html).toContain("about 21 min by public transport");
     expect(html).toContain(
-      "Back to Hotel Aurora · Walk · about 12 min (estimate)",
+      "Back to Hotel Aurora, Walk, about 12 min (estimate)",
     );
     expect(html).toContain("Travel from where you stay is not counted.");
     expect(html).toContain("The way back from Senso-ji is not counted.");
@@ -405,7 +407,7 @@ describe("slot labels and options", () => {
         start: "09:30",
         cityKey: "x",
       }),
-    ).toBe("Day 2 · 09:30 Morning");
+    ).toBe("Day 2, 09:30 Morning");
   });
 
   it("lists every slot a place could go into, never one that is already decided", () => {
@@ -489,8 +491,8 @@ describe("a day that changes city (TB-ITN-25)", () => {
     expect(html.match(/data-qa="city-group"/g)).toHaveLength(2);
     expect(html.match(/data-qa="journey-strip"/g)).toHaveLength(1);
     expect(at("Rome Central Market")).toBeLessThan(at("To the station"));
-    expect(at("To the station")).toBeLessThan(at("Train · Rome"));
-    expect(at("Train · Rome")).toBeLessThan(at("From the station"));
+    expect(at("To the station")).toBeLessThan(at("Train, Rome to Florence"));
+    expect(at("Train, Rome to Florence")).toBeLessThan(at("From the station"));
     expect(at("From the station")).toBeLessThan(at("Dinner at Lantern Grill"));
     // The strip is between the two groups, naming both ends.
     const strip = html.slice(
@@ -499,7 +501,7 @@ describe("a day that changes city (TB-ITN-25)", () => {
     );
     expect(strip).toContain("Rome");
     expect(strip).toContain("Florence");
-    expect(strip).toContain("Train · Rome");
+    expect(strip).toContain("Train, Rome to Florence");
     expect(strip).not.toContain("Rome Central Market");
   });
 
@@ -576,7 +578,7 @@ describe("folded days (3A)", () => {
     // The folded day keeps its rows in the page, and its count in the line.
     const second = html.slice(html.indexOf('aria-label="Day 2'));
     expect(second).toMatch(/<summary[\s\S]*1 open[\s\S]*<\/summary>/);
-    expect(second).toContain('aria-label="Choose Day 2 · 09:30 Morning"');
+    expect(second).toContain('aria-label="Choose Day 2, 09:30 Morning"');
     // Naming another day opens it, and the one before folds.
     expect(opened(shown("d2-morning"))).toEqual([2]);
   });
@@ -866,7 +868,7 @@ describe("a leg shows both ways on one line (TB-ITN-27)", () => {
       /<p[^>]*>about 10 min by public transport.*?<\/p>/,
     )![0];
     expect(line.replace(/<[^>]+>/g, "")).toBe(
-      "about 10 min by public transport · or 650 m, about 9 min on foot · Directions",
+      "about 10 min by public transport, or 650 m, about 9 min on foot, Directions",
     );
     expect(line).toContain(`href="${directions.replaceAll("&", "&amp;")}"`);
     expect(line).toContain('rel="noopener noreferrer"');
@@ -875,14 +877,14 @@ describe("a leg shows both ways on one line (TB-ITN-27)", () => {
 
   it("leaves the walk off when the hop is too far, or when the means is walking", () => {
     expect(place({ means: "transit", minutes: 21, directions })).toContain(
-      "about 21 min by public transport · ",
+      "about 21 min by public transport, ",
     );
     expect(place({ means: "transit", minutes: 21, directions })).not.toContain(
       "on foot",
     );
     const walked = place({ means: "walk", minutes: 9, directions });
     expect(walked).toContain("about 9 min on foot");
-    expect(walked).not.toContain(" · or ");
+    expect(walked).not.toContain(", or ");
     expect(place({ means: "drive", minutes: 6 })).toContain(
       "about 6 min by car",
     );

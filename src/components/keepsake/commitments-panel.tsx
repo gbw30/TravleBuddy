@@ -48,7 +48,8 @@ export function CommitmentsPanel({ initial }: { initial: Commitment[] }) {
               <TicketStub
                 time={c.time}
                 title={c.title}
-                note={`${c.date} · ${c.kind}`}
+                note={`${c.date}, ${c.kind}`}
+                reservation={c.kind === "reservation"}
               />
             ) : (
               <div className="rounded-photo border-[1.5px] border-dashed border-ink/25 px-4 py-3 text-[15px]">
@@ -56,7 +57,7 @@ export function CommitmentsPanel({ initial }: { initial: Commitment[] }) {
                   {c.title}
                 </span>
                 <span className="block font-sans text-[13px] text-muted">
-                  {c.date} · {c.kind} · no time yet, I will fit it in first
+                  {c.date}, {c.kind}, no time yet, I will fit it in first
                 </span>
               </div>
             )}

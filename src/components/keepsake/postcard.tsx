@@ -3,8 +3,9 @@
 import { useId, useState } from "react";
 
 import { PlaceArt } from "./place-art";
+import { PostageStamp } from "./postage-stamp";
 import { button, quiet } from "./styles";
-import { placeKind, type CardPlace } from "./types";
+import { essentialFacts, placeKind, type CardPlace } from "./types";
 
 export function priceLabel(level: CardPlace["priceLevel"]): string {
   return level === null ? "Price unknown" : "¥".repeat(level);
@@ -33,6 +34,13 @@ export function Postcard({
   const [flipped, setFlipped] = useState(false);
   const frontId = useId();
   const backId = useId();
+  const kind = placeKind(place);
+  const photographed = showPhoto && Boolean(place.photo);
+  // The kind is on the stamp; the caption keeps the other essentials.
+  const facts = [
+    ...essentialFacts(place).slice(1),
+    priceLabel(place.priceLevel),
+  ].join(". ");
 
   return (
     <article
@@ -58,15 +66,16 @@ export function Postcard({
             <PlaceArt
               place={place}
               showPhoto={showPhoto}
-              className="aspect-[4/3]"
+              className={
+                photographed
+                  ? "aspect-[4/3]"
+                  : "h-[150px] sm:aspect-[4/3] sm:h-auto"
+              }
             />
-            {/* The postage stamp names the kind of place. */}
-            <span
-              aria-hidden
-              className="absolute top-2 right-2 grid h-[2.8rem] min-w-10 max-w-[5rem] sm:top-2.5 sm:right-2.5 sm:h-[3.2rem] sm:min-w-11 sm:max-w-[5.5rem] rotate-3 place-items-center border-[3px] border-dotted border-card bg-card bg-clip-padding px-1 text-center font-mono text-[8px] leading-tight tracking-[0.04em] text-terracotta uppercase shadow-[0_1px_3px_rgb(0_0_0/0.25)]"
-            >
-              {placeKind(place)}
-            </span>
+            {/* Without a photo, the picture draws its own stamp. */}
+            {photographed && (
+              <PostageStamp word={kind} className="absolute top-2 right-2" />
+            )}
             <span className="block px-1.5 pt-4 pb-2">
               <span className="block font-serif text-[23px] leading-[1.1] tracking-serif [overflow-wrap:anywhere]">
                 {place.name}
@@ -75,9 +84,10 @@ export function Postcard({
                 id={frontId}
                 className="mt-1.5 block font-sans text-[13px] text-muted [overflow-wrap:anywhere]"
               >
-                {place.essentials} · {priceLabel(place.priceLevel)}
+                <span className="sr-only">{`${kind}, `}</span>
+                {facts}
               </span>
-              <span className="mt-3 block font-sans text-[10.5px] font-medium tracking-[0.14em] text-terracotta uppercase">
+              <span className="mt-3 block w-fit font-sans text-[13px] font-medium underline decoration-ink/25 decoration-[1.5px] underline-offset-4">
                 Turn over for why
               </span>
             </span>
@@ -94,7 +104,7 @@ export function Postcard({
               className="block p-3 text-[15px] leading-7 [overflow-wrap:anywhere]"
             >
               <span className="block">{place.summary}</span>
-              <span className="mt-3 block font-sans text-[10.5px] font-medium tracking-[0.14em] text-terracotta uppercase">
+              <span className="mt-3 block font-sans text-[13px] font-medium text-muted">
                 Why it suits you
               </span>
               <span className="block font-serif text-[16px] italic">

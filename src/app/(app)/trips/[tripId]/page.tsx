@@ -8,14 +8,21 @@ import {
   nightsBetween,
   tripMonth,
 } from "@/components/keepsake/format";
+import { LuggageTag } from "@/components/keepsake/luggage-tag";
+import { PhotoLine } from "@/components/keepsake/place-origins";
 import { PlanStateButton } from "@/components/keepsake/plan-state-button";
-import { cardTitle, eyebrow, quiet } from "@/components/keepsake/styles";
+import { cardTitle, quiet } from "@/components/keepsake/styles";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
 import { TripCommitments } from "@/components/keepsake/trip-commitments";
 import { TripConversation } from "@/components/keepsake/trip-conversation";
 import { TripFactsDrawer } from "@/components/keepsake/trip-facts-drawer";
 import { TripMoreMenu } from "@/components/keepsake/trip-more-menu";
-import { TripSoFar, tripName } from "@/components/keepsake/trip-so-far";
+import { TripPhoto, tripPhoto } from "@/components/keepsake/trip-photo";
+import {
+  NameCard,
+  TripSoFar,
+  tripName,
+} from "@/components/keepsake/trip-so-far";
 import { TripWorkspace } from "@/components/keepsake/trip-workspace";
 import { positionedCities } from "@/features/places/contracts";
 import { getTrip, todayIn } from "@/features/trips";
@@ -105,95 +112,140 @@ export default async function TripPage({
     />
   );
 
+  const city = facts.cities[0]?.city.name;
+  const { photo, ofCity } = tripPhoto(city, trip.id, commitments);
+  // A photograph that is not of the city gets the city on a tag beside it.
+  const hung = Boolean(city) && !ofCity;
+  // The trip's name is small: the question below is the headline (1B).
+  // On a phone a long name takes the whole line, and the buttons go under it.
+  const longName = name.length > 28;
+  const header = (
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:gap-x-8">
+      <h1
+        className={`font-headline text-[26px] leading-[1.06] font-normal tracking-serif text-balance [overflow-wrap:anywhere] ${longName ? "max-[701px]:col-span-2 max-[701px]:text-[19px]" : "max-[701px]:text-[23px]"}`}
+      >
+        {name}
+      </h1>
+      <div
+        className={`flex items-center gap-2 md:row-span-2 ${longName ? "max-[701px]:col-start-2 max-[701px]:row-start-2" : ""}`}
+      >
+        {!trip.archived && (
+          <TripFactsDrawer
+            tripId={trip.id}
+            revision={trip.revision}
+            facts={facts}
+            pace={plan?.view.pace ?? null}
+            picked={
+              plan?.view.days.some((day) =>
+                day.entries.some((entry) => entry.type === "place"),
+              ) ?? false
+            }
+            month={month}
+          />
+        )}
+        <TripMoreMenu name={name}>
+          {!trip.archived && (
+            <>
+              <Link href={`/trips/${trip.id}/brief`} className={quiet}>
+                Open the trip brief
+              </Link>
+              <PlanStateButton
+                tripId={trip.id}
+                revision={trip.revision}
+                finished={trip.state !== "planning"}
+              />
+            </>
+          )}
+          <TripCardActions
+            trip={summary}
+            name={name}
+            afterDelete="/home"
+            className="[&>div]:flex-col [&>div]:items-start"
+          />
+        </TripMoreMenu>
+      </div>
+      <p
+        className={`font-sans text-sm font-medium text-ink/85 md:col-span-1 ${longName ? "col-span-2 max-[701px]:col-span-1" : "col-span-2"}`}
+      >
+        {[
+          trip.archived ? "Archived" : stateLabel[trip.state],
+          trip.startDate
+            ? dateRange(trip.startDate, trip.endDate)
+            : "dates to be set",
+          nights ? `${nights} ${nights === 1 ? "night" : "nights"}` : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+      </p>
+    </header>
+  );
+  const archived = trip.archived && (
+    <>
+      <p className="mt-4 max-w-[36rem] text-[15px] text-ink/80 min-[701px]:mt-10">
+        This trip is archived. Restore it to change anything.
+      </p>
+      <div className="mt-6 max-w-[640px]">
+        <TripSoFar facts={facts} commitments={commitments} asking={null} />
+      </div>
+    </>
+  );
+
   return (
     // On a phone the itinerary bar is fixed at the foot; with the layout's
     // own padding the page ends above it.
-    <main className="pt-6 pb-6 md:pt-8 lg:pb-0">
-      {/* The trip's name is small: the question below is the headline (1B). */}
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:gap-x-8">
-        <h1 className={`${cardTitle} [overflow-wrap:anywhere]`}>{name}</h1>
-        <div className="flex items-center gap-2 md:row-span-2">
-          {!trip.archived && (
-            <TripFactsDrawer
-              tripId={trip.id}
-              revision={trip.revision}
-              facts={facts}
-              pace={plan?.view.pace ?? null}
-              picked={
-                plan?.view.days.some((day) =>
-                  day.entries.some((entry) => entry.type === "place"),
-                ) ?? false
-              }
-              month={month}
-            />
-          )}
-          <TripMoreMenu name={name}>
-            {!trip.archived && (
-              <>
-                <Link href={`/trips/${trip.id}/brief`} className={quiet}>
-                  Open the trip brief
-                </Link>
-                <PlanStateButton
-                  tripId={trip.id}
-                  revision={trip.revision}
-                  finished={trip.state !== "planning"}
-                />
-              </>
-            )}
-            <TripCardActions
-              trip={summary}
-              name={name}
-              afterDelete="/home"
-              className="[&>div]:flex-col [&>div]:items-start"
-            />
-          </TripMoreMenu>
-        </div>
-        <p className={`${eyebrow} col-span-2 md:col-span-1`}>
-          {trip.archived ? "Archived" : stateLabel[trip.state]} ·{" "}
-          {dateRange(trip.startDate, trip.endDate)}
-          {nights ? ` · ${nights} ${nights === 1 ? "night" : "nights"}` : ""}
-        </p>
-      </header>
-      {trip.archived && (
-        <p className="mt-4 max-w-[36rem] text-[15px] text-ink/80">
-          This trip is archived. Restore it to change anything.
-        </p>
-      )}
-      {trip.archived && (
-        <div className="mt-6 max-w-[640px]">
-          <TripSoFar facts={facts} commitments={commitments} asking={null} />
-        </div>
-      )}
+    <main className="pb-6 lg:pb-0">
+      <TripPhoto
+        photo={photo}
+        shape="strip"
+        className="mt-3.5 h-[138px] max-[701px]:mt-1 max-[701px]:h-28"
+      >
+        {hung && city && (
+          <div className="absolute top-3.5 right-[max(44px,calc(50vw-560px))] rotate-3 max-[701px]:hidden">
+            {/* The city alone: the dates beside it are the whole trip's. */}
+            <LuggageTag title={city} size="slim" className="[--string:60px]" />
+          </div>
+        )}
+      </TripPhoto>
 
       {plan ? (
-        <div className="mt-5">
-          {/* The workspace stays in place when the trip changes and reads the
-              plan again itself. A day named in conversation moves it to that
-              slot; the conversation inside it is never remounted mid-turn. */}
-          <TripWorkspace
-            key={trip.id}
-            slot={focus}
-            tripId={trip.id}
-            revision={trip.revision}
-            initial={plan}
-            readOnly={trip.archived}
-            ask={ask}
-            tripSoFar={
-              <TripSoFar
-                facts={facts}
-                commitments={commitments}
-                asking={conversation?.waiting?.topic ?? null}
-              />
-            }
-            // Plan blockers wait until the conversation has nothing left to ask.
-            asking={Boolean(conversation?.waiting)}
-          />
-        </div>
+        // The workspace stays in place when the trip changes and reads the
+        // plan again itself. A day named in conversation moves it to that
+        // slot; the conversation inside it is never remounted mid-turn.
+        <TripWorkspace
+          key={trip.id}
+          slot={focus}
+          tripId={trip.id}
+          revision={trip.revision}
+          initial={plan}
+          readOnly={trip.archived}
+          name={header}
+          hung={hung}
+          photo={photo.photo}
+          ask={ask}
+          tripSoFar={
+            <TripSoFar
+              facts={facts}
+              commitments={commitments}
+              asking={conversation?.waiting?.topic ?? null}
+            />
+          }
+          // Plan blockers wait until the conversation has nothing left to ask.
+          asking={Boolean(conversation?.waiting)}
+        >
+          {archived}
+        </TripWorkspace>
       ) : (
-        ask && <div className="mt-10">{ask}</div>
+        <>
+          <NameCard hung={hung}>{header}</NameCard>
+          {archived}
+          {ask && <div className="mt-10">{ask}</div>}
+          <div className="mt-6">
+            <PhotoLine photo={photo.photo} />
+          </div>
+        </>
       )}
 
-      <div className="mt-10 max-w-[640px]">
+      <div className="mt-10 max-w-[640px] lg:max-w-none">
         <TripCommitments
           key={`${trip.id}-${trip.archived}`}
           tripId={trip.id}

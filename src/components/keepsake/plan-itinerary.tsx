@@ -15,11 +15,11 @@ import type { ReactNode } from "react";
 
 import { BackADay, EarlierClock } from "./back-a-day";
 import { DayStamp } from "./day-stamp";
-import { dayLabel, shortDayLabel, weekdayName } from "./format";
+import { dayLabel, longDayLabel, shortDayLabel, weekdayName } from "./format";
 import { ItineraryRow } from "./itinerary-row";
 import { MoveMenu } from "./move-menu";
 import { RowTools } from "./row-tools";
-import { stampLabel, field, quiet } from "./styles";
+import { field, quiet } from "./styles";
 import { TicketStub } from "./ticket-stub";
 import { WindowRow } from "./window-row";
 
@@ -55,10 +55,10 @@ function TravelLine({
       className={`${className} relative py-2 pl-[5.6rem] font-sans text-[13px] text-muted before:absolute before:inset-y-0 before:left-[2.45rem] before:border-l-[1.5px] before:border-dotted before:border-ink/25`}
     >
       about {leg.minutes} min {meansPhrase[leg.means]}
-      {leg.walk && ` · or ${walkWords(leg.walk)} on foot`}
+      {leg.walk && `, or ${walkWords(leg.walk)} on foot`}
       {leg.directions && (
         <>
-          {" · "}
+          {", "}
           <a
             href={leg.directions}
             target="_blank"
@@ -78,9 +78,9 @@ type SlotEntry = Extract<PlanEntry, { type: "open" | "place" }>;
 const isSlot = (entry: PlanEntry): entry is SlotEntry =>
   entry.type === "open" || entry.type === "place";
 
-/** "Day 2 · 09:30 Morning" */
+/** "Day 2, 09:30 Morning" */
 export function slotLabel(day: number, entry: SlotEntry): string {
-  return `Day ${day} · ${entry.start} ${slotWord[entry.kind]}`;
+  return `Day ${day}, ${entry.start} ${slotWord[entry.kind]}`;
 }
 
 /** Every slot a place could go into, for the "move to" and "place in" menus. */
@@ -320,6 +320,7 @@ export function PlanItinerary({
                     />
                   ) : (
                     <TicketStub
+                      reservation={entry.commitmentKind === "RESERVATION"}
                       time={entry.start ?? "—"}
                       title={entry.title}
                       note={
@@ -333,7 +334,7 @@ export function PlanItinerary({
                                 : "length unknown",
                             ]
                               .filter(Boolean)
-                              .join(" · ")
+                              .join(", ")
                           : [
                               kindWord[entry.commitmentKind],
                               entry.start
@@ -343,7 +344,7 @@ export function PlanItinerary({
                                 : "time to be set, I plan around it",
                             ]
                               .filter(Boolean)
-                              .join(" · ")
+                              .join(", ")
                       }
                     />
                   )}
@@ -369,7 +370,7 @@ export function PlanItinerary({
                 <li key={`t-${index}`} className="mt-2.5 first:mt-0">
                   <ItineraryRow
                     time={entry.start}
-                    title={`Travel from ${entry.from} to ${entry.to} · about ${hours(entry.minutes)} · assumed, not booked${entry.arriveLocal ? ` · you arrive about ${entry.arriveLocal}, ${entry.to} time` : ""}`}
+                    title={`Travel from ${entry.from} to ${entry.to}, about ${hours(entry.minutes)}, assumed, not booked${entry.arriveLocal ? `. You arrive about ${entry.arriveLocal}, ${entry.to} time` : ""}`}
                     variant="wander"
                   >
                     {!readOnly && (
@@ -444,7 +445,7 @@ export function PlanItinerary({
                 <li key={`r-${index}`} className="mt-2.5 first:mt-0">
                   <ItineraryRow
                     time={entry.start}
-                    title={`Back to ${entry.stay} · ${meansWord[entry.travel.means]} · about ${entry.travel.minutes} min (estimate)`}
+                    title={`Back to ${entry.stay}, ${meansWord[entry.travel.means]}, about ${entry.travel.minutes} min (estimate)`}
                     variant="wander"
                   />
                 </li>
@@ -455,7 +456,7 @@ export function PlanItinerary({
                 <li key={`w-${index}`} className="mt-2.5 first:mt-0">
                   <ItineraryRow
                     time={entry.start}
-                    title={`Time to wander${entry.area ? ` around ${entry.area}` : ""} · ${hours(entry.minutes)}`}
+                    title={`Time to wander${entry.area ? ` around ${entry.area}` : ""}, ${hours(entry.minutes)}`}
                     variant="wander"
                   />
                 </li>
@@ -602,7 +603,7 @@ export function PlanItinerary({
                       )}
                     </RowTools>
                     <span className="basis-full pl-[calc(3.1rem+12px)] font-sans text-[13px] text-muted">
-                      {card && `${kindLabel(card.kind)} · `}
+                      {card && `${kindLabel(card.kind)}, `}
                       {hours(entry.minutes)}
                       {entry.minutesEstimated ? " (estimate)" : ""}
                     </span>
@@ -645,8 +646,11 @@ export function PlanItinerary({
               {/* Every other day folds to one line; its rows stay in the page. */}
               <details open={unfolded} className="group/day">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
-                  <h3 className={`${stampLabel} min-w-0 flex-1`}>
-                    Day {day.day} · {dayLabel(day.date).slice(0, -5)}
+                  <h3 className="min-w-0 flex-1 font-sans text-[15px] font-semibold [font-size-adjust:none]">
+                    Day {day.day}{" "}
+                    <span className="ml-1.5 font-normal text-muted max-[701px]:ml-0 max-[701px]:block max-[701px]:text-[13px]">
+                      {longDayLabel(day.date)}
+                    </span>
                   </h3>
                   <span
                     aria-hidden
@@ -759,7 +763,7 @@ function DayRows({
                 {block.city}
                 {repeated.has(blockIndex) && (
                   <span className="ml-2 font-sans text-[13px] tracking-normal text-terracotta-deep">
-                    {shortDayLabel(repeated.get(blockIndex)!)} · second{" "}
+                    {shortDayLabel(repeated.get(blockIndex)!)}, second{" "}
                     {weekdayName(repeated.get(blockIndex)!)}
                   </span>
                 )}

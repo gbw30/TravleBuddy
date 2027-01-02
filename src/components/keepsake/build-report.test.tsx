@@ -42,7 +42,7 @@ const show = (report: BuildReport, problem: string | null = null) =>
 describe("the report of a build on screen", () => {
   it("says what was built, assumed, not fitted and unsure", () => {
     const html = show(done);
-    expect(html).toContain("Your trip is <em>built</em>");
+    expect(html).toContain(">Your trip is built</h2>");
     for (const heading of [
       "What I built",
       "What I assumed",
@@ -103,7 +103,7 @@ describe("the report of a build on screen", () => {
         { day: 3, date: "2027-04-14", built: false },
       ],
     });
-    expect(html).toContain("Building your <em>trip</em>");
+    expect(html).toContain(">Building your trip</h2>");
     expect(html).toContain("You can leave and come back; I keep what is");
     expect(html.match(/>built</g)).toHaveLength(1);
     expect(html.match(/working on it…/g)).toHaveLength(1);

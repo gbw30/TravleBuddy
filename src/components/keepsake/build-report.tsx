@@ -66,17 +66,15 @@ export function BuildReportPanel({
   headline?: boolean;
 }) {
   const working = report.days.find((day) => !day.built)?.day;
-  const lastWord = report.building ? "trip" : "built";
   return (
     <section
       data-qa="build-report"
       data-building={report.building}
       aria-labelledby="report-heading"
-      className="mb-12 rounded-sheet bg-card p-6 shadow-print md:p-8"
+      className="mb-12 rounded-sheet bg-card p-6 shadow-print max-[701px]:mt-4 md:p-8"
     >
       <h2 id="report-heading" className={headline ? sectionTitle : cardTitle}>
-        {report.building ? "Building your " : "Your trip is "}
-        {headline ? <em>{lastWord}</em> : lastWord}
+        {report.building ? "Building your trip" : "Your trip is built"}
       </h2>
 
       {report.building ? (
@@ -91,9 +89,7 @@ export function BuildReportPanel({
                 key={day.day}
                 className="flex flex-wrap justify-between gap-x-4 rounded-photo border border-ink/10 px-4 py-2.5"
               >
-                <span>
-                  Day {day.day} · {dayLabel(day.date)}
-                </span>
+                <span>{`Day ${day.day}, ${dayLabel(day.date)}`}</span>
                 <span className="font-sans text-[13px] text-muted">
                   {day.built
                     ? "built"
