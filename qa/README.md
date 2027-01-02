@@ -54,7 +54,7 @@ The only automatic development check is `CI`. `QA - Pull Request`, `QA - Extende
 Read-only Smoke`, protected migrations, and every Codex audit are manual or
 explicitly opt-in.
 
-The authorized origin is `https://travle-buddy-git-qa-gbw30s-projects.vercel.app` and the credential-free QA fingerprint is `e6d10d0c10e8212e11f6c88d6e4747fd281edf273a592283bad6ae6a8f380586`. Dispatch with the full commit, its exact remote branch head, the current migration head (the newest folder under `prisma/migrations`; the workflow's default value is out of date), and this exact typed form:
+The authorized origin is `https://travle-buddy-git-qa-gbw30s-projects.vercel.app` and the credential-free QA fingerprint is `e6d10d0c10e8212e11f6c88d6e4747fd281edf273a592283bad6ae6a8f380586`. Dispatch with the full commit, its exact remote branch head, the current migration head (the newest folder under `prisma/migrations`, which is the workflow's default), and this exact typed form:
 
 ```text
 MIGRATE QA <database_fingerprint> TO <migration_head>

@@ -30,7 +30,7 @@ Never paste connection strings into documentation, chat, screenshots, commits, l
 
 ## Protected migrations
 
-1. Freeze the exact `qa` commit. The workflow's default migration head is out of date, so enter the newest folder under `prisma/migrations`.
+1. Freeze the exact `qa` commit. The workflow's default migration head is the newest folder under `prisma/migrations`; a unit test fails when a new migration doesn't move it.
 2. Confirm the credential-free QA fingerprint differs from production and matches the protected environment value.
 3. Confirm the expected migration head and zero failed migrations.
 4. Obtain explicit authorization for that full commit SHA.
