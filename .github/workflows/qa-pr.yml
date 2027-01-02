@@ -103,10 +103,11 @@ jobs:
           npm run qa:doctor
           npm run qa:validate
 
+      # Called without npm test, which passes when it finds no test.
       - name: Run PostgreSQL integration tests
-        run: >-
-          npm test --
-          prisma/adaptive-planning-migration.integration.test.ts
+        env:
+          DATABASE_TESTS: "on"
+        run: npx vitest run prisma/trip-lock.integration.test.ts
 
       - name: Run critical Chromium journeys
         run: npm run qa:e2e:critical
