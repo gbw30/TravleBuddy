@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { Sentence } from "@/lib/wording";
 
-import type { TokenUsage } from "./budget";
+import { usedByFailed, type TokenUsage } from "./budget";
 import { aborted, type ModelCall } from "./mode";
 import { MODEL } from "./read-typed";
 import { REPLACEMENTS } from "./word-check";
@@ -40,8 +40,11 @@ ${REPLACEMENTS.map(([said, others]) => `  - "${said}" may become ${others.map((o
 
 export type Wording =
   | { status: "worded"; versions: string[][]; usage: TokenUsage }
-  /** The call itself failed or ran out of time. Nothing is known of its cost. */
-  | { status: "failed"; usage?: undefined }
+  /**
+   * The call itself failed or ran out of time. `usage` is the most it can
+   * have used, when it may be paid for.
+   */
+  | { status: "failed"; usage?: TokenUsage }
   /** The model answered, but the reply cannot be used. It is paid for all the same. */
   | { status: "discarded"; usage: TokenUsage };
 
@@ -51,30 +54,25 @@ export async function wordSentences(
   call: ModelCall,
   signal: AbortSignal,
 ): Promise<Wording> {
+  const request = {
+    model: MODEL,
+    max_tokens: 2048,
+    system: WORDING_SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: JSON.stringify({
+          texts: texts.map((text) => text.map(({ text }) => text)),
+        }),
+      },
+    ],
+    output_config: { effort: "low", format: WORDING_FORMAT },
+  } satisfies Parameters<ModelCall>[0];
   let message: Anthropic.Message;
   try {
-    message = await Promise.race([
-      call(
-        {
-          model: MODEL,
-          max_tokens: 2048,
-          system: WORDING_SYSTEM,
-          messages: [
-            {
-              role: "user",
-              content: JSON.stringify({
-                texts: texts.map((text) => text.map(({ text }) => text)),
-              }),
-            },
-          ],
-          output_config: { effort: "low", format: WORDING_FORMAT },
-        },
-        { signal },
-      ),
-      aborted(signal),
-    ]);
-  } catch {
-    return { status: "failed" };
+    message = await Promise.race([call(request, { signal }), aborted(signal)]);
+  } catch (error) {
+    return { status: "failed", usage: usedByFailed(request, error) };
   }
 
   const usage: TokenUsage = {

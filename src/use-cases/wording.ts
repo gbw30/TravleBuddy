@@ -181,7 +181,11 @@ async function rewordAll(
         .join(" "),
     };
   });
-  return { outcomes, usage: wording.usage };
+  // The record of a wording holds what the model reported, never an estimate.
+  return {
+    outcomes,
+    usage: wording.status === "failed" ? undefined : wording.usage,
+  };
 }
 
 /** A message's record of its wording: the model's, or why the template stayed, with the tokens a call used either way. */

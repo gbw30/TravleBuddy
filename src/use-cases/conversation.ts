@@ -153,10 +153,10 @@ async function readSaid(
     call,
     AbortSignal.timeout(left),
   );
-  if (reading.status === "failed") return { intent: byRule(), limited: true };
   // Counted outside the turn's transaction: the call is paid for whatever
-  // happens to the turn.
-  await payForModel(reading.usage, now);
+  // happens to the turn, and perhaps also when its answer never came.
+  if (reading.usage) await payForModel(reading.usage, now);
+  if (reading.status === "failed") return { intent: byRule(), limited: true };
   return {
     intent: reading.status === "read" ? reading.intent : byRule(),
     limited: false,

@@ -37,7 +37,9 @@ describe("wordSentences", () => {
   it("fails when the call is aborted, even if the call ignores the signal", async () => {
     const stuck: ModelCall = () => new Promise(() => {});
     const out = await wordSentences(texts, stuck, AbortSignal.abort());
-    expect(out).toEqual({ status: "failed" });
+    expect(out.status).toBe("failed");
+    // It may be paid for all the same (TB-SYS-11).
+    expect(out.usage?.outputTokens).toBe(2048);
   });
 
   it("discards a refusal, a reply of the wrong shape, and a call that throws is failed", async () => {

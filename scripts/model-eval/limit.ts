@@ -1,4 +1,7 @@
-import type { TokenUsage } from "@/features/conversation/model/budget";
+import {
+  mostItCanUse,
+  type TokenUsage,
+} from "@/features/conversation/model/budget";
 import { aborted, type ModelCall } from "@/features/conversation/model/mode";
 
 // A spending limit for a trial of the AI model. Before each call it works out
@@ -24,25 +27,11 @@ export function costOf(usage: TokenUsage, model: string): number {
   );
 }
 
-/** Room for the few tokens the API adds around a prompt. */
-const AROUND = 500;
-
-/**
- * The most one request can cost. A token is at least one byte, so the
- * request's length in bytes is never fewer than its tokens (it is about two
- * and a half times as many). The reply cannot pass `max_tokens`.
- */
+/** The most one request can cost. */
 export const mostItCanCost = (
   request: Parameters<ModelCall>[0],
   model: string,
-): number =>
-  costOf(
-    {
-      inputTokens: Buffer.byteLength(JSON.stringify(request)) + AROUND,
-      outputTokens: request.max_tokens,
-    },
-    model,
-  );
+): number => costOf(mostItCanUse(request), model);
 
 export class LimitReached extends Error {}
 

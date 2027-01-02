@@ -219,16 +219,21 @@ describe("reading a typed message with the model", () => {
 
   it("reports a failed call instead of throwing", async () => {
     const call: ModelCall = async () => {
-      throw new Error("429 rate limited");
+      throw Object.assign(new Error("rate limited"), { status: 429 });
     };
+    // Refused by the service: nothing was paid.
     expect(await readTypedInput(input(), call)).toEqual({ status: "failed" });
   });
 
   it("fails when its time is up, even if the call ignores the signal", async () => {
     const stuck = (() => new Promise(() => {})) as ModelCall;
-    expect(await readTypedInput(input(), stuck, AbortSignal.abort())).toEqual({
-      status: "failed",
-    });
+    const out = await readTypedInput(input(), stuck, AbortSignal.abort());
+    expect(out.status).toBe("failed");
+    // The model may still finish it and be paid: counted at the most it can
+    // have used, which is more than such a call takes (TB-SYS-11).
+    expect(out.usage?.outputTokens).toBe(2048);
+    expect(out.usage?.inputTokens).toBeGreaterThan(6_000);
+    expect(costUsd(out.usage!)).toBeLessThan(0.003);
   });
 
   it("puts the reply's JSON Schema in the instructions", async () => {

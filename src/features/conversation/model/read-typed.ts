@@ -8,7 +8,7 @@ import {
   type Question,
 } from "../contracts";
 import { allowedValues, QUESTIONS } from "../script";
-import type { TokenUsage } from "./budget";
+import { usedByFailed, type TokenUsage } from "./budget";
 import { aborted, type ModelCall } from "./mode";
 
 // The AI model's one job: reading a typed message into an Intent (PRD 17).
@@ -73,8 +73,11 @@ export type ModelReading =
   | { status: "read"; intent: Intent; usage: TokenUsage }
   /** The model answered, but the reply cannot be used. It is paid for all the same. */
   | { status: "discarded"; usage: TokenUsage }
-  /** The call itself failed: the conversation continues in its limited mode. */
-  | { status: "failed" };
+  /**
+   * The call itself failed: the conversation continues in its limited mode.
+   * `usage` is the most it can have used, when it may be paid for.
+   */
+  | { status: "failed"; usage?: TokenUsage };
 
 /** The intent in a reply, or null when the reply does not fit. */
 function intentFrom(text: string | undefined): Intent | null {
@@ -113,36 +116,34 @@ export async function readTypedInput(
   /** Ends the call, its retry included, when the request has no time left for it. */
   signal?: AbortSignal,
 ): Promise<ModelReading> {
+  const request = {
+    model: MODEL,
+    max_tokens: 2048,
+    system: SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: JSON.stringify({
+          text: input.text.slice(0, 600),
+          question: input.question && {
+            topic: input.question.topic,
+            wording: input.question.prompt,
+          },
+          today: input.today,
+          trip: { startDate: input.startDate, endDate: input.endDate },
+        }),
+      },
+    ],
+    output_config: { effort: "low" },
+  } satisfies Parameters<ModelCall>[0];
   let message: Anthropic.Message;
   try {
-    const answering = call(
-      {
-        model: MODEL,
-        max_tokens: 2048,
-        system: SYSTEM,
-        messages: [
-          {
-            role: "user",
-            content: JSON.stringify({
-              text: input.text.slice(0, 600),
-              question: input.question && {
-                topic: input.question.topic,
-                wording: input.question.prompt,
-              },
-              today: input.today,
-              trip: { startDate: input.startDate, endDate: input.endDate },
-            }),
-          },
-        ],
-        output_config: { effort: "low" },
-      },
-      signal && { signal },
-    );
+    const answering = call(request, signal && { signal });
     message = await (signal
       ? Promise.race([answering, aborted(signal)])
       : answering);
-  } catch {
-    return { status: "failed" };
+  } catch (error) {
+    return { status: "failed", usage: usedByFailed(request, error) };
   }
 
   const usage: TokenUsage = {

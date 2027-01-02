@@ -1010,7 +1010,9 @@ describe("a typed message with the model on", () => {
 
   it("carries on in limited mode within the same turn when the call fails", async () => {
     mocks.modelCall.mockReturnValue(
-      vi.fn(async () => Promise.reject(new Error("529 overloaded"))),
+      vi.fn(async () =>
+        Promise.reject(Object.assign(new Error("overloaded"), { status: 529 })),
+      ),
     );
     await say("relaxed");
     expect(mocks.saveTripAnswer).toHaveBeenCalledWith(tx, "trip-1", "pace", {
@@ -1021,6 +1023,17 @@ describe("a typed message with the model on", () => {
 
     await say("something the rules cannot read");
     expect(saved().at(-1)?.[2]).toMatch(/^I am in a limited mode/);
+  });
+
+  it("counts a call whose answer never came, which may be paid for, against the cap and the share (TB-SYS-11, TB-SYS-17)", async () => {
+    mocks.modelCall.mockReturnValue(
+      vi.fn(async () => Promise.reject(new Error("timed out"))),
+    );
+    await say("relaxed");
+    expect(mocks.saveTripAnswer).toHaveBeenCalled();
+    expect(mocks.addUsage).toHaveBeenCalledTimes(1);
+    expect(mocks.addAiSpend).toHaveBeenCalledTimes(1);
+    expect(mocks.addAiSpend.mock.calls[0][0]).toBeGreaterThan(0.001);
   });
 
   it("does not call the model once the month's cap is reached", async () => {

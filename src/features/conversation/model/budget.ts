@@ -31,5 +31,32 @@ export function underCap(
   return costUsd(spentThisMonth) < monthlyCapUsd(env);
 }
 
+/** Room for the few tokens the API adds around a prompt. */
+const AROUND = 500;
+
+/**
+ * The most one request can use. A token is at least one byte, so the length
+ * in bytes is never fewer than the tokens (it is about two and a half times
+ * as many). The reply cannot pass `max_tokens`.
+ */
+export const mostItCanUse = (request: { max_tokens: number }): TokenUsage => ({
+  inputTokens: Buffer.byteLength(JSON.stringify(request)) + AROUND,
+  outputTokens: request.max_tokens,
+});
+
+/**
+ * What to count for a call that failed. Nobody waited for its answer, or the
+ * connection broke: the model may have worked on it and be paid, so it counts
+ * at the most it can have used. A refusal by the service, which has a status,
+ * is not paid for.
+ */
+export const usedByFailed = (
+  request: { max_tokens: number },
+  error: unknown,
+): TokenUsage | undefined =>
+  typeof (error as { status?: unknown } | null)?.status === "number"
+    ? undefined
+    : mostItCanUse(request);
+
 /** The month a call is counted in, as "2026-11" (UTC). */
 export const usageMonth = (at: Date): string => at.toISOString().slice(0, 7);
