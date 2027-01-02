@@ -70,7 +70,7 @@ export default function PrototypeHome() {
               className={`${photo} aspect-square rounded-photo`}
             />
           </div>
-          <div className="absolute bottom-0 left-0 w-[80%] -rotate-[1.5deg] shadow-print md:w-[350px]">
+          <div className="absolute bottom-0 left-0 w-[80%] -rotate-[1.5deg] md:w-[350px]">
             <TicketStub
               time="14:05"
               title="NH 212 to Haneda"

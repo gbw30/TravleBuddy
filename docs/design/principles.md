@@ -21,6 +21,7 @@ Each rule comes from one of three sources, and says which: **D** the developer d
 
 - **One calm palette.** One light neutral, one dark, one accent. More colour comes from photographs and from light, such as the sky, and from things that have a colour in life. No bright fields side by side, no printed wave or tile patterns. (D, R)
 - **Real things.** Photographs, tickets, cards, stamps, a letter. An object has a job in the story or it goes. A repeated placeholder gradient was the strongest sign of carelessness in the first prototype. (D)
+- **Behind the sign-in, one photograph and a few travel papers.** The photograph lies across the top, and nothing is written on it. A ticket means booked, a postmark a city and its day, a postage stamp the kind of place, a luggage tag a city or a fact the traveller told us, a dashed edge something still open. Each fact is also there as text. A paper thing without a fact goes. (D, 2027-01-01)
 - **One thing leads.** Each screen has one large headline, one subject and one main action. Everything else is quieter. (R)
 - **Few highlighted words.** Italics, bold and the accent colour lose their force as a pattern. The landing page highlights one word, twice. Not zero: a page with no emphasis is flat. (D)
 - **Cards stand out from what they lie on,** by light, shadow and an edge. (D)

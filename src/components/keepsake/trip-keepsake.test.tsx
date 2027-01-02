@@ -64,9 +64,9 @@ describe("the trip's keepsake beside the form", () => {
   });
 
   it("names a city without a photo and gives no credit", () => {
-    const html = show({ cities: [stay("Rome", NaN)] });
-    expect(html).toContain('data-qa="name-tag"');
-    expect(html).toContain(">Rome</p>");
+    const html = show({ cities: [stay("Ghent", NaN)] });
+    expect(html).toContain('data-qa="suitcase"');
+    expect(html).toContain(">Ghent</p>");
     expect(html).not.toContain("Photo:");
     expect(html).toContain("PLACE STAMP HERE");
   });

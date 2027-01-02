@@ -379,18 +379,19 @@ Every proposal and every change the agent makes to the plan has a reason the tra
 
 Clean and premium, with a travel-keepsake character. The reference is [design/planning-screen-mockup.html](design/planning-screen-mockup.html). It is a rough sketch that fixes the direction, not a finished design.
 
-| Element              | Treatment                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page background      | Warm paper tone with a faint texture; on the landing page, a sky from dawn to night                                                                            |
-| Type                 | Serif for headings, place names and the agent's voice; a plain sans-serif for reading text and controls; a fixed-width face for small labels, stamps and times |
-| Recommendation cards | Postcards: white border, picture, a stamp in the corner; the back is ruled                                                                                     |
-| Agent messages       | Set in italic, in a calm voice                                                                                                                                 |
-| Booked items         | Ticket stubs: white, a dashed tear line, a BOOKED mark                                                                                                         |
-| Day marker           | A passport-style stamp, slightly rotated, for example TOKYO · DAY 2                                                                                            |
-| Itinerary rows       | Cream rows with a clear edge against the paper; the open slot is dashed                                                                                        |
-| Accent colour        | Terracotta, sparingly. Few words are highlighted, and never as a pattern from heading to heading                                                               |
-| Pictures             | Real photos where a freely licensed one exists; the back of a postcard when none does                                                                          |
-| Layout               | Calm and spacious. Keepsakes are the objects handled, not decoration                                                                                           |
+| Element              | Treatment                                                                                                                                                                                                       |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page background      | A calm near-white without texture, and one photograph across the top of the screen: the city's, or a picture of the journey when there is none of the city. On the landing page, a sky from dawn to night       |
+| Type                 | Serif for headings, place names and the agent's voice; a plain sans-serif for reading text and controls; a fixed-width face for the day stamp and the itinerary's times. No small label stands above a headline |
+| Recommendation cards | Postcards: white border, picture, a stamp in the corner; the back is ruled                                                                                                                                      |
+| Agent messages       | Set in italic, in a calm voice                                                                                                                                                                                  |
+| Booked items         | Tickets: a coloured end with the time, a torn edge, a mark that says Booked                                                                                                                                     |
+| Other travel papers  | Each stands for one fact, which is also there as text: a postmark for a city and its day, a postage stamp for the kind of place, a luggage tag for a city or something the traveller told us                    |
+| Day marker           | A passport-style stamp, slightly rotated, for example TOKYO, DAY 2                                                                                                                                              |
+| Itinerary rows       | Light rows with a clear edge; the open slot is dashed                                                                                                                                                           |
+| Accent colour        | Terracotta, sparingly. Few words are highlighted, and never as a pattern from heading to heading                                                                                                                |
+| Pictures             | Real photos where a freely licensed one exists; the back of a postcard, or a suitcase with the city on its tag, when none does                                                                                  |
+| Layout               | Calm and spacious. Keepsakes are the objects handled, not decoration, and there are few on a screen                                                                                                             |
 
 ### 15.2 Motion
 

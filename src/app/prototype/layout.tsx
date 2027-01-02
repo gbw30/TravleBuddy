@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { KeepsakeNav } from "@/components/keepsake/keepsake-nav";
-import { quiet } from "@/components/keepsake/styles";
+import { navOnPhoto, quiet } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
 
 export const metadata: Metadata = {
@@ -12,9 +12,12 @@ export const metadata: Metadata = {
 
 export default function PrototypeLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="keepsake-paper min-h-screen flex-1 text-[17px] leading-[1.55]">
+    <div className="keepsake-paper travel-paper group/page min-h-screen flex-1 text-[17px] leading-[1.55]">
       {/* ink/75, not text-muted: muted is under 4.5:1 on the tint. */}
-      <div role="note" className="bg-tint font-sans text-[13px] text-ink/75">
+      <div
+        role="note"
+        className="relative z-10 bg-tint font-sans text-[13px] text-ink/75"
+      >
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 px-5 py-1 md:px-10">
           <p>A sample trip. Nothing here is saved.</p>
           <Link href="/login" className={quiet}>
@@ -22,9 +25,9 @@ export default function PrototypeLayout({ children }: { children: ReactNode }) {
           </Link>
         </div>
       </div>
-      <header className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-5 pt-6 md:px-10 md:pt-7">
+      <header className="relative z-10 mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-5 pt-6 md:px-10 md:pt-7">
         <Wordmark href="/prototype" compactOnPhone />
-        <div className="ml-auto">
+        <div className={`ml-auto ${navOnPhoto}`}>
           <KeepsakeNav
             links={[
               { href: "/prototype", label: "Home" },

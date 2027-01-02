@@ -1,0 +1,399 @@
+/* The travel papers: each one carries a fact (TB-DSN-01). The components that
+   draw them are ticket-stub, postmark, postage-stamp and luggage-tag. Their
+   sizes are custom properties, so a caller sets one with a utility such as
+   [--d:92px]; everything here is unlayered and wins over a utility. */
+
+/* A ticket: the coloured end holds the time, both ends are torn. The shadow
+   sits outside the mask, or it would be cut with the edge. */
+.ticket {
+  container-type: inline-size;
+  filter: drop-shadow(0 1px 1px rgb(29 26 22 / 0.16))
+    drop-shadow(0 8px 12px rgb(29 26 22 / 0.16));
+}
+.torn {
+  --hole: radial-gradient(circle 4px at 0 6px, #0000 94%, #000);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 72px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  mask:
+    var(--hole) 0 0 / 51% 12px repeat-y,
+    radial-gradient(circle 4px at 100% 6px, #0000 94%, #000) 100% 0 / 51% 12px
+      repeat-y;
+}
+.time {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 4.4rem;
+  padding: 0 12px 0 15px;
+  background: var(--stock, var(--color-navy));
+  color: var(--color-card);
+  font: 400 20px/1 var(--font-serif);
+  font-size-adjust: var(--serif-x);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ticketText {
+  min-width: 0;
+  padding: 12px 10px 12px 15px;
+  overflow-wrap: anywhere;
+}
+.booked {
+  margin-right: 16px;
+  padding: 0.2em 0.6em;
+  border: 1.5px solid;
+  border-radius: 5px;
+  color: var(--color-stamp);
+  font: 600 13px/1.25 var(--font-serif);
+  font-size-adjust: var(--serif-x);
+  rotate: -6deg;
+}
+/* Too narrow for three things side by side: the stamp goes under the words. */
+@container (width < 290px) {
+  .ticketText {
+    padding-bottom: 2px;
+  }
+  .time {
+    grid-row: 1 / 3;
+  }
+  .booked {
+    grid-column: 2;
+    justify-self: start;
+    margin: 0 0 12px 15px;
+  }
+}
+
+/* A postmark: a city and a day, or a city that was visited. --d is its
+   width; each line shrinks to stay inside the ring. */
+.postmark {
+  --width: var(--d, 104px);
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  width: var(--width);
+  height: var(--width);
+  border: calc(var(--width) * 0.0192) solid var(--color-stamp);
+  border-radius: 50%;
+  outline: calc(var(--width) * 0.0096) solid var(--color-stamp);
+  outline-offset: calc(var(--width) * -0.067);
+  background: var(--color-card);
+  color: var(--color-stamp);
+  font: 500 calc(var(--width) * 0.115) / 1.15 var(--font-serif);
+  font-size-adjust: var(--serif-x);
+  text-align: center;
+  rotate: -11deg;
+}
+/* Pressed over a postage stamp: no paper of its own. */
+.pressed {
+  background: none;
+}
+.postmark > span {
+  display: -webkit-box;
+  max-width: 66%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: min(1em, calc(var(--width) * 1.06 / var(--longest, 1)));
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.postmark > b {
+  display: -webkit-box;
+  max-width: 82%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: max(
+    8px,
+    min(1.59em, calc(var(--width) * 1.36 / var(--longest, 1)))
+  );
+  font-weight: 500;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* A postage stamp: the kind of place, as a picture and in words. */
+.postage {
+  width: 78px;
+  height: 90px;
+  padding: 6px;
+  background: radial-gradient(
+      circle at 50% 50%,
+      #0000 0 2px,
+      var(--color-card) 2.2px
+    ) -4px -4px /
+    8px 8px;
+  filter: drop-shadow(0 1px 1px rgb(29 26 22 / 0.3));
+  rotate: 2deg;
+}
+.postage > span {
+  display: grid;
+  align-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 6px 5px 5px;
+  background: var(--ink, var(--color-sea));
+  color: var(--color-card);
+  container-type: inline-size;
+}
+.postage svg {
+  width: 27px;
+  height: 27px;
+}
+.postage b {
+  font: 500 clamp(9px, calc(100cqw / (var(--longest) * 0.57)), 11.5px) / 1.1
+    var(--font-serif);
+  font-size-adjust: var(--serif-x);
+}
+
+/* The written side of a postcard, in place of a photo there is none of. */
+.postcardBack {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-photo);
+  background: var(--color-postcard);
+  container: postcard / inline-size;
+}
+.ruled {
+  position: absolute;
+  inset: auto 16px 22px;
+  height: 1px;
+  background: rgb(29 26 22 / 0.22);
+  box-shadow:
+    0 -14px rgb(29 26 22 / 0.22),
+    0 -28px rgb(29 26 22 / 0.22);
+}
+.postcardBack .postage {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.postcardBack .postmark {
+  position: absolute;
+  z-index: 1;
+  top: 20px;
+  right: 76px;
+}
+/* A thumbnail has room for the stamp's picture only; its caller says the kind. */
+@container postcard (width < 150px) {
+  .postcardBack :is(.postmark, .ruled, .postage b) {
+    display: none;
+  }
+  .postcardBack .postage {
+    top: 50%;
+    right: 50%;
+    width: 46px;
+    height: 54px;
+    translate: 50% -50%;
+  }
+  .postcardBack .postage > span {
+    padding: 0;
+    place-content: center;
+  }
+}
+
+/* A luggage tag on its string: a city, or something remembered. The hole is
+   cut out, so whatever it hangs on shows through. */
+.tag {
+  --hole: 30px;
+  --cut: 44px;
+  position: relative;
+  width: 250px;
+  filter: drop-shadow(0 8px 12px rgb(29 26 22 / 0.28));
+}
+.tag::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - var(--hole) - 2px);
+  left: 50%;
+  width: 2.5px;
+  height: var(--string, 120px);
+  background: var(--color-string);
+  rotate: 4deg;
+  transform-origin: 50% 100%;
+}
+.tagPaper {
+  padding: calc(var(--hole) + 36px) 24px 24px;
+  background:
+    radial-gradient(
+      circle at 50% var(--hole),
+      var(--color-brass) 13.4px,
+      #0000 14px
+    ),
+    var(--stock, var(--color-kraft));
+  color: var(--color-ink);
+  clip-path: polygon(
+    20% 0,
+    80% 0,
+    100% var(--cut),
+    100% 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  mask: radial-gradient(circle at 50% var(--hole), #0000 6.4px, #000 7px);
+}
+.tagWords {
+  container-type: inline-size;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.tagTitle {
+  font: 400
+    clamp(14px, calc(100cqw / (var(--longest) * 0.56)), var(--title, 31px)) /
+    1.1 var(--font-serif);
+  font-size-adjust: var(--serif-x);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.tagTitle + * {
+  margin-top: 5px;
+}
+.blank .tagTitle {
+  padding-bottom: 6px;
+  border-bottom: 2px dashed rgb(29 26 22 / 0.5);
+}
+/* On Home's photograph. */
+.large {
+  --title: 37px;
+  --hole: 34px;
+  width: 290px;
+}
+@media (width < 64rem) {
+  .large {
+    --title: 24px;
+    --hole: 27px;
+    --cut: 36px;
+    width: 176px;
+  }
+  .large .tagPaper {
+    padding: 58px 16px 15px;
+  }
+  .large .tagWords {
+    font-size: 13px;
+  }
+}
+/* Beside a trip's name. */
+.slim {
+  --title: 26px;
+  --hole: 24px;
+  --cut: 32px;
+  width: 214px;
+}
+.slim .tagPaper {
+  padding: 46px 18px 12px;
+}
+.slim .tagWords {
+  font-size: 14px;
+}
+
+/* A fact on the profile, hung from the card above it. On a phone it lies on
+   its side, so three of them stay short. */
+.fact {
+  --title: 25px;
+  --string: 90px;
+  width: 100%;
+}
+.fact .tagPaper {
+  display: flex;
+  min-height: 226px;
+  height: 100%;
+  padding: 64px 22px 16px;
+}
+.fact .tagWords {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+@media (width <= 700px) {
+  .fact {
+    --title: 21px;
+  }
+  .fact::before {
+    display: none;
+  }
+  .fact .tagPaper {
+    min-height: 0;
+    padding: 16px 18px 8px 62px;
+    background:
+      radial-gradient(
+        circle at 32px 50%,
+        var(--color-brass) 12.4px,
+        #0000 13px
+      ),
+      var(--stock, var(--color-kraft));
+    clip-path: polygon(
+      34px 0,
+      100% 0,
+      100% 100%,
+      34px 100%,
+      0 calc(100% - 26px),
+      0 26px
+    );
+    mask: radial-gradient(circle at 32px 50%, #0000 5.4px, #000 6px);
+  }
+}
+
+/* A suitcase: the cover of a trip to a city there is no photo of. */
+.suitcase {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-photo);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      #0000 0 9.6%,
+      rgb(0 0 0 / 0.2) 9.6% 10.3%,
+      rgb(255 255 255 / 0.14) 10.3% 10.7%
+    ),
+    var(--shell, var(--color-navy));
+  container-type: inline-size;
+}
+.handle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 36cqw;
+  height: 7.6cqw;
+  border: 2.7cqw solid var(--color-ink);
+  border-top: 0;
+  border-radius: 0 0 3.8cqw 3.8cqw;
+  translate: -50%;
+}
+.suitcase .tag {
+  --hole: 9cqw;
+  --cut: 12cqw;
+  --string: 15cqw;
+  --title: 27px;
+  position: absolute;
+  top: 14.5cqw;
+  left: 12%;
+  width: 76%;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.35));
+  rotate: -4deg;
+}
+.suitcase .tagPaper {
+  padding: 19cqw 5cqw 34cqw;
+  background:
+    radial-gradient(
+      circle at 50% var(--hole),
+      var(--color-brass) 4.3cqw,
+      #0000 4.5cqw
+    ),
+    var(--stock, var(--color-kraft));
+  mask: radial-gradient(circle at 50% var(--hole), #0000 2cqw, #000 2.2cqw);
+}
+.suitcase .tagTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

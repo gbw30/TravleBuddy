@@ -17,7 +17,7 @@ const invitation = (
 );
 
 /** Waves, a postmark and a dashed route, drawn behind the keepsakes. */
-export function PostalMarks() {
+function PostalMarks() {
   return (
     <svg
       aria-hidden
@@ -39,7 +39,7 @@ export function PostalMarks() {
 }
 
 /** A postcard waiting to be written. The caller places, sizes and tilts it. */
-export function BlankPostcard({ className }: { className: string }) {
+function BlankPostcard({ className }: { className: string }) {
   return (
     <div aria-hidden className={`${className} ${paper} pt-6 pb-8 shadow-print`}>
       <span className={`absolute top-[18px] right-[18px] ${stampBox}`}>
@@ -130,9 +130,6 @@ export function TripKeepsake({
                 <CityCover
                   city={city}
                   tripId={tripId}
-                  dates=""
-                  name={city}
-                  label={city}
                   className="aspect-[4/3.2]"
                 />
               </div>

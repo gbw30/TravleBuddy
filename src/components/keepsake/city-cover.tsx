@@ -1,6 +1,5 @@
+import { Suitcase } from "./luggage-tag";
 import type { SamplePhoto } from "./photo-credit";
-import { PlaceArt, Postmark } from "./place-art";
-import { sectionTitle } from "./styles";
 
 type Cover = { src: string; alt: string; photo: SamplePhoto };
 
@@ -19,6 +18,13 @@ const covers: Record<string, Cover[]> = {
       "fushimi-inari",
       "A path under rows of orange torii gates at Fushimi Inari",
     ),
+  ],
+  rome: [
+    {
+      src: "/prototype/photos/rome-saint-peter-small.jpg",
+      alt: "The Tiber with the dome of Saint Peter’s behind it",
+      photo: "rome-saint-peter",
+    },
   ],
   tokyo: [
     coverOf(
@@ -44,85 +50,51 @@ const covers: Record<string, Cover[]> = {
   ],
 };
 
+/** One of `choices`, always the same one for the same trip. */
+export const pickOf = (tripId: string, choices: number) =>
+  [...tripId].reduce(
+    (sum, char) => (Math.imul(sum, 31) + char.charCodeAt(0)) >>> 0,
+    0,
+  ) % choices;
+
 /** The photo for a city; where there are several, the trip id always picks the same one. */
 export function coverFor(
   city: string | undefined,
   tripId: string,
 ): Cover | null {
   const choices = city && covers[city.trim().toLowerCase()];
-  if (!choices) return null;
-  const hash = [...tripId].reduce(
-    (sum, char) => (Math.imul(sum, 31) + char.charCodeAt(0)) >>> 0,
-    0,
-  );
-  return choices[hash % choices.length]!;
+  return choices ? choices[pickOf(tripId, choices.length)]! : null;
 }
 
-/**
- * A trip's picture: the city's photo, else the city's name as a tag, else
- * (no city yet) the back of a postcard.
- */
+/** A trip's picture: the city's photo, else a suitcase with the city on its tag. */
 export function CityCover({
   city,
   tripId,
-  dates,
-  name,
-  label,
   small = false,
-  ring = true,
   className = "",
 }: {
   city: string | undefined;
   tripId: string;
-  dates: string;
-  /** What the postcard back is called, and the word in its postmark. */
-  name: string;
-  label: string;
   small?: boolean;
-  ring?: boolean;
   className?: string;
 }) {
   const cover = coverFor(city, tripId);
-  if (cover || !city) {
+  if (!cover)
     return (
-      <PlaceArt
-        place={{
-          name: cover?.alt ?? name,
-          essentials: label,
-          photo: cover?.src ?? null,
-        }}
-        showPhoto={cover !== null}
+      <Suitcase
+        name={city ?? "Where to?"}
+        pick={pickOf(tripId, 3)}
+        small={small}
         className={className}
       />
     );
-  }
-
-  // Hidden from screen readers: the title and dates beside it say the same.
-  const tag = `block w-full overflow-hidden rounded-[2px] bg-stamp-paper outline outline-1 -outline-offset-1 outline-black/10 ${className}`;
-  if (small) {
-    return (
-      <span aria-hidden className={`${tag} grid place-items-center px-1`}>
-        <span className="line-clamp-2 max-w-full text-center font-serif text-[13px] leading-tight [overflow-wrap:anywhere]">
-          {city}
-        </span>
-      </span>
-    );
-  }
   return (
-    <span aria-hidden data-qa="name-tag" className={`${tag} relative p-5`}>
-      <span className={`${sectionTitle} line-clamp-2 [overflow-wrap:anywhere]`}>
-        {city}
-      </span>
-      <span className="mt-2 block font-mono text-[11px] tracking-[0.14em] text-muted uppercase">
-        {dates}
-      </span>
-      <span className="absolute inset-x-5 bottom-4 h-px bg-ink/15 shadow-[0_-10px_0_rgb(29_26_22/0.15)]" />
-      {ring && (
-        <Postmark
-          label={city}
-          className="absolute right-5 bottom-5 h-[30%] max-h-24 min-h-14"
-        />
-      )}
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element -- static sample photos; no optimisation needed
+    <img
+      src={cover.src}
+      alt={cover.alt}
+      loading="lazy"
+      className={`block w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10 ${className}`}
+    />
   );
 }

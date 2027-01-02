@@ -272,10 +272,7 @@ export function PrototypeWorkspace({
         </button>
       </header>
 
-      <section
-        aria-label="The plan"
-        className="keepsake-desk -mx-3 mt-5 rounded-panel px-4 pt-6 pb-8 sm:mx-0 md:mt-8 md:px-10 md:pt-11 lg:pb-14"
-      >
+      <section aria-label="The plan" className="pt-6 pb-8 md:pt-9 lg:pb-14">
         {options.built && (
           <section
             data-qa="build-report"
@@ -598,7 +595,7 @@ export function PrototypeWorkspace({
         </div>
       </section>
 
-      <div className="mt-10 max-w-[640px] rounded-card bg-tint/60 p-6 [--notch:color-mix(in_srgb,var(--color-tint)_60%,var(--color-paper))]">
+      <div className="mt-10 max-w-[640px] rounded-card bg-tint/60 p-6">
         <CommitmentsPanel key={restarts} initial={trip.commitments} />
       </div>
 
@@ -613,7 +610,7 @@ export function PrototypeWorkspace({
 }
 
 // The itinerary is one sheet of paper. Ticket stubs on it take its colour.
-const sheet = "bg-card [--notch:var(--color-card)]";
+const sheet = "bg-card";
 const tab =
   "inline-flex min-h-9 items-center rounded-full px-4 font-sans text-[13px] text-ink shadow-[inset_0_0_0_1px_rgb(29_26_22/0.25)] transition-[background-color,color,scale] duration-150 ease-settle active:scale-[0.96] aria-selected:bg-ink aria-selected:text-paper pointer-coarse:min-h-11";
 // Three postcards fanned on a table; a plain row to swipe on a phone.

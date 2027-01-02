@@ -22,7 +22,7 @@ export function Stamp({
 export function DayStamp({ city, day }: { city: string; day: number }) {
   return (
     <Stamp
-      label={`${city.toUpperCase()} · DAY ${day}`}
+      label={`${city.toUpperCase()}, DAY ${day}`}
       spoken={`${city}, day ${day}`}
     />
   );

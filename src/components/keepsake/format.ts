@@ -21,16 +21,35 @@ export function shortDayLabel(date: string): string {
 }
 
 /** "10–12 May 2027", "28 Apr – 3 May 2027", "From 10 May 2027" or "Dates to be set". */
-export function dateRange(start: string | null, end: string | null): string {
+export function dateRange(
+  start: string | null,
+  end: string | null,
+  month: "short" | "long" = "short",
+): string {
   if (!start) return "Dates to be set";
-  const full = { day: "numeric", month: "short", year: "numeric" } as const;
+  const full = { day: "numeric", month, year: "numeric" } as const;
   if (!end) return `From ${part(start, full)}`;
   if (start === end) return part(start, full);
   if (start.slice(0, 7) === end.slice(0, 7)) {
     return `${part(start, { day: "numeric" })}–${part(end, full)}`;
   }
   const sameYear = start.slice(0, 4) === end.slice(0, 4);
-  return `${part(start, sameYear ? { day: "numeric", month: "short" } : full)} – ${part(end, full)}`;
+  return `${part(start, sameYear ? { day: "numeric", month } : full)} – ${part(end, full)}`;
+}
+
+/** "10 May" */
+export function dayAndMonth(date: string): string {
+  return part(date, { day: "numeric", month: "short" });
+}
+
+/** "Monday 10 May", with the year where `year` is set. */
+export function longDayLabel(date: string, year = false): string {
+  return part(date, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(year ? { year: "numeric" } : {}),
+  }).replace(",", "");
 }
 
 /** "Saturday" */

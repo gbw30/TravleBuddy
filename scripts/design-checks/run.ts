@@ -395,10 +395,10 @@ const scanText = () => {
   };
 };
 
-/** The paper and the type of the keepsake direction. */
+/** The page colour and the type of the signed-in screens. */
 const scanLook = () => {
   const probe = document.createElement("span");
-  probe.style.backgroundColor = "var(--color-paper)";
+  probe.style.backgroundColor = "var(--color-page)";
   document.body.append(probe);
   const paper = getComputedStyle(probe).backgroundColor;
   probe.remove();
@@ -678,19 +678,19 @@ async function screenRows(
   rows.push(
     row(
       screen.name,
-      "Paper background and serif headings",
+      "The page colour and serif headings",
       "TB-DSN-01",
       [
         ...(look.ground === look.paper
           ? []
           : [
-              `the background is ${look.ground}, not the paper colour ${look.paper}`,
+              `the background is ${look.ground}, not the page colour ${look.paper}`,
             ]),
         ...(/besley/i.test(look.heading)
           ? []
           : [`the heading is set in ${look.heading || "no heading found"}`]),
       ],
-      "the page is on paper and its heading is in the serif",
+      "the page has its colour and its heading is in the serif",
     ),
   );
 

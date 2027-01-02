@@ -8,6 +8,36 @@ const photos = {
     "CC BY 2.0",
     "Tram_Line_28_in_Alfama_(50662582522).jpg",
   ],
+  "journey-rails": [
+    "Insightwm",
+    "CC BY-SA 4.0",
+    "Hisatsu_Orange_line_coastal_trackage.jpg",
+  ],
+  "journey-wing": [
+    "PierreSelim",
+    "CC BY-SA 3.0",
+    "Embraer_190_-_Wing_and_winglet_at_sunset.jpg",
+  ],
+  "kyoto-arashiyama": [
+    "Losthornet",
+    "CC BY-SA 4.0",
+    "Togetsukyo_Bridge_and_river_weir_in_Arashiyama,_Kyoto,_May_2023.jpg",
+  ],
+  "lisbon-castle": [
+    "Miguel Vieira",
+    "CC BY 2.0",
+    "View_from_Miradouro_de_São_Pedro_de_Alcântara_(5703727643).jpg",
+  ],
+  "rome-saint-peter": [
+    "Christoph Strässler",
+    "CC BY-SA 2.0",
+    "Tiber_and_St._Peter's_Basilica,_Rome,_Italy.jpg",
+  ],
+  "tokyo-shinjuku": [
+    "Morio",
+    "CC BY-SA 3.0",
+    "Skyscrapers_of_Shinjuku_2009_January.jpg",
+  ],
   "fushimi-inari": [
     "Basile Morin",
     "CC BY-SA 4.0",
@@ -45,6 +75,7 @@ const photos = {
 const terms = {
   "CC BY 2.0": "licenses/by/2.0/",
   "CC BY 4.0": "licenses/by/4.0/",
+  "CC BY-SA 2.0": "licenses/by-sa/2.0/",
   "CC BY-SA 3.0": "licenses/by-sa/3.0/",
   "CC BY-SA 4.0": "licenses/by-sa/4.0/",
   CC0: "publicdomain/zero/1.0/",
@@ -79,7 +110,7 @@ export function PhotoCredit({ photo }: { photo: SamplePhoto }) {
 export function PhotoCredits({ photos }: { photos: Iterable<SamplePhoto> }) {
   return [...new Set(photos)].map((photo, i) => (
     <Fragment key={photo}>
-      {i > 0 && " · "}
+      {i > 0 && "; "}
       <PhotoCredit photo={photo} />
     </Fragment>
   ));

@@ -33,17 +33,25 @@ const textPairs = [
   ["terracotta-light", "ink"],
 ] as const;
 
-// The desk (D1). Its muted also lands on the paper sheets lying on it, and
-// the problem and day words sit straight on it.
-const deskPairs = [
-  ["desk-ink", "desk"],
-  ["desk-muted", "desk"],
-  ["desk-muted", "card"],
-  ["desk-muted", "stamp-paper"],
-  ["terracotta-deep", "desk"],
-  ["stamp", "desk"],
-  ["desk-ink-dark", "desk-dark"],
-  ["desk-muted-dark", "desk-dark"],
+// The signed-in screens (.travel-paper) and the papers on them.
+const travelPairs = [
+  ["ink", "page"],
+  ["page-muted", "page"],
+  ["page-muted", "card"],
+  ["page-muted", "tint"],
+  ["muted", "page"],
+  ["stamp", "page"],
+  ["stamp", "card"],
+  ["stamp", "postcard"],
+  ["terracotta", "page"],
+  ["terracotta-deep", "page"],
+  ["ink", "kraft"],
+  ["ink", "rose"],
+  ["card", "navy"],
+  ["card", "plum"],
+  ["card", "forest"],
+  ["card", "ochre"],
+  ["card", "sea"],
 ] as const;
 
 // Ink at an alpha, as it looks over a surface.
@@ -58,7 +66,7 @@ const inkOver = (alpha: number, surface: string) =>
     .join("")}`;
 
 describe("keepsake tokens", () => {
-  it.each(["#ffffff", "card", "paper", "desk"])(
+  it.each(["#ffffff", "card", "paper", "page", "kraft", "rose"])(
     "a field's edge reaches 3:1 on %s (WCAG 1.4.11)",
     (name) => {
       const surface = name.startsWith("#") ? name : token(name);
@@ -73,28 +81,33 @@ describe("keepsake tokens", () => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(deskPairs)("%s on %s meets WCAG AA", (fg, bg) => {
+  it.each(travelPairs)("%s on %s meets WCAG AA", (fg, bg) => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("deepens muted text on the desk, where the paper's muted falls short", () => {
-    expect(contrastRatio(token("muted"), token("desk"))).toBeLessThan(4.5);
+  it("keeps the signed-in look to its own scope, away from the landing page", () => {
     expect(css).toMatch(
-      /\.keepsake-desk \.text-muted \{\s*color: var\(--color-desk-muted\);/,
+      /\.travel-paper \.text-muted:not\(a, button\) \{\s*color: var\(--color-page-muted\);/,
     );
+    const landing = readFileSync(
+      new URL("./page.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(landing).not.toContain("travel-paper");
   });
 
   it("names the radius scale, and the styles use it", () => {
     for (const [name, px] of Object.entries({
       control: 10,
       photo: 2,
+      paper: 6,
       card: 12,
       sheet: 16,
       panel: 28,
     }))
       expect(css).toContain(`--radius-${name}: ${px}px;`);
     expect(field).toContain("rounded-control");
-    expect(panel).toContain("rounded-sheet");
+    expect(panel).toContain("rounded-paper");
   });
 
   it("sets the serif by x-height, smaller in a headline, and the sans not at all", () => {

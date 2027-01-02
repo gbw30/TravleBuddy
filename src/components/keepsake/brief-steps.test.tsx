@@ -142,7 +142,7 @@ describe("the trip brief on screen", () => {
     const html = at(3);
     const asked = [...html.matchAll(/<legend[^>]*>([^<]+)</g)].map((m) => m[1]);
     expect(asked).toEqual(brief.style.map((answer) => answer.asks));
-    expect(html.match(/rounded-sheet/g)).toHaveLength(3);
+    expect(html.match(/rounded-paper/g)).toHaveLength(3);
   });
 
   it("asks where, when and who in step 1, filled in from the trip", () => {

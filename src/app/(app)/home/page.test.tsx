@@ -27,7 +27,7 @@ describe("Home wording", () => {
     const html = renderToStaticMarkup(await HomePage());
 
     expect(html).toContain(
-      "Your next trip is waiting on <em>two answers.</em>",
+      'Your next trip is waiting on <em class="pen">two answers.</em>',
     );
     expect(html).toContain("Start another trip");
     expect(html).toMatch(/href="\/trips\/b">Lisbon<\/a>/);
@@ -57,8 +57,93 @@ describe("Home grouping", () => {
     expect(all).toContain('href="/trips/z">Unnamed trip</a>');
     expect(all).toContain("2 drafts not started");
     expect(all).toContain('href="/trips/y">Draft 2</a>');
+    // The photograph at the top first, then the small ones, each named once.
     expect(html).toMatch(
-      /Photos: <a [^>]*>Sonse<\/a>, <a [^>]*>CC BY 2\.0<\/a><\/p>/,
+      /Photos: <a [^>]*>Miguel Vieira<\/a>, <a [^>]*>CC BY 2\.0<\/a>; <a [^>]*>Sonse<\/a>, <a [^>]*>CC BY 2\.0<\/a><\/p>/,
     );
+  });
+});
+
+describe("Home's travel papers", () => {
+  const show = async (...trips: object[]) => {
+    mocks.listTrips.mockResolvedValue(trips);
+    return renderToStaticMarkup(await HomePage());
+  };
+  const dated = (id: string, city: string, state = "planning") => ({
+    ...trip(id, [city]),
+    state,
+    startDate: "2027-05-10",
+    endDate: "2027-05-13",
+  });
+
+  it("shows the city's own photograph, its day on a postmark and its ticket", async () => {
+    mocks.getTrip.mockResolvedValueOnce({
+      commitments: [
+        {
+          kind: "TRANSPORT",
+          title: "Flight · Osaka → Tokyo",
+          date: "2027-05-10",
+          startTime: "07:10",
+        },
+      ],
+    });
+    const html = await show(dated("a", "Tokyo"));
+    expect(html).toContain("tokyo-shinjuku-wide.jpg");
+    expect(html).toContain(">10 May</b>");
+    expect(html).toContain("10–13 May 2027. Nothing is booked yet.");
+    expect(html).toContain("Flight, Osaka to Tokyo");
+    expect(html).toContain("Monday 10 May 2027");
+    expect(html).not.toContain('data-qa="luggage-tag"');
+  });
+
+  it("hangs the city's tag on a picture of the journey where it has no photograph", async () => {
+    const html = await show(dated("a", "Ljubljana"));
+    expect(html).toMatch(/journey-(wing|rails)-wide\.jpg/);
+    expect(html).toMatch(
+      /data-qa="luggage-tag"[\s\S]*>Ljubljana<\/p><p>10–13 May 2027<\/p><p>3 nights<\/p>/,
+    );
+    expect(html).not.toContain(">10 May</b>");
+  });
+
+  it("says in words that a trip is past, and stamps it as visited", async () => {
+    const html = await show(
+      dated("a", "Ljubljana"),
+      dated("b", "Kyoto", "past"),
+    );
+    expect(html).toMatch(/aria-hidden="true"[^>]*>(<span[^>]*>)Visited</);
+    expect(html).toContain("Past, 10–13 May 2027");
+  });
+
+  it("says that the dates are open when only a month and a length are known", async () => {
+    const open = { ...trip("a", ["Tokyo"]), missingFacts: [] };
+    expect(await show(open)).toContain("Dates to be set. Nothing is booked");
+    // When the dates are still asked for, the line says so once.
+    expect(await show(trip("a", ["Tokyo"]))).not.toContain("Dates to be set");
+  });
+
+  it("names a second city beside the dates of the whole trip", async () => {
+    const two = { ...dated("a", "Ljubljana"), cities: ["Ljubljana", "Zagreb"] };
+    expect(await show(two)).toMatch(
+      />Ljubljana<\/p><p>and Zagreb<\/p><p>10–13 May 2027<\/p>/,
+    );
+  });
+
+  it("shows a set time as a ticket, and never a window such as a check-in", async () => {
+    mocks.getTrip.mockResolvedValueOnce({
+      commitments: [
+        {
+          id: "h",
+          kind: "STAY",
+          title: "Hotel Gracery",
+          date: "2027-05-10",
+          startTime: "15:00",
+          endTime: null,
+          timeShape: null,
+        },
+      ],
+    });
+    const html = await show(dated("a", "Tokyo"));
+    expect(html).not.toContain('data-qa="ticket-stub"');
+    expect(html).not.toContain("Hotel Gracery");
   });
 });

@@ -34,6 +34,9 @@ export const stampLabel =
   "font-mono text-[11px] tracking-[0.14em] text-muted uppercase";
 /** A header link; the underlined span inside it marks the current page. */
 export const navLink = `inline-flex min-h-8 items-center justify-center font-sans text-[15px] font-medium whitespace-nowrap text-muted transition-colors ${settle} hover:text-ink pointer-coarse:min-h-11`;
+/** Where a photograph runs on behind the navigation (Create), it gets paper of its own. */
+export const navOnPhoto =
+  "lg:group-has-[[data-photo-behind-nav]]/page:rounded-full lg:group-has-[[data-photo-behind-nav]]/page:bg-card lg:group-has-[[data-photo-behind-nav]]/page:px-6 lg:group-has-[[data-photo-behind-nav]]/page:py-[3px]";
 
 const display = "font-headline font-normal text-balance";
 export const pageTitle = `${display} text-[44px] leading-headline tracking-headline md:text-[72px]`;
@@ -41,7 +44,10 @@ export const sectionTitle = `${display} text-[30px] leading-none tracking-headli
 export const cardTitle = `${display} text-[24px] leading-[1.06] tracking-serif md:text-[27px]`;
 
 /** A sheet of paper lying on the page. */
-export const panel = "rounded-sheet bg-card shadow-sheet";
+export const panel =
+  "rounded-paper bg-card shadow-[0_0_0_1px_rgb(29_26_22/0.1),0_10px_26px_rgb(29_26_22/0.07)]";
+/** The card with a screen's name or headline, lying over the photograph above it. */
+export const headlineCard = "relative rounded-[4px] bg-card shadow-lift";
 /** A card that can be picked: it rises to meet the pointer. */
 export const lift =
   "transition-[translate,box-shadow] duration-300 ease-settle hover:-translate-y-1 hover:shadow-lift motion-reduce:transition-[box-shadow] motion-reduce:hover:translate-y-0";

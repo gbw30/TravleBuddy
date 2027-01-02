@@ -193,20 +193,20 @@ Last reviewed: 2026-12-29
 
 ## 12. Design, accessibility and the landing page (PRD 15)
 
-| ID        | Requirement                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TB-DSN-01 | The interface follows the keepsake direction: paper background, serif type, postcard cards, ticket-stub bookings, day stamps. On the landing page the paper lies on a painted sky.     |
-| TB-DSN-02 | A card flips on click, and a picked card visibly moves to its slot.                                                                                                                    |
-| TB-DSN-03 | Motion respects the device's reduced-motion setting.                                                                                                                                   |
-| TB-DSN-04 | Every screen is usable on a phone browser.                                                                                                                                             |
-| TB-DSN-05 | Every action can be performed with a keyboard.                                                                                                                                         |
-| TB-DSN-06 | Text meets WCAG AA contrast, and no information is carried by colour alone.                                                                                                            |
-| TB-DSN-07 | Cards, stamps and ticket stubs expose text equivalents to screen readers.                                                                                                              |
-| TB-DSN-08 | A clickable prototype of the main screens is approved by the product owner before the full interface is built.                                                                         |
-| TB-DSN-09 | Cards and the closer look are presentable when a place has no photo, price level or rating.                                                                                            |
-| TB-DSN-10 | Few words on a screen are highlighted by italics or the accent colour, and highlighting never becomes a pattern repeated from heading to heading.                                      |
-| TB-DSN-11 | Sample content shown to a visitor or a traveller is labelled as a sample. A trip with sample places says so in one line under its name; a trip with only real places has no such line. |
-| TB-DSN-12 | A new look for a screen is approved by the product owner as a mockup before it is built.                                                                                               |
+| ID        | Requirement                                                                                                                                                                                                                                                            |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TB-DSN-01 | The interface follows the keepsake direction: a calm, near-white page, serif type, one photograph at the top, and travel papers that each carry a fact: postcards, ticket stubs, stamps, postmarks, luggage tags. On the landing page the paper lies on a painted sky. |
+| TB-DSN-02 | A card flips on click, and a picked card visibly moves to its slot.                                                                                                                                                                                                    |
+| TB-DSN-03 | Motion respects the device's reduced-motion setting.                                                                                                                                                                                                                   |
+| TB-DSN-04 | Every screen is usable on a phone browser.                                                                                                                                                                                                                             |
+| TB-DSN-05 | Every action can be performed with a keyboard.                                                                                                                                                                                                                         |
+| TB-DSN-06 | Text meets WCAG AA contrast, and no information is carried by colour alone.                                                                                                                                                                                            |
+| TB-DSN-07 | Cards, stamps and ticket stubs expose text equivalents to screen readers.                                                                                                                                                                                              |
+| TB-DSN-08 | A clickable prototype of the main screens is approved by the product owner before the full interface is built.                                                                                                                                                         |
+| TB-DSN-09 | Cards and the closer look are presentable when a place has no photo, price level or rating.                                                                                                                                                                            |
+| TB-DSN-10 | Few words on a screen are highlighted by italics or the accent colour, and highlighting never becomes a pattern repeated from heading to heading.                                                                                                                      |
+| TB-DSN-11 | Sample content shown to a visitor or a traveller is labelled as a sample. A trip with sample places says so in one line under its name; a trip with only real places has no such line.                                                                                 |
+| TB-DSN-12 | A new look for a screen is approved by the product owner as a mockup before it is built.                                                                                                                                                                               |
 
 ### The landing page (PRD 15.6)
 

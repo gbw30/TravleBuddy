@@ -6,7 +6,8 @@ describe("coverFor", () => {
   it("matches the city in any case and has none for other cities", () => {
     expect(coverFor("LISBON", "a")?.src).toContain("alfama-tram");
     expect(coverFor("kyoto", "a")?.src).toContain("fushimi-inari");
-    expect(coverFor("Rome", "a")).toBeNull();
+    expect(coverFor("Rome", "a")?.src).toContain("rome-saint-peter");
+    expect(coverFor("Ghent", "a")).toBeNull();
     expect(coverFor(undefined, "a")).toBeNull();
   });
 

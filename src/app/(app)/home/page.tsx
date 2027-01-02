@@ -2,13 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CityCover, coverFor } from "@/components/keepsake/city-cover";
-import { Stamp } from "@/components/keepsake/day-stamp";
-import { dateRange, dayLabel } from "@/components/keepsake/format";
+import {
+  dateRange,
+  longDayLabel,
+  nightsBetween,
+} from "@/components/keepsake/format";
+import { LuggageTag } from "@/components/keepsake/luggage-tag";
 import { PhotoCredits } from "@/components/keepsake/photo-credit";
+import { dayLines, Postmark } from "@/components/keepsake/postmark";
 import {
   buttonLarge,
   cardTitle,
   eyebrow,
+  headlineCard,
   pageTitle,
   quiet,
   quietLarge,
@@ -16,11 +22,13 @@ import {
 } from "@/components/keepsake/styles";
 import { TicketStub } from "@/components/keepsake/ticket-stub";
 import { TripCardActions } from "@/components/keepsake/trip-card-actions";
+import { TripPhoto, tripPhoto } from "@/components/keepsake/trip-photo";
 import { getTrip, listTrips } from "@/features/trips";
 import {
   NEW_TRIP_TITLE,
   type MissingFact,
   type TripSummary,
+  windowOf,
 } from "@/features/trips/contracts";
 import { requireUser } from "@/lib/authorization";
 
@@ -63,40 +71,70 @@ const isDraft = (trip: TripSummary) =>
   trip.commitmentCount === 0 &&
   trip.missingFacts.length === 4;
 
-function Cover({
+/** "10–13 May 2027", with the month in full. */
+const datesOf = (trip: TripSummary) =>
+  dateRange(trip.startDate, trip.endDate, "long");
+
+/** The postmark of a trip that is over. */
+const visited = (trip: TripSummary): [string, string, string] => [
+  "Visited",
+  placeOf(trip),
+  (trip.endDate ?? trip.startDate ?? "").slice(0, 4),
+];
+
+/** Rename, archive and delete, folded away behind one word. */
+function MoreActions({
   trip,
-  name = nameOf(trip),
-  label = placeOf(trip),
-  ...rest
+  className = "",
 }: {
   trip: TripSummary;
-  name?: string;
-  label?: string;
-  small?: boolean;
-  ring?: boolean;
-  className: string;
+  className?: string;
 }) {
   return (
-    <CityCover
-      city={trip.cities[0]}
-      tripId={trip.id}
-      dates={dateRange(trip.startDate, trip.endDate)}
-      name={name}
-      label={label}
-      {...rest}
-    />
+    <details className={className}>
+      <summary className={`${quiet} cursor-pointer`}>
+        More<span className="sr-only"> for {nameOf(trip)}</span>
+      </summary>
+      <TripCardActions trip={trip} name={nameOf(trip)} />
+    </details>
   );
 }
 
-function State({ trip }: { trip: TripSummary }) {
+/** On the photograph when it is not of the trip's city: where to, and when. */
+function CityTag({ trip }: { trip: TripSummary }) {
+  const [city, second, third] = trip.cities;
+  const { startDate, endDate } = trip;
+  const nights = startDate && endDate ? nightsBetween(startDate, endDate) : 0;
+  // A trip that is over no longer asks where to.
+  const blank = !city && trip.state === "planning";
   return (
-    <span
-      className={
-        trip.state === "upcoming" ? "font-semibold text-terracotta" : ""
-      }
+    <LuggageTag
+      title={blank ? "Where to?" : placeOf(trip)}
+      size="large"
+      blank={blank}
+      className="absolute! top-14 right-[22px] rotate-3 [--string:260px] lg:top-[168px] lg:right-[max(60px,calc(50vw-540px))]"
     >
-      {stateLabel[trip.state]}
-    </span>
+      {/* The dates are the whole trip's, so its other cities are named too. */}
+      {second && (
+        <p>
+          {third
+            ? `and ${trip.cities.length - 1} more cities`
+            : `and ${second}`}
+        </p>
+      )}
+      <p>
+        {startDate
+          ? datesOf(trip)
+          : blank
+            ? "No city or dates yet"
+            : "No dates yet"}
+      </p>
+      {nights > 0 && (
+        <p>
+          {nights} {nights === 1 ? "night" : "nights"}
+        </p>
+      )}
+    </LuggageTag>
   );
 }
 
@@ -137,15 +175,28 @@ export default async function HomePage() {
   const started = others.filter((trip) => !isDraft(trip));
   const cards = started.slice(0, 4);
   const rows = started.slice(4);
-  const credits = [current, ...started].flatMap(
-    (trip) => coverFor(trip.cities[0], trip.id)?.photo ?? [],
-  );
   // The trip in front also shows its first booked ticket.
   const detail = await getTrip(userId, current.id);
-  const ticket = detail?.commitments.find((c) => c.date && c.startTime);
+  const ticket = detail?.commitments.find(
+    // A window, such as a check-in after 15:00, is no ticket.
+    (c) => c.date && c.startTime && !windowOf(c),
+  );
+  const { photo, ofCity } = tripPhoto(
+    current.cities[0],
+    current.id,
+    detail?.commitments,
+  );
+  const credits = [
+    photo.photo,
+    ...started.flatMap(
+      (trip) => coverFor(trip.cities[0], trip.id)?.photo ?? [],
+    ),
+  ];
   const booked =
     current.commitmentCount === 0
-      ? "Nothing is booked yet."
+      ? current.state === "past"
+        ? ""
+        : "Nothing is booked yet."
       : current.commitmentCount === 1
         ? "One thing is already decided."
         : `${current.commitmentCount} things are already decided.`;
@@ -158,117 +209,120 @@ export default async function HomePage() {
 
   return (
     <main>
-      <section className="grid items-center gap-10 py-12 md:grid-cols-[minmax(0,1fr)_min(42vw,520px)] md:gap-14 md:py-20">
-        <div className="min-w-0">
-          <p className={`${eyebrow} text-balance`}>
-            Welcome back · {stateLabel[current.state]} ·{" "}
-            {dateRange(current.startDate, current.endDate)}
-          </p>
-          <h1 className="mt-4 text-[46px] leading-headline tracking-headline text-balance [overflow-wrap:anywhere] md:text-[76px]">
-            {subject} {lead} <em>{accent}</em>
+      <TripPhoto photo={photo} className="mt-[22px] h-[300px] lg:h-[470px]">
+        {!ofCity && <CityTag trip={current} />}
+      </TripPhoto>
+      <section
+        className={`relative pb-[30px] lg:-mt-[232px] lg:pb-11 ${ofCity ? "-mt-[74px]" : "-mt-[46px]"}`}
+      >
+        <div
+          className={`${headlineCard} px-[22px] pt-7 pb-[22px] md:px-12 md:pt-11 md:pb-9 lg:w-[min(660px,58%)]`}
+        >
+          {/* A day still to come is also in the line under the headline. */}
+          {ofCity && current.startDate && (
+            <Postmark
+              lines={
+                current.state === "past"
+                  ? visited(current)
+                  : dayLines(placeOf(current), current.startDate)
+              }
+              spoken={
+                current.state === "past" ? `Visited: ${nameOf(current)}` : ""
+              }
+              className="absolute -top-16 right-[18px] [--d:92px] lg:-top-11 lg:-right-[34px] lg:[--d:104px]"
+            />
+          )}
+          <h1 className="text-[46px] leading-headline tracking-headline text-balance [overflow-wrap:anywhere] md:text-[clamp(60px,5.3vw,76px)]">
+            {subject} {lead} <em className="pen">{accent}</em>
           </h1>
-          <p className="mt-5 max-w-[30rem] text-lg text-pretty text-ink/80 md:text-xl">
+          <p className="mt-8 max-w-[30rem] text-lg text-pretty text-ink/80 md:text-xl">
             {current.title !== NEW_TRIP_TITLE &&
               current.title !== subject &&
               `${current.title}. `}
+            {/* A trip with only a month and a length still has its dates open. */}
+            {current.startDate
+              ? `${datesOf(current)}. `
+              : !current.missingFacts.includes("when") && "Dates to be set. "}
             {booked}
             {current.state === "planning" &&
               current.missingFacts.length > 0 &&
               ` Still to settle: ${list.format(current.missingFacts.map((fact) => factWord[fact]))}.`}
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-6">
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link href={`/trips/${current.id}`} className={buttonLarge}>
               {current.state === "planning" ? "Continue planning" : "Open trip"}
             </Link>
             <Link href="/trips/new" className={quietLarge}>
               Start another trip
             </Link>
+            <MoreActions trip={current} className="open:basis-full" />
           </div>
-          <TripCardActions trip={current} name={nameOf(current)} />
         </div>
-        {/* Keepsakes from the trip in front, laid out like things on a table. */}
-        <div className="relative h-[300px] md:h-[430px]">
-          <div className="absolute top-2 left-0 w-[76%] -rotate-3 rounded-[4px] bg-card p-2.5 shadow-print md:left-5">
-            <Cover
-              trip={current}
-              name={subject}
-              label={unnamed ? "Next trip" : placeOf(current)}
-              className="aspect-[4/3.2]"
+        {ticket && (
+          <div className="mt-[22px] max-w-[430px] -rotate-[1.6deg] lg:absolute lg:right-0 lg:bottom-[58px] lg:mt-0 lg:w-[38%]">
+            <TicketStub
+              time={ticket.startTime!}
+              title={ticket.title}
+              note={longDayLabel(ticket.date!, true)}
+              reservation={ticket.kind === "RESERVATION"}
             />
           </div>
-          {ticket && (
-            <div className="absolute bottom-0 left-0 w-[86%] -rotate-[1.5deg] shadow-print md:w-[370px]">
-              <TicketStub
-                time={ticket.startTime!}
-                title={ticket.title}
-                note={dayLabel(ticket.date!)}
-              />
-            </div>
-          )}
-        </div>
+        )}
       </section>
 
       {cards.length > 0 && (
-        <section
-          aria-labelledby="trips-heading"
-          className="border-t border-ink/12 pt-12"
-        >
+        <section aria-labelledby="trips-heading" className="pt-5">
           <h2 id="trips-heading" className={sectionTitle}>
             Your other trips
           </h2>
-          <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {/* The title link is stretched over each card, so the picture opens the trip. */}
+          <ul className="mt-8 grid gap-x-[26px] gap-y-[22px] sm:grid-cols-2 lg:grid-cols-4">
+            {/* Prints with a white edge. The title link is stretched over each, so the picture opens the trip. */}
             {cards.map((trip) => (
               <li
                 key={trip.id}
-                className="relative min-w-0 transition-[scale] duration-150 ease-settle [&:has(h3_a:active)]:scale-[0.99] motion-reduce:[&:has(h3_a:active)]:scale-100"
+                className="relative min-w-0 rounded-[3px] bg-card p-2.5 pb-3 shadow-[0_1px_2px_rgb(29_26_22/0.1),0_10px_24px_rgb(29_26_22/0.14)] transition-[scale] duration-150 ease-settle odd:-rotate-[0.9deg] even:rotate-[0.7deg] [&:has(h3_a:active)]:scale-[0.99] motion-reduce:[&:has(h3_a:active)]:scale-100"
               >
-                <div className="relative">
-                  <Cover
-                    trip={trip}
-                    // The visited stamp takes the postmark's corner.
-                    ring={trip.state !== "past"}
-                    className="aspect-[4/3] rounded-md"
-                  />
-                  {trip.state === "past" && (
-                    <span className="absolute right-3 bottom-4">
-                      <Stamp
-                        label={`${placeOf(trip).toUpperCase()} · ${trip.endDate?.slice(0, 4) ?? ""}`}
-                        spoken={`Visited: ${nameOf(trip)}`}
-                        solid
-                      />
-                    </span>
-                  )}
-                </div>
-                <p className={`${eyebrow} mt-4`}>
-                  <State trip={trip} /> ·{" "}
-                  {dateRange(trip.startDate, trip.endDate)}
-                </p>
-                <h3 className={`mt-1.5 ${cardTitle} [overflow-wrap:anywhere]`}>
-                  <Link
-                    href={`/trips/${trip.id}`}
-                    className={`${titleLink} after:absolute after:inset-0`}
-                  >
-                    {nameOf(trip)}
-                  </Link>
-                </h3>
-                {/* Above the stretched link, so these stay their own targets. */}
-                <TripCardActions
-                  trip={trip}
-                  name={nameOf(trip)}
-                  className="relative z-10 mt-2"
+                <CityCover
+                  city={trip.cities[0]}
+                  tripId={trip.id}
+                  className="aspect-[4/3]"
                 />
+                {trip.state === "past" && (
+                  <Postmark
+                    lines={visited(trip)}
+                    spoken=""
+                    className="absolute right-3.5 bottom-5 [--d:84px]"
+                  />
+                )}
+                <div
+                  className={`px-1.5 ${trip.state === "past" ? "pr-[104px]" : ""}`}
+                >
+                  <h3
+                    className={`mt-2 sm:mt-4 ${cardTitle} [overflow-wrap:anywhere]`}
+                  >
+                    <Link
+                      href={`/trips/${trip.id}`}
+                      className={`${titleLink} pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center after:absolute after:inset-0`}
+                    >
+                      {nameOf(trip)}
+                    </Link>
+                  </h3>
+                  <p className={`${eyebrow} sm:mt-1`}>
+                    {stateLabel[trip.state]},{" "}
+                    {trip.startDate ? datesOf(trip) : "dates to be set"}
+                  </p>
+                  {/* Above the stretched link, so these stay their own targets. */}
+                  <MoreActions trip={trip} className="relative z-10 w-fit" />
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {credits.length > 0 && (
-        <p className="mt-4 font-sans text-[12.5px] text-muted">
-          Photos: <PhotoCredits photos={credits} />
-        </p>
-      )}
+      <p className="mt-[38px] font-sans text-[12.5px] text-muted">
+        Photos: <PhotoCredits photos={credits} />
+      </p>
 
       {(rows.length > 0 || drafts.length > 0) && (
         <section aria-labelledby="all-trips-heading" className="mt-12">
@@ -285,7 +339,12 @@ export default async function HomePage() {
                 className="flex flex-wrap items-center gap-x-4 py-3"
               >
                 <span aria-hidden className="block h-12 w-16 shrink-0">
-                  <Cover trip={trip} small className="h-full" />
+                  <CityCover
+                    city={trip.cities[0]}
+                    tripId={trip.id}
+                    small
+                    className="h-full"
+                  />
                 </span>
                 <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-6">
                   <h3 className="min-w-0 font-serif text-[21px] leading-tight [overflow-wrap:anywhere] sm:flex-1">
@@ -300,15 +359,10 @@ export default async function HomePage() {
                     {dateRange(trip.startDate, trip.endDate)}
                   </p>
                   <p className="font-sans text-[13px] text-muted sm:w-24">
-                    <State trip={trip} />
+                    {stateLabel[trip.state]}
                   </p>
                 </div>
-                <details className="open:basis-full">
-                  <summary className={`${quiet} cursor-pointer`}>
-                    More<span className="sr-only"> for {nameOf(trip)}</span>
-                  </summary>
-                  <TripCardActions trip={trip} name={nameOf(trip)} />
-                </details>
+                <MoreActions trip={trip} className="open:basis-full" />
               </li>
             ))}
           </ul>

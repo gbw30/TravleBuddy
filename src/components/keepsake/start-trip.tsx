@@ -17,7 +17,8 @@ import {
 } from "@/features/trips/contracts";
 import { callApi } from "@/lib/trip-api";
 
-import { Stamp } from "./day-stamp";
+import { dateRange, longDayLabel } from "./format";
+import { LuggageTag } from "./luggage-tag";
 import { PhotoCredit } from "./photo-credit";
 import {
   button,
@@ -31,7 +32,6 @@ import {
   stampLabel,
 } from "./styles";
 import { TicketStub } from "./ticket-stub";
-import { BlankPostcard, PostalMarks } from "./trip-keepsake";
 
 /** Where the sample prototype goes instead of saving a trip. */
 export type SampleLinks = { together: string; brief: string; back: string };
@@ -107,6 +107,28 @@ const outcome: Record<Way, ReactNode> = {
   ),
 };
 
+const credit = (
+  <>
+    Photo: <PhotoCredit photo="alfama-tram" />
+  </>
+);
+/** Shown in two places, one at each width, so neither is fetched before it is seen. */
+function TramPhoto({ className }: { className: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- two sizes, both made by hand
+    <img
+      src="/prototype/photos/alfama-tram-wide.jpg"
+      srcSet="/prototype/photos/alfama-tram.jpg 960w, /prototype/photos/alfama-tram-wide.jpg 2000w"
+      // Cropped at the sides beside the questions, so it is drawn wider than its column.
+      sizes="(min-width: 1024px) 90vw, 66vw"
+      loading="lazy"
+      fetchPriority="high"
+      alt="Tram tracks curving up a cobbled street in Alfama"
+      className={`object-cover ${className}`}
+    />
+  );
+}
+
 /**
  * The start of a trip: tickets already held, then how to plan (PRD 5). With
  * `sample` it is the design prototype and saves nothing; without, it creates
@@ -160,10 +182,13 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
   }
 
   return (
-    <div className="grid items-start gap-16 py-8 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-20 lg:py-14">
+    <div className="grid items-start gap-3.5 pb-8 lg:grid-cols-[minmax(0,1fr)_var(--side)] lg:gap-16 lg:[--side:340px] xl:gap-20 xl:[--side:440px] lg:py-14">
+      <div className="mx-[calc(50%-50vw)] mt-3.5 mb-2 h-[150px] bg-sky lg:hidden">
+        <TramPhoto className="size-full object-[50%_78%]" />
+      </div>
       <div className="min-w-0">
         <h1 id="plan-heading" className={`rise ${pageTitle}`} style={rise(0)}>
-          How would you like to <em>plan?</em>
+          How would you like to plan?
         </h1>
         <p
           className="rise mt-4 text-[17px] text-pretty text-ink/75"
@@ -185,17 +210,17 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
               role="radio"
               aria-checked={way === key}
               onClick={() => setWay(key)}
-              className={`group/choice relative flex flex-col overflow-hidden rounded-card border border-row-edge bg-card text-left shadow-sheet active:scale-[0.98] aria-checked:border-ink aria-checked:ring-2 aria-checked:ring-ink ${lift}`}
+              className={`group/choice relative flex flex-col overflow-hidden rounded-paper border border-ink/14 bg-card text-left shadow-sheet active:scale-[0.98] aria-checked:border-ink aria-checked:ring-2 aria-checked:ring-ink ${lift}`}
             >
               <span
                 aria-hidden
-                className="absolute top-3.5 right-3.5 z-[2] grid size-6 place-items-center rounded-full bg-card text-[13px] text-paper shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)] transition-colors duration-150 group-aria-checked/choice:bg-ink group-aria-checked/choice:shadow-none"
+                className="absolute top-3.5 right-3.5 z-[2] grid size-6 place-items-center rounded-full bg-card text-[13px] text-transparent shadow-[inset_0_0_0_1.5px_rgb(29_26_22/0.3)] transition-colors duration-150 group-aria-checked/choice:bg-ink group-aria-checked/choice:text-paper group-aria-checked/choice:shadow-none"
               >
                 ✓
               </span>
               <span
                 aria-hidden
-                className="relative block h-32 shrink-0 overflow-hidden bg-tint"
+                className="relative block h-32 shrink-0 overflow-hidden bg-sky"
               >
                 {outcome[key]}
               </span>
@@ -206,7 +231,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                 </span>
               </span>
               <span className="mx-5 mt-3 block border-t border-ink/10 pt-3 pb-4 text-[13px] text-muted">
-                <span className="font-medium text-ink">{ways[key].time}</span> ·{" "}
+                <span className="font-medium text-ink">{ways[key].time}</span>,{" "}
                 {ways[key].note}
               </span>
             </button>
@@ -215,7 +240,8 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
 
         <section
           aria-label="Your tickets"
-          className="rise mt-5 rounded-sheet border border-row-edge bg-card shadow-sheet"
+          // An outline while nothing is booked; paper once there is a ticket.
+          className={`rise mt-5 rounded-[4px] border-[1.5px] ${tickets.length === 0 ? "border-dashed border-ink/50" : "border-ink/14 bg-card shadow-sheet"}`}
           style={rise(3)}
         >
           <div className="flex items-center gap-3.5 px-[18px] py-3 text-[15px]">
@@ -236,7 +262,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
           </div>
 
           {addingTickets && (
-            <div className="border-t border-dashed border-ink/15 p-[18px] [--notch:var(--color-card)]">
+            <div className="border-t border-dashed border-ink/15 p-[18px]">
               <p className="max-w-[32rem] text-[15px] text-muted">
                 Flights or trains you have booked decide your dates and cities,
                 so I start from them. Only where and when matter.
@@ -247,10 +273,8 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                     <li key={index}>
                       <TicketStub
                         time={ticket.arriveTime}
-                        title={`${typeWord[ticket.mode]} · ${ticket.from} → ${ticket.to}`}
-                        note={[ticket.arriveDate, ticket.reference]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        title={`${typeWord[ticket.mode]}, ${ticket.from} to ${ticket.to}`}
+                        note={`Arrives ${longDayLabel(ticket.arriveDate, true)}${ticket.reference ? `, ${ticket.reference}` : ""}`}
                       />
                       <button
                         type="button"
@@ -352,7 +376,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                     />
                   </label>
                   <label className={`${fieldLabel} sm:col-span-2`}>
-                    Flight or train number · optional
+                    Flight or train number (optional)
                     <input
                       name="reference"
                       className={input}
@@ -371,7 +395,7 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                     </span>
                     <span className="mt-2 block text-[13px] text-muted">
                       {draft.to
-                        ? `${draft.reference || "Arrive"} · ${draft.to}`
+                        ? `${draft.reference || "Arrive"}, ${draft.to}`
                         : "Your arrival will show here"}
                     </span>
                   </p>
@@ -414,31 +438,35 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
         </p>
       </div>
 
-      {/* Keepsakes beside the questions: a print, a postmark and a postcard waiting to be written. */}
+      {/* The photograph fills the window's right side, behind the navigation.
+          The tag on it is blank until a ticket says where to. */}
       <aside
-        className="rise relative hidden h-[600px] lg:block"
-        style={rise(2)}
+        data-photo-behind-nav
+        className="relative hidden min-h-[690px] self-stretch lg:block"
       >
-        <PostalMarks />
-        <div className="absolute top-2 left-14 w-[330px] rotate-[2.5deg] rounded-photo bg-card p-2.5 shadow-print">
-          {/* eslint-disable-next-line @next/next/no-img-element -- static sample photos */}
-          <img
-            src="/prototype/photos/alfama-tram.jpg"
-            alt=""
-            className="aspect-[3/3.3] w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10"
-          />
-          <p className="mt-1.5 text-right text-[11px] text-muted">
-            Photo: <PhotoCredit photo="alfama-tram" />
+        <div className="absolute -top-[132px] -bottom-[150px] left-0 w-[calc(var(--side)+max(40px,50vw-580px))] [clip-path:inset(0_0_0_-120px)]">
+          <TramPhoto className="size-full object-[42%_50%]" />
+          <p className="absolute right-[18px] bottom-4 rounded-[3px] bg-card px-2.5 py-1 text-[12px]">
+            {credit}
           </p>
+          <LuggageTag
+            title={tickets[0]?.to ?? "Where to?"}
+            blank={tickets.length === 0}
+            className="absolute! top-44 -left-[58px] w-64 -rotate-[4deg] [--string:230px]"
+          >
+            <p>
+              {tickets[0]
+                ? dateRange(
+                    tickets[0].arriveDate,
+                    tickets[0].arriveDate,
+                    "long",
+                  )
+                : "No city or dates yet"}
+            </p>
+          </LuggageTag>
         </div>
-        <span
-          aria-hidden
-          className="absolute top-[430px] -right-3 rotate-[14deg]"
-        >
-          <Stamp label="PAR AVION" spoken="" />
-        </span>
-        <BlankPostcard className="absolute bottom-6 left-0 w-[300px] -rotate-[4deg]" />
       </aside>
+      <p className="text-[12px] text-muted lg:hidden">{credit}</p>
     </div>
   );
 }

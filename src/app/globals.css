@@ -35,18 +35,26 @@
   --shadow-lift:
     0 2px 4px rgb(29 26 22 / 0.06), 0 18px 44px rgb(29 26 22 / 0.14);
   --color-tint: #ece3d3;
-  /* The desk (D1): the deeper warm surface the planning area lies on, with
-     its own text. The dark set waits for a dark keepsake palette (see
-     .keepsake-desk below). */
-  --color-desk: #e5d9c6;
-  --color-desk-ink: #1d1a16;
-  --color-desk-muted: #564e44;
-  --color-desk-dark: #0f0d0b;
-  --color-desk-ink-dark: #efe7d8;
-  --color-desk-muted-dark: #a69c8d;
-  /* Paper has square corners; the desk is the roundest thing on screen. */
+  /* The signed-in screens and the sample trip (.travel-paper below): a quiet
+     page, so the colour comes from photographs and from the travel papers. */
+  --color-page: #fbfaf7;
+  --color-page-muted: #5c554b;
+  --color-sky: #dfe7ea; /* behind a photo while it loads, and the choice cards */
+  --color-postcard: #f4f1ea; /* the written side of a postcard */
+  /* Travel papers. A colour repeats what its words say, never says it alone. */
+  --color-navy: #2f4a6b; /* tickets to travel with */
+  --color-plum: #6d2f4c; /* a table or another reservation */
+  --color-forest: #39614b;
+  --color-ochre: #9a5b1c;
+  --color-sea: #2f5f86;
+  --color-kraft: #ecd2a2; /* luggage tags: kraft, rose and card */
+  --color-rose: #edc0a8;
+  --color-brass: #a8763b;
+  --color-string: #8d6431;
+  /* Paper has square corners. */
   --radius-control: 10px;
   --radius-photo: 2px;
+  --radius-paper: 6px;
   --radius-card: 12px;
   --radius-sheet: 16px;
   --radius-panel: 28px;
@@ -436,24 +444,34 @@ body {
   background-image: var(--grain);
 }
 
-/* The desk. Utilities hold literal colours, so muted text on the desk is
-   deepened here; the paper sheets on it take the same muted, as in the
-   approved mockup. Unlayered, so it wins over the utility. */
-.keepsake-desk {
-  background: var(--color-desk);
-  color: var(--color-desk-ink);
+/* The signed-in screens and the sample trip. The landing page, sign-in and
+   the error pages keep the plain .keepsake-paper above. */
+:is(html, body):has(.travel-paper) {
+  background: var(--color-page);
 }
-.keepsake-desk .text-muted {
-  color: var(--color-desk-muted);
+.travel-paper {
+  background: var(--color-page);
+  /* A photograph runs from edge to edge of the window. */
+  overflow-x: clip;
 }
-/* Not switched on by the system setting: the paper around the desk is light
-   only, and a dark desk would put the components' dark ink on dark. */
-.keepsake-dark .keepsake-desk {
-  background: var(--color-desk-dark);
-  color: var(--color-desk-ink-dark);
+.travel-paper::before {
+  display: none;
 }
-.keepsake-dark .keepsake-desk .text-muted {
-  color: var(--color-desk-muted-dark);
+/* Utilities hold literal colours, so muted text is deepened here. Unlayered,
+   so it wins over the utility, also over a hover: links keep their own. */
+.travel-paper .text-muted:not(a, button) {
+  color: var(--color-page-muted);
+}
+/* A word in italics takes the colour of its sentence. The one accent is
+   Home's, a line of the pen in terracotta (an image cannot read a
+   token). */
+.travel-paper em {
+  color: inherit;
+}
+.travel-paper .pen {
+  padding-bottom: 0.08em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 14' preserveAspectRatio='none'%3E%3Cpath d='M2 9C60 3 130 4 180 6s90 3 118-1' fill='none' stroke='%23a4502c' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E")
+    0 100% / 100% 0.17em no-repeat;
 }
 
 /* The one word a heading picks out. In the base layer so a dark panel can
