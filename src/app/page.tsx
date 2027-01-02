@@ -328,7 +328,8 @@ export default async function Landing() {
                       <img
                         src={photo("nezu-shrine")}
                         srcSet={smallerFiles(photo("nezu-shrine"))}
-                        sizes="(max-width: 700px) 30vw, 27vw"
+                        // The story is laid out by the window's shape.
+                        sizes="(orientation: portrait) 78vw, 31vw"
                         alt=""
                         width={960}
                         height={569}
@@ -478,7 +479,7 @@ export default async function Landing() {
             <img
               src={photo("meiji-jingu")}
               srcSet={smallerFiles(photo("meiji-jingu"))}
-              sizes="(max-width: 700px) 40vw, 29vw"
+              sizes="(max-width: 700px) 40vw, (orientation: portrait) 50vw, 29vw"
               alt="A tall wooden torii gate among trees at Meiji Jingu, Tokyo"
               width={960}
               height={720}

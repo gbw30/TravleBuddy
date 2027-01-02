@@ -99,7 +99,7 @@ export function CityCover({
       sizes={
         small
           ? "72px"
-          : "(max-width: 639px) 66vw, (max-width: 1023px) 50vw, 300px"
+          : "(max-width: 639px) 76vw, (max-width: 1023px) 50vw, 300px"
       }
       alt={cover.alt}
       loading="lazy"

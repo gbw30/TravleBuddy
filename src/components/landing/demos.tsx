@@ -118,7 +118,7 @@ const photoOf = ({ photo }: CardPlace) =>
     ? {
         src: photo,
         srcSet: smallerFiles(photo),
-        sizes: "(max-width: 700px) 30vw, 27vw",
+        sizes: "(orientation: portrait) 38vw, 27vw",
       }
     : {};
 
