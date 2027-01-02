@@ -93,5 +93,6 @@ describe("the committed catalogue", () => {
         );
       }
     }
-  });
+    // About three seconds alone, and more beside the other test files.
+  }, 20_000);
 });
