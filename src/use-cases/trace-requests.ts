@@ -76,14 +76,25 @@ export async function loadTraceForm(userId: string): Promise<TraceFormData> {
 /** Each place in the trip's plan and in Saved for later. Null when the trip is not the traveller's. */
 async function placesIn(userId: string, tripId: string) {
   // Archived and finished trips count too.
-  if (!(await getTrip(userId, tripId))) return null;
+  const trip = await getTrip(userId, tripId);
+  if (!trip) return null;
   const { state } = await readPlanState(db, tripId);
   const where = new Map(
     state.shelf.map((item) => [item.placeId, "saved for later"]),
   );
+  // A slot's id counts dates, not the days of the plan: the two part where a
+  // date is lived twice. So the date is said, once the trip has one.
+  const start = trip.facts.startDate ?? state.provisionalStart;
+  const on = (slotId: string) => {
+    const number = Number(/^d(\d+)-/.exec(slotId)?.[1]);
+    if (!start) return `day ${number}`;
+    return dayOf(
+      new Date(Date.parse(`${start}T00:00:00Z`) + (number - 1) * 86_400_000),
+    );
+  };
   // The first day a place stands on is the one that names it.
   for (const [slotId, pick] of Object.entries(state.picks).reverse())
-    where.set(pick.placeId, `day ${/^d(\d+)-/.exec(slotId)?.[1] ?? "?"}`);
+    where.set(pick.placeId, on(slotId));
   const places = await getPlaces([...where.keys()], userId);
   return places.map(({ id, name }) => ({
     id,

@@ -15,6 +15,7 @@ export function DaySheet({
   day,
   label,
   city,
+  again,
   hasTravel,
   children,
 }: {
@@ -22,6 +23,8 @@ export function DaySheet({
   label: string;
   /** Said when the trip has more than one. */
   city: string | null;
+  /** "second Tuesday", on a date lived again. */
+  again: ReactNode;
   hasTravel: boolean;
   children: (travel: boolean) => ReactNode;
 }) {
@@ -37,6 +40,7 @@ export function DaySheet({
           {longDayLabel(day.date)}
           {city && `, ${city}`}
         </span>
+        {again}
       </h3>
       <div className="mt-2.5 mb-1 flex-1">{children(travel)}</div>
       {hasTravel && (

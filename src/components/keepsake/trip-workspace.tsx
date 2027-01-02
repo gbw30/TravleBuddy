@@ -30,6 +30,7 @@ import { CloserLook } from "./closer-look";
 import { DiscardReasons } from "./discard-reasons";
 import { dayLabel, longDayLabel, shortDayLabel } from "./format";
 import {
+  cityOfTwin,
   dayNote,
   inDay,
   PlanItinerary,
@@ -961,7 +962,7 @@ export function TripWorkspace({
                           your {slotWord[focusSlot.kind].toLowerCase()}
                         </h2>
                         <p className="font-sans text-[15px] text-muted">
-                          {`Day ${focusSlot.day}, ${longDayLabel(focusEntry.day.date)}, from ${focusSlot.start}`}
+                          {`Day ${focusSlot.day}, ${[longDayLabel(focusEntry.day.date), cityOfTwin(view, focusEntry.day)].filter(Boolean).join(", ")}, from ${focusSlot.start}`}
                         </p>
                       </div>
                     )}

@@ -21,8 +21,14 @@ export type ReportLine = { line: string; slotId: string | null };
 export type BuildReport = {
   /** The page asks for the next day until this is false (PRD 11.3). */
   building: boolean;
-  /** Each day, and whether the build has been through it. */
-  days: { day: number; date: string; built: boolean }[];
+  /** Each day, and how far the build is with it. A repeated date is built after the others. */
+  days: {
+    day: number;
+    date: string;
+    /** Said where the date comes twice, to tell the two days apart. */
+    city: string | null;
+    state: "built" | "next" | "later";
+  }[];
   /** What it built, in two or three sentences. */
   built: string[];
   /** What it assumed, each with the step of the brief where it is changed. */

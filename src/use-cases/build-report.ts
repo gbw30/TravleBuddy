@@ -1,5 +1,7 @@
+import { inBuildOrder } from "@/features/itinerary";
 import {
   isMeal,
+  repeatedDates,
   slotWords,
   type BuildProgress,
   type PlanEntry,
@@ -47,6 +49,14 @@ const USED: TasteTopic[] = [
 const SPELLED_OUT = 3;
 
 type Slot = Extract<PlanEntry, { type: "open" | "place" }>;
+
+/** "2 March" */
+const dateWords = (date: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
 
 /** The items with the same key together, in the order they first come. */
 function grouped<T>(items: T[], keyOf: (item: T) => string): T[][] {
@@ -139,7 +149,9 @@ export function buildReportOf(input: {
     (id) => !standingIds.has(id),
   ).length;
 
-  const nDays = view.days.length;
+  // A date lived twice, each side of the date line, is one day of the calendar.
+  const twice = repeatedDates(view.days);
+  const nDays = view.days.length - twice.length;
   const days = counted("days", count(nDays, "day"), "days-in-plan", nDays);
   const cities = computed("cities", list(input.cities), "trip-cities", {
     cities: input.cities.join(","),
@@ -185,6 +197,23 @@ export function buildReportOf(input: {
           ),
         )
       : say(sentence("built-days", "{days} in {cities}.", [days, cities])),
+    ...(twice.length > 0
+      ? [
+          say(
+            fixedSentence(
+              "built-dates-twice",
+              twice.length === 1
+                ? "{dates} comes twice."
+                : "{dates} come twice.",
+              [
+                computed("dates", list(twice.map(dateWords)), "dates-twice", {
+                  dates: twice.join(","),
+                }),
+              ],
+            ),
+          ),
+        ]
+      : []),
     say(
       standing.length === 0
         ? fixedSentence("built-nothing", "I have not placed anything yet.")
@@ -540,14 +569,24 @@ export function buildReportOf(input: {
       : []),
   ];
 
+  const order = inBuildOrder(view.days, progress);
   return {
     report: {
       building: progress.nextDay <= view.days.length,
-      days: view.days.map((day) => ({
-        day: day.day,
-        date: day.date,
-        built: day.day < progress.nextDay,
-      })),
+      days: view.days.map((day) => {
+        const step = order.indexOf(day) + 1;
+        return {
+          day: day.day,
+          date: day.date,
+          city: twice.includes(day.date) ? day.city : null,
+          state:
+            step < progress.nextDay
+              ? "built"
+              : step === progress.nextDay
+                ? "next"
+                : "later",
+        };
+      }),
       built: lines,
       assumed,
       unfitted,

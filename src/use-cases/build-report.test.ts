@@ -625,6 +625,53 @@ describe("the report of a build", () => {
     });
   });
 
+  describe("a flight back over the date line (TB-ITN-26)", () => {
+    const lived = (over: Partial<BuildProgress>) => {
+      const days: [string, string][] = [
+        ["2027-03-01", "Auckland"],
+        ["2027-03-02", "Auckland"],
+        ["2027-03-03", "Auckland"],
+        ["2027-03-02", "Honolulu"],
+        ["2027-03-03", "Honolulu"],
+        ["2027-03-04", "Honolulu"],
+      ];
+      const made = view(days.map(() => []));
+      return report({
+        view: {
+          ...made,
+          days: made.days.map((day, index) => ({
+            ...day,
+            date: days[index][0],
+            city: days[index][1],
+          })),
+        },
+        cities: ["Auckland", "Honolulu"],
+        progress: progress(over),
+      });
+    };
+
+    it("counts each date once and says which come twice", () => {
+      expect(lived({ nextDay: 7 }).built.join(" ")).toContain(
+        "4 days in Auckland and Honolulu. 2 March and 3 March come twice.",
+      );
+      expect(lived({ nextDay: 7 }).building).toBe(false);
+    });
+
+    it("ticks the days in the order they are built, with the city of a date that comes twice", () => {
+      // Three dates are behind it; 4 March is next, then the two repeated days.
+      const { days, building } = lived({ nextDay: 4 });
+      expect(building).toBe(true);
+      expect(days).toEqual([
+        { day: 1, date: "2027-03-01", city: null, state: "built" },
+        { day: 2, date: "2027-03-02", city: "Auckland", state: "built" },
+        { day: 3, date: "2027-03-03", city: "Auckland", state: "built" },
+        { day: 4, date: "2027-03-02", city: "Honolulu", state: "later" },
+        { day: 5, date: "2027-03-03", city: "Honolulu", state: "later" },
+        { day: 6, date: "2027-03-04", city: null, state: "next" },
+      ]);
+    });
+  });
+
   describe("a listing that says no, and an allergy (TB-MEM-05)", () => {
     const more = (...items: PlaceDto[]) => ({
       ...places,
@@ -784,8 +831,8 @@ describe("the report of a build", () => {
     const running = report({ progress: progress({ nextDay: 2 }) });
     expect(running.building).toBe(true);
     expect(running.days).toEqual([
-      { day: 1, date: "2027-04-12", built: true },
-      { day: 2, date: "2027-04-13", built: false },
+      { day: 1, date: "2027-04-12", city: null, state: "built" },
+      { day: 2, date: "2027-04-13", city: null, state: "next" },
     ]);
     expect(report().building).toBe(false);
   });

@@ -142,7 +142,7 @@ Exit evidence: TB-SYS-15 and TB-DSN-01 to TB-DSN-07 pass; every requirement in s
 - Met: TB-SYS-15 by the machine's checks, TB-DSN-01 to TB-DSN-07 in three browsers, TB-ITN-09 (moving by drag, checked in three browsers), TB-ITN-16, and TB-SYS-01 to TB-SYS-03. Of the 130 requirements in sections 2 to 13, 117 are met and 13 partly met; [each is listed with its evidence and what is missing](quality/requirements-evidence.md).
 - Faults the checks found and fixed on the way: a card that was closed when the traveller would arrive, a place offered although already decided, time to wander running into a booking, a packed day left without lunch, movement on hover under reduced motion, a slider that jumped back while saving, touch targets under 24 px, an assumed transfer arriving by the wrong clock, and a night flight that did not block the day it landed.
 - **On `main` since 2026-11-19** (pull request 69, merge commit `9a06c3e`). Its migration, which drops the earlier planner's 15 tables, reached QA and production after its code was deployed; the tables were copied out first.
-- Known limits: a trip across the International Date Line eastwards shows the repeated date once; the sample places have six restaurant names and nine sights per city outside Tokyo.
+- Known limits: a trip across the International Date Line eastwards showed the repeated date once (until 2027-01-02, Milestone 10); the sample places have six restaurant names and nine sights per city outside Tokyo.
 - Still needed for the exit: the developer's reading of the eight sample itineraries (PRD 18's sixth point); the QA gate, where every feature built since the last one is a `candidate`; a real phone and a screen reader; the first real call to the AI model and to the OpenStreetMap services; and the portfolio demonstration.
 
 ## Milestone 9: Trustworthy facts, wording and realistic days
@@ -180,6 +180,7 @@ Built so far:
 - **One palette with the landing page** (2027-01-01): every page now starts in a pale band of the landing page's morning sky (made paler and shorter on 2027-01-02, developer), and tickets and stamps have the same navy, plum, green and teal (TB-DSN-01).
 - **Home without a trip** (2027-01-01): one open day of the sample trip as a picture of the traveller's own, with a call to plan the first one (TB-HOM-07).
 - **Six findings of the branch review** (2027-01-01): saving again after a change somewhere else, a change of facts that moves many picks, the diet and allergy mark on every card of a place to eat, days in the air and over the date line, and at most five open requests about a place fact.
+- **A listing's no, and the date line** (2027-01-02): a card and the Quick plan report say outright that a listing says no to a diet (TB-MEM-05); a flight back over the date line repeats its dates under the city of arrival (TB-ITN-26).
 - **Speed** (2026-12-28): reads go side by side, a plan version is written in one statement, and a built day reads its city's places once. On the development server a pick went from 1,187 to 387 ms, undo from 1,033 to 325, a Quick plan day from 1,475 to 469 and the trip page from 797 to 305. A change that another one overtook now answers `stale_revision` instead of a 500, and a process keeps at most five changes open at once.
 - **Four pieces of 2026-12-31:** tabs, search and filters on Saved for later (TB-ITN-28); Besley as the headline typeface; true words on who chose a place, with the trace of a fact kept internal (TB-RSN-05, TB-TRU-07); and the five-step brief in the look of Home and Create.
 - **Sample places** (2027-01-01): a trip that uses them says so in one line under its name (TB-DSN-11).
@@ -204,7 +205,7 @@ Decided by the developer:
 
 Open:
 
-- An eastward flight over the date line: the repeated date under the city of arrival (TB-ITN-26, TB-ITN-07). Since 2027-01-01 the day before the flight keeps its slots.
+- A booking on a date lived twice over the date line, when nothing ties it to one of the two cities: asking which one needs a new field (TB-ITN-07).
 - The new landing page on a real phone with Safari.
 - The migration `20270101010000_trace_requests` on QA and on production, each before the code is deployed there.
 

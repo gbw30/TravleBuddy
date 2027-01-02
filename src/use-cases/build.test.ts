@@ -356,6 +356,103 @@ describe("building a trip one day at a time", () => {
     );
   });
 
+  it("builds the days a flight over the date line repeats after the others, and only those once it is added to a built trip (#119)", async () => {
+    const honolulu = {
+      ...tokyo,
+      name: "Honolulu",
+      country: "United States",
+      latitude: 21.31,
+      longitude: -157.86,
+      timeZone: "Pacific/Honolulu",
+    };
+    const facts = {
+      ...trip().facts,
+      cities: [
+        { city: tokyo, nights: 1 },
+        { city: honolulu, nights: 2 },
+      ],
+      endDate: "2027-05-13",
+    };
+    // It leaves Tokyo on day 2, a Tuesday, and lands on the Monday.
+    const flight = {
+      id: "east",
+      kind: "TRANSPORT",
+      title: "Flight",
+      date: "2027-05-11",
+      startTime: "18:00",
+      endDate: "2027-05-10",
+      endTime: "07:00",
+      reference: null,
+      note: null,
+      located: null,
+      transport: null,
+    } as CommitmentDto;
+    // Places enough in each city, by the city that is asked for.
+    const inBoth = [...sights, ...food].flatMap((item) => [
+      item,
+      {
+        ...item,
+        id: `h-${item.id}`,
+        name: `h-${item.id}`,
+        cityKey: "honolulu|united states",
+      },
+    ]);
+    store.places = inBoth;
+    const listed = (items: PlaceDto[]) => async (city: { name: string }) =>
+      inBoth.filter(
+        (item) =>
+          items.some(({ kind }) => kind === item.kind) &&
+          item.cityKey.startsWith(city.name.toLowerCase()),
+      );
+    mocks.listSights.mockImplementation(listed(sights));
+    mocks.listFoodNear.mockImplementation(listed(food));
+
+    mocks.getTrip.mockResolvedValue(trip({ facts }));
+    expect((await buildAll()).map(({ day }) => day)).toEqual([1, 2, 3, 4]);
+    const before = Object.entries(picks()).filter(([id]) =>
+      /^d[134]-/.test(id),
+    );
+    expect(before.length).toBeGreaterThan(8);
+
+    mocks.getTrip.mockResolvedValue(trip({ facts, commitments: [flight] }));
+    const steps = [await build(false), await build(false)];
+    expect(steps).toMatchObject([
+      { data: { day: 3, days: 6, done: false } },
+      { data: { day: 4, days: 6, done: true } },
+    ]);
+    expect(await build(false)).toMatchObject({ status: "refused" });
+    expect(picks()).toMatchObject(Object.fromEntries(before));
+    const ids = Object.keys(picks());
+    expect(ids).toContain("d1-rmorning");
+    expect(ids).toContain("d2-rmorning");
+    for (const [id, { placeId }] of Object.entries(picks()))
+      if (/-r/.test(id)) expect(placeId).toMatch(/^h-/);
+
+    // A night more: the new last day is the one left to build.
+    inBoth.push(
+      ...[...sights, ...food].map((item) => ({
+        ...item,
+        id: `h-more-${item.id}`,
+        name: `h-more-${item.id}`,
+        cityKey: "honolulu|united states",
+      })),
+    );
+    const built = picks();
+    const longer = {
+      ...facts,
+      cities: [facts.cities[0], { city: honolulu, nights: 3 }],
+      endDate: "2027-05-14",
+    };
+    mocks.getTrip.mockResolvedValue(
+      trip({ facts: longer, commitments: [flight] }),
+    );
+    expect(await build(false)).toMatchObject({
+      data: { day: 7, days: 7, done: true },
+    });
+    expect(Object.keys(picks()).some((id) => id.startsWith("d5-"))).toBe(true);
+    expect(picks()).toMatchObject(built);
+  });
+
   it("refuses to continue when no build is in progress, or once it is finished", async () => {
     expect(await build(false)).toEqual({
       status: "refused",

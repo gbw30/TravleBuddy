@@ -137,6 +137,12 @@ export type PlanFlag = {
   fix: string | null;
 };
 
+/** The dates of a plan that are lived twice, each side of a flight back over the date line. */
+export function repeatedDates(days: { date: string }[]): string[] {
+  const dates = days.map(({ date }) => date);
+  return dates.filter((date, at) => dates.indexOf(date) < at);
+}
+
 export type TravelLeg = Leg;
 
 /**
@@ -198,6 +204,12 @@ type PlanEntryBody =
         arrives: string | null;
         arrivesOn: string | null;
       } | null;
+      /**
+       * Set once for a ticket that lands on an earlier date than it leaves:
+       * where it leaves, or where it lands when that starts the trip
+       * (TB-ITN-26).
+       */
+      backADay?: { left: string; lands: string };
       /** Travel to a confirmed stay's check-in. Absent on every other commitment. */
       travelIn?: TravelLeg | null;
       /** Set when the step is laid inside a window, with the commitment's own title as `name`. */

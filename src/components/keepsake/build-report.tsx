@@ -135,7 +135,6 @@ export function BuildProgress({
   /** False while a question is the page's headline. */
   headline?: boolean;
 }) {
-  const working = report.days.find((day) => !day.built)?.day;
   return (
     <section
       data-qa="build-report"
@@ -155,11 +154,11 @@ export function BuildProgress({
             key={day.day}
             className="flex flex-wrap justify-between gap-x-4 rounded-photo border border-ink/10 px-4 py-2.5"
           >
-            <span>{`Day ${day.day}, ${dayLabel(day.date)}`}</span>
+            <span>{`Day ${day.day}, ${dayLabel(day.date)}${day.city ? `, ${day.city}` : ""}`}</span>
             <span className="font-sans text-[13px] text-muted">
-              {day.built
+              {day.state === "built"
                 ? "built"
-                : day.day === working && !problem
+                : day.state === "next" && !problem
                   ? "working on it…"
                   : "to come"}
             </span>

@@ -486,7 +486,7 @@ describe("a finished plan", () => {
       withDays(morning(2), {
         ...lines,
         building: true,
-        days: [{ day: 1, date: "2027-05-10", built: false }],
+        days: [{ day: 1, date: "2027-05-10", city: null, state: "next" }],
       }),
     );
     expect(html).toContain(">Building your trip</h2>");

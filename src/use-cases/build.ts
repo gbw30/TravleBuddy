@@ -1,6 +1,7 @@
 import {
   applyPlanAction,
   buildPlanView,
+  inBuildOrder,
   readBuild,
   readPlanState,
   settle,
@@ -55,6 +56,8 @@ export type BuildStep = {
 };
 
 type Prepared = {
+  /** Which step of the build this is, from 1, and the day it built. */
+  step: number;
   day: number;
   days: number;
   /** The pace to set first, then the picks, in the order they were made. */
@@ -105,9 +108,11 @@ async function prepareDay(
   const bare = await contextFor(trip, state, userId, [], taste, {
     getPlaces: async () => [],
   });
-  const ahead = buildPlanView(state, bare).days[
-    start ? 0 : (before?.nextDay ?? 0) - 1
-  ];
+  const { days: bareDays } = buildPlanView(state, bare);
+  const ahead =
+    start || !before
+      ? bareDays[0]
+      : inBuildOrder(bareDays, before)[before.nextDay - 1];
   const toFill = new Set(
     ahead?.entries
       .filter(isSlot)
@@ -154,7 +159,10 @@ async function prepareDay(
     empty: start ? [] : before!.empty,
     unreachable: start ? false : before!.unreachable,
   };
-  const dayNumber = progress.nextDay;
+  // A date lived twice over the date line is built after the others, so the
+  // saved step stays the same day when such a ticket is added (#119).
+  const step = progress.nextDay;
+  const dayNumber = inBuildOrder(view.days, progress)[step - 1].day;
   const tried = new Set<string>();
 
   for (;;) {
@@ -217,8 +225,9 @@ async function prepareDay(
     if (!placed) progress.empty.push(entry.slotId);
   }
 
-  progress.nextDay = dayNumber + 1;
+  progress.nextDay = step + 1;
   return {
+    step,
     day: dayNumber,
     days: view.days.length,
     changes,
@@ -324,7 +333,7 @@ export async function buildNextDay(input: {
         day: prepared.day,
         days: prepared.days,
         filled: placed.length,
-        done: prepared.day >= prepared.days,
+        done: prepared.step >= prepared.days,
       };
     },
   });

@@ -65,6 +65,16 @@ describe("the trip page", () => {
     );
   });
 
+  it("opens at a slot of a date lived twice, whose id is the longest there is", async () => {
+    mocks.loadPlan.mockClear();
+    mocks.loadPlan.mockResolvedValue(null);
+    await TripPage({
+      params: Promise.resolve({ tripId: "trip-1" }),
+      searchParams: Promise.resolve({ slot: "d400-rafternoon-2" }),
+    });
+    expect(mocks.loadPlan.mock.calls[0][2]).toBe("d400-rafternoon-2");
+  });
+
   it("reads the conversation again when the plan has just made a proposal, so it is in the thread", async () => {
     mocks.planningMode = "GUIDED";
     const open = () =>

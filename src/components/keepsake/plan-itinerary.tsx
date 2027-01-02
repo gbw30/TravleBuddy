@@ -1,5 +1,6 @@
 import {
   placeWordFor,
+  repeatedDates,
   SLOT_WORDS,
   type PlanDay,
   type PlanEntry,
@@ -81,9 +82,18 @@ type SlotEntry = Extract<PlanEntry, { type: "open" | "place" }>;
 const isSlot = (entry: PlanEntry): entry is SlotEntry =>
   entry.type === "open" || entry.type === "place";
 
-/** "Day 2, 09:30 Morning" */
-export function slotLabel(day: number, entry: SlotEntry): string {
-  return `Day ${day}, ${entry.start} ${slotWord[entry.kind]}`;
+/** "Day 2, 09:30 Morning", with the city where the date comes twice. */
+export function slotLabel(
+  day: number,
+  entry: SlotEntry,
+  city: string | null = null,
+): string {
+  return `Day ${day}, ${city ? `${city}, ` : ""}${entry.start} ${slotWord[entry.kind]}`;
+}
+
+/** The city of a day whose date comes twice in the plan, to tell the two apart. */
+export function cityOfTwin(view: PlanView, day: PlanDay): string | null {
+  return repeatedDates(view.days).includes(day.date) ? day.city : null;
 }
 
 /** Every slot a place could go into, for the "move to" and "place in" menus. */
@@ -94,7 +104,7 @@ export function slotOptions(view: PlanView, except?: string) {
       .filter((entry) => entry.slotId !== except)
       .map((entry) => ({
         value: entry.slotId,
-        label: slotLabel(day.day, entry),
+        label: slotLabel(day.day, entry, cityOfTwin(view, day)),
       })),
   );
 }
@@ -314,7 +324,7 @@ export function PlanItinerary({
             : "divide-y divide-ink/12"
         }
       >
-        {view.days.map((day) => {
+        {view.days.map((day, at) => {
           // `travel`: the way to a row and the area it is in, which a day's own sheet folds away.
           const row = (entry: PlanEntry, index: number, travel: boolean) => {
             if (entry.type === "commitment") {
@@ -371,13 +381,21 @@ export function PlanItinerary({
                       }
                     />
                   )}
-                  {entry.ticket?.arrivesOn &&
-                    entry.ticket.arrivesOn < day.date && (
-                      <BackADay
-                        left={day.date}
-                        lands={entry.ticket.arrivesOn}
-                      />
-                    )}
+                  {entry.backADay && (
+                    <BackADay
+                      {...entry.backADay}
+                      again={view.days
+                        .slice(at + 1)
+                        .map(({ date }) => date)
+                        .filter(
+                          (date) =>
+                            date <= entry.backADay!.left &&
+                            view.days
+                              .slice(0, at + 1)
+                              .some((lived) => lived.date === date),
+                        )}
+                    />
+                  )}
                   {entry.ticket &&
                     !entry.ticket.arrivesOn &&
                     entry.ticket.arrives &&
@@ -687,7 +705,18 @@ export function PlanItinerary({
               </li>
             );
           };
-          const label = `Day ${day.day}, ${dayLabel(day.date)}`;
+          const twin = cityOfTwin(view, day);
+          const label = `Day ${day.day}, ${dayLabel(day.date)}${twin ? `, ${twin}` : ""}`;
+          const again = view.days
+            .slice(0, at)
+            .some(({ date }) => date === day.date) && (
+            <>
+              {" "}
+              <span className="inline-block font-sans text-[13px] font-normal tracking-normal text-terracotta-deep">
+                second {weekdayName(day.date)}
+              </span>
+            </>
+          );
           const rows = (travel: boolean) => (
             <>
               <DayRows
@@ -714,7 +743,10 @@ export function PlanItinerary({
                 day={day}
                 label={label}
                 // A day that changes city names both above their own rows.
-                city={cities.size > 1 && here.size < 2 ? day.city : null}
+                city={
+                  twin ?? (cities.size > 1 && here.size < 2 ? day.city : null)
+                }
+                again={again}
                 hasTravel={day.entries.some(
                   (entry) =>
                     ("travelIn" in entry && Boolean(entry.travelIn)) ||
@@ -742,7 +774,9 @@ export function PlanItinerary({
                     Day {day.day}{" "}
                     <span className="ml-1.5 font-normal text-muted max-[701px]:ml-0 max-[701px]:block max-[701px]:text-[13px]">
                       {longDayLabel(day.date)}
+                      {twin && `, ${twin}`}
                     </span>
+                    {again}
                   </h3>
                   <span
                     aria-hidden
@@ -814,21 +848,9 @@ function DayRows({
       blocks.push({ journey, city: entry.city, at: [index] });
     }
   });
-  // The city a back-a-day ticket lands in repeats its date: say so in its heading.
-  const repeated = new Map<number, string>();
-  blocks.forEach((block, index) => {
-    for (const at of block.at) {
-      const entry = day.entries[at];
-      const landed =
-        entry.type === "commitment" ? entry.ticket?.arrivesOn : null;
-      if (landed && landed < day.date && blocks[index + 1]) {
-        repeated.set(index + 1, landed);
-      }
-    }
-  });
   return (
     <div className="space-y-3.5">
-      {blocks.map((block, blockIndex) => {
+      {blocks.map((block) => {
         const rows = (
           <ol>{block.at.map((index) => row(day.entries[index], index))}</ol>
         );
@@ -841,12 +863,6 @@ function DayRows({
             >
               <h4 className="mb-2 font-serif text-[19px] leading-tight tracking-serif">
                 {block.city}
-                {repeated.has(blockIndex) && (
-                  <span className="ml-2 font-sans text-[13px] tracking-normal text-terracotta-deep">
-                    {shortDayLabel(repeated.get(blockIndex)!)}, second{" "}
-                    {weekdayName(repeated.get(blockIndex)!)}
-                  </span>
-                )}
               </h4>
               {rows}
             </div>

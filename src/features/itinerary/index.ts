@@ -1,5 +1,6 @@
 // The Itinerary service interface: laying a plan out, changing it and saving
 // its versions. Browser code imports ./contracts instead.
+export { inBuildOrder } from "./calendar";
 export {
   buildPlanView,
   kindSuitsSlot,

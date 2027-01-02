@@ -617,7 +617,9 @@ describe("a ticket that lands on an earlier date than it leaves (#119)", () => {
       { type: "allowance", way: "to", start: "08:00" },
       { type: "commitment", ticket: { arrivesOn: "2027-03-02" } },
     ]);
-    expect(slots(plan[3].entries)).toEqual(whole);
+    // Then the landing date and the day of the flight again, in Honolulu.
+    expect(slots(plan[3].entries)).toEqual([]);
+    expect(slots(plan[4].entries)).toEqual(whole);
   });
 
   it("does so when that day is the trip's first, with or without zones", () => {

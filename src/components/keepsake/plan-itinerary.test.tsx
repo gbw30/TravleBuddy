@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { PlanView } from "@/features/itinerary/contracts";
+import type { PlanEntry, PlanView } from "@/features/itinerary/contracts";
 import type { CardDto } from "@/features/recommendations/contracts";
 
 import {
@@ -840,6 +840,9 @@ describe("a ticket that lands before it left (TB-ITN-26)", () => {
             minutes: 540,
             slotId: null,
             ticket: { from: "Tokyo", to: "Honolulu", arrives, arrivesOn },
+            ...(arrivesOn && arrivesOn < date
+              ? { backADay: { left: date, lands: arrivesOn } }
+              : {}),
             city: "Tokyo",
           },
         ],
@@ -847,49 +850,141 @@ describe("a ticket that lands before it left (TB-ITN-26)", () => {
     ],
   });
 
-  it("says which weekday comes twice when it lands on an earlier date", () => {
-    const html = render(
-      false,
-      flight("2027-07-11", "01:00", "13:30", "2027-07-10"),
-    );
-    expect(html).toContain('data-qa="back-a-day"');
+  const slot = (id: string, city: string): PlanEntry => ({
+    type: "open",
+    slotId: id,
+    kind: "lunch",
+    start: "12:30",
+    cityKey: `${city.toLowerCase()}|x`,
+    city,
+  });
+  /** Auckland to Honolulu on 3 March, which lands on 2 March: eight days for six dates. */
+  const over: PlanView = (() => {
+    const [flown] = flight("2027-03-03", "10:00", "20:00", "2027-03-02").days;
+    const days: [string, string, PlanEntry[]][] = [
+      ["2027-03-01", "Auckland", [slot("d1-lunch", "Auckland")]],
+      ["2027-03-02", "Auckland", [slot("d2-lunch", "Auckland")]],
+      ["2027-03-03", "Auckland", flown.entries],
+      ["2027-03-02", "Honolulu", []],
+      ["2027-03-03", "Honolulu", [slot("d3-rlunch", "Honolulu")]],
+      ["2027-03-04", "Honolulu", [slot("d4-lunch", "Honolulu")]],
+    ];
+    return {
+      ...view,
+      unplaced: [],
+      days: days.map(([date, city, entries], at) => ({
+        ...view.days[0],
+        day: at + 1,
+        date,
+        city,
+        entries,
+      })),
+    };
+  })();
+  const words = (html: string) =>
+    html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+
+  it("says which weekdays come twice when it lands on an earlier date", () => {
+    const html = render(false, over);
+    expect(html.match(/data-qa="back-a-day"/g)).toHaveLength(1);
     expect(html).toContain("You go back a day");
-    expect(html).toContain("You get Saturday twice");
+    expect(html).toContain("You get Tuesday and Wednesday twice.");
+    expect(html).not.toContain("behind");
     expect(html).not.toContain("earlier on the clock");
   });
 
-  it("repeats the landing date in the heading of the city it lands in", () => {
-    const base = flight("2027-07-11", "01:00", "13:30", "2027-07-10");
+  it("names only a weekday that really comes twice", () => {
+    // The trip starts with the flight, so its landing date comes once.
+    expect(render(false, { ...over, days: over.days.slice(2) })).toContain(
+      "You get Wednesday twice.",
+    );
+    // The flight ends the trip: nothing comes again.
+    const last = render(false, { ...over, days: over.days.slice(0, 3) });
+    expect(last).toContain("You go back a day");
+    expect(last).toContain("You land on Tuesday.");
+    expect(last).not.toContain("twice");
+  });
+
+  it("counts only the dates its own flight repeats, in a trip with two such flights", () => {
+    const later = over.days.map((day) => ({
+      ...day,
+      day: day.day + 6,
+      date: day.date.replace("-03-", "-05-"),
+      entries: day.entries.map((entry) =>
+        entry.type === "commitment"
+          ? {
+              ...entry,
+              commitmentId: "g",
+              ticket: { ...entry.ticket!, arrivesOn: "2027-05-02" },
+              backADay: { left: "2027-05-03", lands: "2027-05-02" },
+            }
+          : { ...entry, slotId: `${"slotId" in entry ? entry.slotId : ""}-b` },
+      ) as PlanEntry[],
+    }));
+    const html = render(false, { ...over, days: [...over.days, ...later] });
+    expect(html.match(/You get [^.]+ twice\./g)).toEqual([
+      "You get Tuesday and Wednesday twice.",
+      "You get Sunday and Monday twice.",
+    ]);
+  });
+
+  it("says it at the landing that starts the trip, and for a ticket without details", () => {
+    const [landed] = over.days[2].entries;
     const html = render(false, {
-      ...base,
+      ...over,
       days: [
         {
-          ...base.days[0],
-          entries: [
-            ...base.days[0].entries,
-            {
-              type: "allowance",
-              way: "from",
-              mode: "FLIGHT",
-              start: "13:30",
-              minutes: 60,
-              city: "Honolulu",
-            },
-            {
-              type: "open",
-              slotId: "d1-dinner",
-              kind: "dinner",
-              start: "19:00",
-              cityKey: "honolulu|united states",
-              city: "Honolulu",
-            },
-          ],
+          ...over.days[3],
+          day: 1,
+          entries: [{ ...landed, ticket: null } as PlanEntry],
         },
+        { ...over.days[4], day: 2 },
       ],
     });
-    expect(html).toContain('data-qa="journey-strip"');
-    expect(html).toContain("Sat 10 Jul");
-    expect(html).toMatch(/Honolulu[\s\S]*second[\s\S]*Saturday/);
+    expect(words(html)).toContain("You go back a dayYou land on Tuesday.");
+  });
+
+  it("names the city of a date that comes twice, and says the second time", () => {
+    for (const spread of [false, true]) {
+      const html = renderToStaticMarkup(
+        <PlanItinerary
+          view={over}
+          chosen={{}}
+          focusSlotId={null}
+          readOnly={false}
+          spread={spread}
+          {...handlers}
+        />,
+      );
+      const headings = [...html.matchAll(/<h3.*?<\/h3>/g)].map(([h]) =>
+        words(h).trim(),
+      );
+      const ordinary = spread ? ", Auckland" : "";
+      expect(headings).toEqual([
+        `Day 1 Monday 1 March${ordinary}`,
+        "Day 2 Tuesday 2 March, Auckland",
+        "Day 3 Wednesday 3 March, Auckland",
+        "Day 4 Tuesday 2 March, Honolulu second Tuesday",
+        "Day 5 Wednesday 3 March, Honolulu second Wednesday",
+        `Day 6 Thursday 4 March${spread ? ", Honolulu" : ""}`,
+      ]);
+      expect(html).toContain('aria-label="Day 2, Tue 2 Mar 2027, Auckland"');
+      expect(html).toContain('aria-label="Day 4, Tue 2 Mar 2027, Honolulu"');
+      expect(html).toContain('aria-label="Day 6, Thu 4 Mar 2027"');
+    }
+  });
+
+  it("tells the two days of one date apart in the move menu", () => {
+    expect(slotOptions(over).map(({ label }) => label)).toEqual([
+      "Day 1, 12:30 Lunch",
+      "Day 2, Auckland, 12:30 Lunch",
+      "Day 5, Honolulu, 12:30 Lunch",
+      "Day 6, 12:30 Lunch",
+    ]);
+  });
+
+  it("opens the repeated day when its slot is being chosen", () => {
+    expect(currentDay(over, "d3-rlunch")).toBe(5);
   });
 
   it("shows only a small clock when it lands on the same date at an earlier time", () => {

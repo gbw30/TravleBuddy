@@ -20,7 +20,20 @@ import {
 } from "@/features/trips/contracts";
 
 import {
+  addDays,
+  allowanceOf,
+  calendarOf,
+  dayIds,
+  fliesInto,
+  daysBetween,
+  isOn,
+  mayBeOn,
+  toMinutes,
+  type CalendarDay,
+} from "./calendar";
+import {
   isMeal,
+  SLOT_KINDS,
   slotWords,
   type Pace,
   type PlanBlocker,
@@ -102,17 +115,6 @@ const LATE_START = 90;
 const MEAL_MINUTES = 75;
 /** A meal may start this much later than usual; after that it is no longer a gap to fill. */
 const MEAL_LATE = 60;
-/**
- * Minutes the plan allows before and after a ticket: to the airport or station
- * and through check-in, then out of it. Any mode but a flight is ground.
- */
-export const ALLOWANCE: Record<
-  "FLIGHT" | "GROUND",
-  { before: number; after: number }
-> = {
-  FLIGHT: { before: 120, after: 60 },
-  GROUND: { before: 30, after: 20 },
-};
 /** An assumed transfer, with no ticket, keeps these. */
 const ASSUMED_BEFORE = 60;
 const ASSUMED_AFTER = 30;
@@ -124,25 +126,24 @@ export const NIGHT_AT_STAY_UNTIL = 3 * 60;
 const MIN_WANDER = 30;
 const ASSUMED_TRANSFER_START = 12 * 60;
 
-const toMinutes = (clock: string) =>
-  Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 const toClock = (minutes: number) => {
   const capped = Math.min(Math.max(Math.round(minutes), 0), 1439);
   return `${String(Math.floor(capped / 60)).padStart(2, "0")}:${String(capped % 60).padStart(2, "0")}`;
 };
-const DAY_MS = 86_400_000;
-const addDays = (date: string, days: number) =>
-  new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
-    .toISOString()
-    .slice(0, 10);
-const daysBetween = (from: string, to: string) =>
-  Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS,
-  );
+/**
+ * The slot of one kind on one day. `day` is the id of the day (`dayIds`): the
+ * number of its date, and a letter when the date is lived again: "d3-rlunch".
+ */
+export function slotId(day: number | string, kind: SlotKind): string {
+  const [, number, again] = /^(\d+)(\D?)$/.exec(String(day))!;
+  return `d${number}-${again}${kind}`;
+}
 
-/** The slot of one kind on one day. */
-export function slotId(day: number, kind: SlotKind): string {
-  return `d${day}-${kind}`;
+/** A slot's id read back: the number of its day's date, and its kind. Null when it is none. */
+export function readSlotId(id: string): { day: number; kind: SlotKind } | null {
+  const [, day, kind] = /^d(\d+)-[r-z]?(.+)$/.exec(id) ?? [];
+  const known = SLOT_KINDS.find((item) => item === kind);
+  return known ? { day: Number(day), kind: known } : null;
 }
 
 /**
@@ -214,18 +215,6 @@ function transferMinutes(from: City, to: City): number {
     { latitude: to.latitude, longitude: to.longitude },
   );
   return Math.max(60, Math.round(((km / 70) * 60 + 60) / 15) * 15);
-}
-
-/**
- * The mode a ticket records and the time allowed around it. A ticket with no
- * details has no known mode but keeps the larger, flight allowance.
- */
-function allowanceOf(commitment: CommitmentDto) {
-  const mode = commitment.transportMode ?? commitment.transport?.mode ?? null;
-  return {
-    mode,
-    ...ALLOWANCE[mode && mode !== "FLIGHT" ? "GROUND" : "FLIGHT"],
-  };
 }
 
 // Further than any way within a day's city. Over the date line two cities
@@ -361,18 +350,16 @@ export function buildPlanView(
   if (!first) return { ...base, days: [], blockers: ["when"] };
 
   const { buffer, wander } = paceRules[state.pace];
-  const totalNights = stayList.reduce((sum, stay) => sum + stay.nights, 0);
-  const cityOfNight = (night: number) => {
-    let passed = 0;
-    for (const stay of stayList) {
-      passed += stay.nights;
-      if (night < passed) return stay.city;
-    }
-    return stayList[stayList.length - 1].city;
-  };
+  const calendar = calendarOf(
+    stayList,
+    first,
+    context.facts.startDate && context.facts.endDate,
+    context.commitments,
+  );
+  const ids = dayIds(calendar);
 
   const unplaced: PlanView["unplaced"] = [];
-  const lastDate = addDays(first, totalNights);
+  const lastDate = calendar[calendar.length - 1].date;
   for (const commitment of context.commitments) {
     if (
       commitment.date &&
@@ -392,6 +379,7 @@ export function buildPlanView(
   type DraftSlot = { id: string; kind: SlotKind; earliest: number; city: City };
   type Draft = {
     day: number;
+    on: CalendarDay;
     date: string;
     city: City;
     segments: Segment[];
@@ -421,34 +409,61 @@ export function buildPlanView(
   const drafts: Draft[] = [];
 
   /**
-   * Whether a ticket's landing date comes before the day it leaves, and the
-   * traveller is still in the city of departure on it: an eastward flight over
-   * the date line (TB-ITN-26). Nothing has landed then. The exception is the
-   * flight into the first city, which the trip starts with.
+   * Whether a ticket lands on an earlier date than it leaves and brings the
+   * traveller into the first city: the trip starts with its landing, and its
+   * departure is over (TB-ITN-26).
    */
-  const notLeftYet = (c: CommitmentDto, date: string) => {
-    if (c.kind !== "TRANSPORT" || !c.date || c.date <= date) return false;
-    if (date !== first) return true;
+  const startsTrip = (c: CommitmentDto) => {
+    if (c.kind !== "TRANSPORT" || c.endDate !== first) return false;
+    if (!c.date || c.date <= first) return false;
+    if (calendar.some((day) => day.out?.ticket === c)) return false;
     const from = c.transport?.originZone;
     const home = stayList[0].city.timeZone;
-    if (from && home) return from === home;
-    // With a zone unknown, it is the ticket of a day that changes city.
-    const index = daysBetween(first, c.date);
-    return cityKeyOf(cityOfNight(index - 1)) !== cityKeyOf(cityOfNight(index));
-  };
-
-  for (let index = 0; index <= totalNights; index += 1) {
-    const day = index + 1;
-    const date = addDays(first, index);
-    const morningCity = index === 0 ? stayList[0].city : cityOfNight(index - 1);
-    const eveningCity =
-      index === totalNights
-        ? stayList[stayList.length - 1].city
-        : cityOfNight(index);
-    const fixed = context.commitments.flatMap((c) =>
-      notLeftYet(c, date) ? [] : (fixedOn(c, date) ?? []),
+    if (from && home) return from !== home;
+    // With a zone unknown, it is the ticket of a day that changes city,
+    // unless its title says that it flies into that city.
+    return !calendar.some(
+      (day) =>
+        day.date === c.date &&
+        cityKeyOf(day.morning) !== cityKeyOf(day.evening) &&
+        !fliesInto(c, day.morning, day.evening),
     );
-    const aboard = context.commitments.some((c) => aboardAllDay(c, date));
+  };
+  /** The cue of a ticket that goes back a day, on the one day that gives it. */
+  const backADay = (c: CommitmentDto, date: string) =>
+    c.kind === "TRANSPORT" &&
+    c.date &&
+    c.endDate &&
+    c.endDate < c.date &&
+    (startsTrip(c) || c.date === date)
+      ? { backADay: { left: c.date, lands: c.endDate } }
+      : {};
+  /** Whether a ticket lands on this date by the calendar, but leaves after it: nothing has landed yet. */
+  const notLeftYet = (c: CommitmentDto, on: CalendarDay) =>
+    c.kind === "TRANSPORT" &&
+    c.date !== null &&
+    c.date > on.date &&
+    on.into?.ticket !== c;
+
+  calendar.forEach((on, index) => {
+    const day = index + 1;
+    const { date, morning: morningCity, evening: eveningCity } = on;
+    // What is decided, but for what belongs to the other day of this date.
+    const here = context.commitments.filter((c) => isOn(on, c));
+    const timed = here.filter((c) =>
+      startsTrip(c) ? on.first : !notLeftYet(c, on),
+    );
+    const fixed = timed.flatMap((c) => fixedOn(c, date) ?? []);
+    // Neither has a day cut by a flight over the date line whose time isn't known.
+    const noTime =
+      here.some((c) => aboardAllDay(c, date)) ||
+      (on.out !== null && !on.out.ticket.startTime) ||
+      (on.into !== null && !on.into.ticket.endTime);
+    // A landing with no time is a note on its day.
+    const landsSometime = here.filter(
+      (c) =>
+        !c.endTime && (c === on.into?.ticket || (on.first && startsTrip(c))),
+    );
     // Tickets that leave today.
     const tickets = fixed.filter(
       (f) => f.commitment.kind === "TRANSPORT" && f.commitment.date === date,
@@ -457,16 +472,13 @@ export function buildPlanView(
     let from = DAY_START + shift;
     let until = DAY_END + shift;
     // A ticket landing on the first day, or leaving on the last, bounds it.
-    const landing = context.commitments.filter(
+    const landing = timed.filter(
       (c) =>
-        c.kind === "TRANSPORT" &&
-        c.endTime &&
-        (c.endDate ?? c.date) === date &&
-        !notLeftYet(c, date),
+        c.kind === "TRANSPORT" && c.endTime && (c.endDate ?? c.date) === date,
     );
     // On the first day any ticket that lands bounds it. Later only one that
     // left on an earlier day does: a night flight lands in the new city.
-    const landed = landing.filter((c) => index === 0 || c.date !== date);
+    const landed = landing.filter((c) => on.first || c.date !== date);
     const allowances: Draft["allowances"] = [];
     let landedFrom = null as {
       ticket: CommitmentDto;
@@ -491,7 +503,7 @@ export function buildPlanView(
       };
       allowances.push(landedFrom.row);
     }
-    if (index === totalNights && totalNights > 0 && tickets.length > 0) {
+    if (on.last && !on.first && tickets.length > 0) {
       const first = tickets.reduce((a, b) => (b.start < a.start ? b : a));
       const { mode, before: wanted } = allowanceOf(first.commitment);
       // A flight in the small hours leaves less than the full time before it.
@@ -512,7 +524,7 @@ export function buildPlanView(
     let landsAt = 0;
     let leaves = 0;
     let arrival: Draft["arrival"] = null;
-    if (aboard) {
+    if (noTime) {
       // No time in any city, so no slot, no breakfast and no assumed journey.
       segments = [{ city: morningCity, from, until: 0 }];
     } else if (cityKeyOf(morningCity) === cityKeyOf(eveningCity)) {
@@ -524,7 +536,7 @@ export function buildPlanView(
       const leave = ticket
         ? ticket.start
         : toMinutes(
-            state.transferTimes[String(day)] ?? toClock(ASSUMED_TRANSFER_START),
+            state.transferTimes[ids[index]] ?? toClock(ASSUMED_TRANSFER_START),
           );
       const travel = ticket ? 0 : transferMinutes(morningCity, eveningCity);
       // The clock of the city of arrival may differ from the one left
@@ -553,10 +565,12 @@ export function buildPlanView(
         };
       }
       // A ticket that does not land today, or has no arrival time, leaves
-      // the rest of the day unplanned: the next city starts tomorrow.
+      // the rest of the day unplanned: the next city starts tomorrow. So
+      // does a day that ends over the date line, whatever flies to it first.
       const lands =
         !ticket ||
-        (ticket.commitment.endTime !== null &&
+        (!on.out &&
+          ticket.commitment.endTime !== null &&
           (ticket.commitment.endDate ?? date) === date);
       const { mode, before, after } = ticket
         ? allowanceOf(ticket.commitment)
@@ -614,7 +628,7 @@ export function buildPlanView(
       if (context.breakfast === "suggest") {
         if (!taken) {
           slots.push({
-            id: slotId(day, "breakfast"),
+            id: slotId(ids[index], "breakfast"),
             kind: "breakfast",
             earliest: dayStart,
             city: segments[0].city,
@@ -646,7 +660,7 @@ export function buildPlanView(
       );
       if (!taken) {
         slots.push({
-          id: slotId(day, kind),
+          id: slotId(ids[index], kind),
           kind,
           earliest,
           city: segment.city,
@@ -659,6 +673,7 @@ export function buildPlanView(
     );
     drafts.push({
       day,
+      on,
       date,
       city: morningCity,
       segments,
@@ -673,20 +688,18 @@ export function buildPlanView(
       stayBreakfast,
       held: new Map(),
       // A window in a city the traveller does not reach today has no time today.
-      notes:
-        stayIn === -1
+      notes: [
+        ...landsSometime,
+        ...(stayIn === -1
           ? fixed
               .filter((f) => f.window && f.window.shape !== "BEFORE")
               .map((f) => f.commitment)
-          : [],
-      morningStay: stayForNight(
-        context.commitments,
-        addDays(date, -1),
-        morningCity,
-      ),
-      eveningStay: stayForNight(context.commitments, date, eveningCity),
+          : []),
+      ],
+      morningStay: stayForNight(here, addDays(date, -1), morningCity),
+      eveningStay: stayForNight(here, date, eveningCity),
     });
-  }
+  });
 
   // Pass 2: must-includes with no time take their slots before anything
   // optional (TB-FIX-04). The traveller's picks are not consulted, so the
@@ -700,14 +713,18 @@ export function buildPlanView(
     );
   for (const commitment of context.commitments) {
     if (commitment.startTime || windowOf(commitment)) continue;
+    if (startsTrip(commitment)) continue;
     if (unplaced.some((u) => u.commitmentId === commitment.id)) continue;
-    const dated = drafts.find((draft) => draft.date === commitment.date);
+    const dated = drafts.filter(
+      (draft) =>
+        draft.date === commitment.date && mayBeOn(draft.on, commitment),
+    );
     if (commitment.kind === "STAY" || commitment.kind === "TRANSPORT") {
       // A stay or a ticket with no time takes no part of the day.
-      (dated ?? drafts[0]).notes.push(commitment);
+      (dated[0] ?? drafts[0]).notes.push(commitment);
       continue;
     }
-    const candidates = commitment.date ? (dated ? [dated] : []) : drafts;
+    const candidates = commitment.date ? dated : drafts;
     let placed = false;
     for (const draft of candidates) {
       const slot =
@@ -850,6 +867,7 @@ export function buildPlanView(
         minutes: null,
         slotId: null,
         ticket: null,
+        ...backADay(commitment, draft.date),
       });
     }
     let clock = draft.segments[0].from;
@@ -1005,6 +1023,7 @@ export function buildPlanView(
                       : null,
                 }
               : null,
+          ...backADay(commitment, draft.date),
         });
         // A ticket that lands earlier by the clock than it left crossed the
         // date line: the day goes on by the clock it lands in. One listed

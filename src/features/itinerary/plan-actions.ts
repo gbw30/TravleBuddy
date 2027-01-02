@@ -1,13 +1,12 @@
+import { dayIds, daysBetween } from "./calendar";
 import {
-  SLOT_KINDS,
   SLOT_WORDS,
   slotWords,
   type PlanAction,
   type PlanState,
   type PlanView,
-  type SlotKind,
 } from "./contracts";
-import { buildPlanView, type PlanContext } from "./day-plan";
+import { buildPlanView, readSlotId, type PlanContext } from "./day-plan";
 
 // What each action does to the traveller's choices. Pure. An action changes
 // only what it concerns (TB-ITN-15); the plan is laid out again afterwards.
@@ -200,17 +199,20 @@ export function applyPlanAction(
         summary: `Set the pace to ${action.pace}`,
       };
 
-    case "transfer":
+    case "transfer": {
+      // Kept under the id of its day, which no ticket changes.
+      const at = view.days.findIndex((day) => day.day === action.day);
       return {
         state: {
           ...state,
           transferTimes: {
             ...state.transferTimes,
-            [String(action.day)]: action.start,
+            [dayIds(view.days)[at] ?? String(action.day)]: action.start,
           },
         },
         summary: `Moved the transfer on day ${action.day}`,
       };
+    }
   }
 }
 
@@ -306,6 +308,8 @@ export function displacedPicks(
   const before = buildPlanView(state, context);
   const after = buildPlanView(next, nextContext);
   if (after.blockers.length > 0) return [];
+  // By the date, not the place in the list: a date can be lived twice.
+  const lastDate = daysBetween(after.days[0].date, after.days.at(-1)!.date) + 1;
   const laid = after.days.flatMap((day) =>
     day.entries.map((entry) => ({ day: day.day, entry })),
   );
@@ -332,20 +336,10 @@ export function displacedPicks(
           ),
         )
       : Object.entries(state.picks).flatMap(([slotId, { placeId }]) => {
-          // A slot id is d<day>-<kind>; a place no longer known is not laid out.
-          const [, day, kind] = /^d(\d+)-(.+)$/.exec(slotId) ?? [];
-          return SLOT_KINDS.includes(kind as SlotKind) &&
-            context.places[placeId]
-            ? [
-                {
-                  slotId,
-                  placeId,
-                  kind: kind as SlotKind,
-                  cityKey: null,
-                  day: Number(day),
-                  date: null,
-                },
-              ]
+          // A place no longer known is not laid out.
+          const slot = readSlotId(slotId);
+          return slot && context.places[placeId]
+            ? [{ slotId, placeId, ...slot, cityKey: null, date: null }]
             : [];
         });
   const moved = was.flatMap((entry) => {
@@ -355,7 +349,7 @@ export function displacedPicks(
     let reason: string;
     if (!now) {
       reason =
-        entry.day > after.days.length
+        (readSlotId(entry.slotId)?.day ?? 0) > lastDate
           ? `The trip now ends before day ${entry.day}.`
           : booking
             ? nowBooked(part, booking)

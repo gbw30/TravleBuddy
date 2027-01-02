@@ -17,10 +17,19 @@ function Leaf({ date, old = false }: { date: string; old?: boolean }) {
 
 /**
  * A ticket that lands on an earlier date than it left (TB-ITN-26): two
- * calendar leaves, the date left behind and the date landed on, and a line
- * that says which weekday comes twice.
+ * calendar leaves, the date it left on and the date landed on, and a line that
+ * says which weekdays come twice.
  */
-export function BackADay({ left, lands }: { left: string; lands: string }) {
+export function BackADay({
+  left,
+  lands,
+  again,
+}: {
+  left: string;
+  lands: string;
+  /** The dates the plan lives a second time after it, if any. */
+  again: string[];
+}) {
   return (
     <div
       data-qa="back-a-day"
@@ -34,8 +43,9 @@ export function BackADay({ left, lands }: { left: string; lands: string }) {
         <b className="block font-serif text-[17px] leading-tight font-normal text-terracotta-deep">
           You go back a day
         </b>
-        You get {weekdayName(lands)} twice. {weekdayName(left)} ends up behind
-        you.
+        {again.length > 0
+          ? `You get ${again.map(weekdayName).join(" and ")} twice.`
+          : `You land on ${weekdayName(lands)}.`}
       </p>
     </div>
   );

@@ -94,7 +94,9 @@ beforeEach(() => {
   };
   // u1 owns t1; nobody else does.
   state.getTrip.mockImplementation(async (userId: string, tripId: string) =>
-    userId === "u1" && tripId === "t1" ? { id: "t1" } : null,
+    userId === "u1" && tripId === "t1"
+      ? { id: "t1", facts: { startDate: "2027-03-01" } }
+      : null,
   );
   state.readPlanState.mockResolvedValue({
     state: {
@@ -176,7 +178,7 @@ describe("the places of a trip", () => {
       },
     });
     expect(await tracePlaces("u1", "t1")).toEqual([
-      { id: "p2", name: "Cafe Aoi (day 2)" },
+      { id: "p2", name: "Cafe Aoi (2 March 2027)" },
       { id: "p4", name: "Cafe Aoi (saved for later)" },
     ]);
   });
