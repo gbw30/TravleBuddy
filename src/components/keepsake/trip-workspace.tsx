@@ -261,6 +261,15 @@ export function TripWorkspace({
   const [buildProblem, setBuildProblem] = useState<string | null>(null);
   const [reportHidden, setReportHidden] = useState(false);
   const building = useRef(false);
+  // A build asks for no further day once the page is left (TB-QPL-08): each
+  // day is saved as it is built, and the rest waits for the traveller.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   /** A slot of a finished plan is being chosen again; the days come back after it. */
   const [choosing, setChoosing] = useState(Boolean(slot && initial.proposal));
   const [starting, setStarting] = useState(false);
@@ -468,7 +477,9 @@ export function TripWorkspace({
             "/build",
           ),
         setBuildProblem,
+        () => !left.current,
       );
+      if (left.current) break;
       if (!result.ok) {
         setBuildProblem(result.message);
         // Nothing shows a problem unless a build is on screen.

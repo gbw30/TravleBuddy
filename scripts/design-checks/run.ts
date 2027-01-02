@@ -2414,6 +2414,41 @@ async function removeOwnPlace(
   ];
 }
 
+/** A build asks for no further day once the traveller has left the page; its page goes on with it. */
+async function buildStopsWhenLeft(page: Page, data: Data): Promise<Row> {
+  const problems: string[] = [];
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/build"))
+      asked++;
+  });
+  await open(page, `/trips/${data.quick}`);
+  const start = page.getByRole("button", { name: /^Build / }).first();
+  if ((await start.count()) < 1) {
+    problems.push("no build is offered, so nothing could be tried");
+  } else {
+    const first = page.waitForRequest((request) =>
+      request.url().endsWith("/build"),
+    );
+    await start.click();
+    await first;
+    await page.getByRole("link", { name: "Home", exact: true }).first().click();
+    await page.waitForURL("**/home");
+    const before = asked;
+    await page.waitForTimeout(6_000);
+    if (asked > before) {
+      problems.push(`${asked - before} more days were asked for after leaving`);
+    }
+  }
+  return row(
+    "Trip",
+    "A build stops when its page is left",
+    "TB-QPL-08",
+    problems,
+    "no further day is asked for from another page",
+  );
+}
+
 /** On a built trip: to the cards and back, and the report away, without losing the days or what is being typed. */
 async function finishedPlan(page: Page, data: Data): Promise<Row> {
   const problems: string[] = [];
@@ -2758,6 +2793,7 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   rows.push(await asksToRemove(desktop.page, data));
   rows.push(await changedElsewhere(desktop.page, admin, data));
   rows.push(await finishedPlan(desktop.page, data));
+  rows.push(await buildStopsWhenLeft(desktop.page, data));
   return rows;
 }
 

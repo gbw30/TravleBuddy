@@ -250,9 +250,17 @@ describe("saving a step of the brief", () => {
     expect(mocks.saveTripAnswer).not.toHaveBeenCalled();
   });
 
-  it("passes on a refusal from the facts", async () => {
-    mocks.saveTripFacts.mockResolvedValue("not_found");
-    expect((await save({ facts: { adults: 2 } })).applied).toBe("not_found");
+  it("keeps nothing of a save whose facts are refused (TB-SYS-06)", async () => {
+    mocks.saveTripFacts.mockResolvedValue("bad_dates");
+    const { applied } = await save({
+      facts: { endDate: "2027-01-01" },
+      style: { pace: ["packed"] },
+      said: "somewhere green",
+    });
+    expect(applied).toBe("bad_dates");
+    expect(mocks.saveTripAnswer).not.toHaveBeenCalled();
+    expect(mocks.saveTripSaid).not.toHaveBeenCalled();
+    expect(mocks.settleFactsChange).not.toHaveBeenCalled();
   });
 
   it("from the trip facts drawer, lays the plan out before anything is written and settles it after, in the same action (F2)", async () => {
@@ -283,14 +291,14 @@ describe("saving a step of the brief", () => {
       maxWait: 10_000,
       timeout: 20_000,
     });
-    // Laid out once, before the taste answer, with the pace the drawer chose.
+    // Laid out once, before anything is saved, with the pace the drawer chose.
     expect(mocks.planChange).toHaveBeenCalledTimes(1);
     expect(mocks.planChange).toHaveBeenCalledWith(tx, "user-1", trip, {
       facts: { adults: 3 },
       pace: "relaxed",
     });
     expect(mocks.settleFactsChange).toHaveBeenCalledWith(tx, trip, planned);
-    expect(calls).toEqual(["taste", "facts", "settle"]);
+    expect(calls).toEqual(["facts", "taste", "settle"]);
   });
 
   it("refuses a drawer save that would move other picks than it named, before writing anything (finding 1)", async () => {

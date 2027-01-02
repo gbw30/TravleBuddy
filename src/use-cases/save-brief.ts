@@ -82,6 +82,12 @@ export async function saveBrief(input: {
         });
         if (namedDiffers(planned, save.named)) return new Refusal(CHECK_AGAIN);
       }
+      // The facts before the rest: their refusal leaves nothing of this save
+      // behind (TB-SYS-06). The plan is worked out from the trip read above.
+      if (save.facts) {
+        const saved = await saveTripFacts(tx, userId, tripId, save.facts);
+        if (typeof saved === "string") return saved;
+      }
 
       for (const topic of TASTE_TOPICS) {
         const values = save.style?.[topic];
@@ -110,10 +116,6 @@ export async function saveBrief(input: {
           facts: save.facts,
           pace,
         });
-      }
-      if (save.facts) {
-        const saved = await saveTripFacts(tx, userId, tripId, save.facts);
-        if (typeof saved === "string") return saved;
       }
       if (save.said !== undefined) await saveTripSaid(tx, tripId, save.said);
       // The pace and the moved picks go into one plan version.
