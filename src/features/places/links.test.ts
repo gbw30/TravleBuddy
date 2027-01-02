@@ -77,14 +77,12 @@ describe("placeLinks", () => {
     expect(placeLinks(own, "Lisbon")).toEqual({
       website: null,
       maps: "https://www.google.com/maps/search/?api=1&query=Tasca%20do%20Z%C3%A9%2C%20Lisbon",
-      osm: null,
     });
   });
 
-  it("links OpenStreetMap for an OpenStreetMap place only", () => {
-    expect(placeLinks(place(), "Lisbon")?.osm).toBe(
-      "https://www.openstreetmap.org/node/123",
-    );
+  it("never links the record a place's facts came from (TB-TRU-07)", () => {
+    const links = JSON.stringify(placeLinks(place(), "Lisbon"));
+    expect(links).not.toMatch(/openstreetmap|node\/123/i);
   });
 
   it("gives nothing for a sample place", () => {

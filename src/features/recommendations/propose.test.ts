@@ -655,7 +655,6 @@ describe("a card's facts", () => {
       links: {
         website: null,
         maps: "https://www.google.com/maps/search/?api=1&query=Nezu%20Shrine%2C35.7188%2C139.7765",
-        osm: null,
       },
       hoursDoubt: null,
     });

@@ -82,7 +82,6 @@ describe("keepsake components", () => {
     const links = {
       website: "https://sometaro.example",
       maps: "https://www.google.com/maps/search/?api=1&query=Sometaro",
-      osm: "https://www.openstreetmap.org/node/1",
     };
 
     it("links a photo and its licence", () => {
@@ -161,13 +160,14 @@ describe("keepsake components", () => {
       expect(html).not.toContain("Hours unknown");
     });
 
-    it("lists the three links, each opening in a new tab and named", () => {
+    it("lists the links, each opening in a new tab and named, and none to the source record (TB-TRU-07)", () => {
       const html = look({ links });
+      expect(html).not.toMatch(/openstreetmap/i);
+      expect(html.match(/target="_blank"/g)).toHaveLength(2);
       expect(html).toContain("Check it yourself");
       for (const [href, name] of [
         [links.website, "Sometaro website, opens in a new tab"],
         [links.maps, "Sometaro on Google Maps, opens in a new tab"],
-        [links.osm, "Sometaro on OpenStreetMap, opens in a new tab"],
       ]) {
         const tag = html
           .match(/<a [^>]*>/g)
@@ -181,10 +181,9 @@ describe("keepsake components", () => {
     });
 
     it("leaves out a link there is none for, and the row for a sample", () => {
-      const html = look({ links: { ...links, website: null, osm: null } });
+      const html = look({ links: { ...links, website: null } });
       expect(html).toContain("on Google Maps");
       expect(html).not.toContain("website");
-      expect(html).not.toContain("OpenStreetMap");
       expect(look({ links: null })).not.toContain("Check it yourself");
     });
   });

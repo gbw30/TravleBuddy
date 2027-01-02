@@ -158,7 +158,6 @@ export function CloserLook({
                   {[
                     [shown.links.website, "website", "Website"],
                     [shown.links.maps, "on Google Maps", "Google Maps"],
-                    [shown.links.osm, "on OpenStreetMap", "OpenStreetMap"],
                   ].flatMap(([href, name, text]) =>
                     href
                       ? [

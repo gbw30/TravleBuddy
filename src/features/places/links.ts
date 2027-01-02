@@ -1,10 +1,12 @@
 import type { PlaceDto } from "./contracts";
 
-/** Where a traveller can check a place for themselves. */
+/**
+ * Where a traveller can check a place for themselves. Never the record its
+ * facts came from: that trace is kept inside (TB-TRU-07).
+ */
 export type PlaceLinks = {
   website: string | null;
   maps: string;
-  osm: string | null;
 };
 
 /** The listed website: the first of the tag's ";"-separated values that is a web address. */
@@ -38,9 +40,5 @@ export function placeLinks(
   return {
     website: website(place.tags),
     maps: `https://www.google.com/maps/search/?api=1&query=${query}`,
-    osm:
-      place.origin === "OSM" && place.originRef
-        ? `https://www.openstreetmap.org/${place.originRef}`
-        : null,
   };
 }
