@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { costUsd, type TokenUsage } from "@/features/conversation/model/budget";
+import type { TokenUsage } from "@/features/conversation/model/budget";
 import { modelCall, type ModelCall } from "@/features/conversation/model/mode";
 import {
   MODEL,
@@ -16,6 +16,8 @@ import { checkWording } from "@/features/conversation/model/word-check";
 import { fill } from "@/lib/wording";
 
 import { CASES, type Case, type Category } from "./cases";
+import { readFlags } from "./flags";
+import { costOf, PRICES } from "./limit";
 import { WORDING_CASES } from "./wording-cases";
 
 // Measures how well the AI model reads typed messages into intents, through
@@ -30,14 +32,18 @@ import { WORDING_CASES } from "./wording-cases";
 // grading and report work. A real run refuses to start when its estimate is
 // over $0.50. It writes docs/quality/model-eval.md (not in a dry run).
 
-const args = process.argv.slice(2);
-const dry = args.includes("--dry-run");
-const at = args.indexOf("--model");
-const model = at >= 0 ? args[at + 1] : MODEL;
+const flags = readFlags(process.argv.slice(2), {
+  on: ["--dry-run", "--wording"],
+  value: ["--model"],
+});
+const dry = flags.has("--dry-run");
+const model = flags.get("--model") ?? MODEL;
+// Before anything is paid for: a cost that cannot be worked out is not run up.
+if (!PRICES[model]) throw new Error(`No price for ${model}: see limit.ts.`);
 const out = "docs/quality/model-eval.md";
 const LIMIT_USD = 0.5;
-// The system prompt and one message come to about 1,200 tokens; a reply to 80.
-const ESTIMATE: TokenUsage = { inputTokens: 1_200, outputTokens: 80 };
+// The real run of 2026-11-21 came to 2,928 tokens in and 55 out for a message.
+const ESTIMATE: TokenUsage = { inputTokens: 3_000, outputTokens: 80 };
 
 /** The fields of `got` that differ from `expected`, by name. */
 function mismatches(c: Case, got: Intent): string[] {
@@ -188,7 +194,7 @@ async function wordingMain() {
     "",
     `Model: ${dry ? "stand-in" : model}. Cases: ${rows.length}. As expected: ${right}. Accepted by the check: ${accepted} (${Math.round((100 * accepted) / rows.length)}%).`,
     `Tempting cases: ${tempt.length}; accepted: ${tempt.filter((r) => r.outcome === "accepted").length}.`,
-    `Tokens: ${usage.inputTokens} in, ${usage.outputTokens} out. Cost: $${costUsd(usage).toFixed(4)}.`,
+    `Tokens: ${usage.inputTokens} in, ${usage.outputTokens} out. Cost: $${costOf(usage, model).toFixed(4)}.`,
     `Time per call: median ${times[Math.floor(times.length / 2)] ?? 0} ms, longest ${times.at(-1) ?? 0} ms (the budget is ${WORDING_BUDGET_MS} ms).`,
     "",
     "| Case | Kind | Template | Model's text | Check says | As expected | ms |",
@@ -209,11 +215,14 @@ async function wordingMain() {
 }
 
 async function main() {
-  if (args.includes("--wording")) return wordingMain();
-  const estimate = costUsd({
-    inputTokens: ESTIMATE.inputTokens * CASES.length,
-    outputTokens: ESTIMATE.outputTokens * CASES.length,
-  });
+  if (flags.has("--wording")) return wordingMain();
+  const estimate = costOf(
+    {
+      inputTokens: ESTIMATE.inputTokens * CASES.length,
+      outputTokens: ESTIMATE.outputTokens * CASES.length,
+    },
+    model,
+  );
   console.log(
     `${CASES.length} cases on ${model}; estimated cost $${estimate.toFixed(4)}`,
   );
@@ -261,7 +270,7 @@ async function main() {
   });
   const failing = results.filter((r) => r.bad.length > 0);
   const right = results.length - failing.length;
-  const spent = costUsd(usage);
+  const spent = costOf(usage, model);
 
   const lines = [
     `# Model evaluation${dry ? " (dry run)" : ""}`,
