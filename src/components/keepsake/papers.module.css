@@ -150,6 +150,27 @@
   font-size-adjust: var(--serif-x);
 }
 
+/* Its picture only, a few in a row. */
+.postageSmall {
+  width: 38px;
+  height: 44px;
+  padding: 4px;
+  background-position: -3px -3px;
+  background-size: 6px 6px;
+}
+.postageSmall + .postageSmall {
+  margin-left: -4px;
+  rotate: -3deg;
+}
+.postageSmall > span {
+  place-content: center;
+  padding: 0;
+}
+.postageSmall svg {
+  width: 20px;
+  height: 20px;
+}
+
 /* The written side of a postcard, in place of a photo there is none of. */
 .postcardBack {
   position: relative;

@@ -80,24 +80,27 @@ const kindOf = (word: string): Kind =>
 /** The kind of a place on a postage stamp. Hidden from screen readers: its caller says the kind. */
 export function PostageStamp({
   word,
+  small = false,
   className = "",
 }: {
   /** As on the card: "Market", "Shrine or temple". */
   word: string;
+  /** Its picture only, where the same stamp stands in full elsewhere. */
+  small?: boolean;
   className?: string;
 }) {
   const [ink, path] = stamps[kindOf(word)];
   return (
     <span
       aria-hidden
-      className={`${papers.postage} ${className}`}
+      className={`${papers.postage} ${small ? papers.postageSmall : ""} ${className}`}
       style={{ "--ink": ink, "--longest": longestWord(word) } as CSSProperties}
     >
       <span>
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" fillRule="evenodd" d={path} />
         </svg>
-        <b>{word}</b>
+        {!small && <b>{word}</b>}
       </span>
     </span>
   );
