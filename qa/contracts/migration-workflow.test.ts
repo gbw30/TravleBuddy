@@ -29,4 +29,11 @@ it("names only test files that exist", () => {
   );
   expect(named).toContain("prisma/trip-lock.integration.test.ts");
   expect(named.filter((path) => !existsSync(path))).toEqual([]);
+
+  // Without its switch a database test skips itself, and the step passes too.
+  for (const file of readdirSync(folder)) {
+    const steps = readFileSync(`${folder}/${file}`, "utf8").split(/^ {6}- /m);
+    for (const step of steps.filter((text) => text.includes(".integration.")))
+      expect(step).toMatch(/^ +DATABASE_TESTS: "on"$/m);
+  }
 });
