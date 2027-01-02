@@ -2460,6 +2460,72 @@ async function finishedPlan(page: Page, data: Data): Promise<Row> {
   );
 }
 
+/** One thing at a time: a double click picks once, and only what was saved is said to be noted. */
+async function oneAtATime(page: Page, call: Call, data: Data): Promise<Row> {
+  const problems: string[] = [];
+  const path = `/trips/${data.kyoto}/plan`;
+  const settled = () =>
+    page.waitForLoadState("networkidle").catch(() => undefined);
+  if (!(await showCards(page, call, data.kyoto))) {
+    problems.push("no cards were offered, so nothing could be tried");
+  } else {
+    await settled();
+    // Turned down while the site is away: nothing was noted.
+    await page.route(`**${path}`, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 500, json: { error: "unknown" } })
+        : route.continue(),
+    );
+    await page.getByRole("button", { name: /Show me others/ }).click();
+    const words = page.getByLabel("Or in your own words (optional)");
+    await words.fill("Only museums");
+    const send = page.getByRole("button", { name: "Show new places" });
+    await send.click();
+    await page.getByText("That did not work").waitFor();
+    if ((await page.getByText(/^Noted: /).count()) > 0) {
+      problems.push("it says Noted although nothing was saved");
+    }
+    if ((await words.count()) < 1 || (await words.inputValue()) === "") {
+      problems.push("what was written is gone after the failure");
+    }
+    await page.unroute(`**${path}`);
+    if ((await words.count()) > 0) {
+      await send.click();
+      await page
+        .getByText("Noted: only museums")
+        .waitFor()
+        .catch(() => problems.push("the second try was not noted"));
+      await settled();
+    }
+    let picks = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith(path)) picks++;
+    });
+    await page
+      .getByRole("button", { name: /^Pick / })
+      .first()
+      .dblclick();
+    await settled();
+    if (picks !== 1) problems.push(`a double click sent ${picks} picks`);
+    if ((await page.getByText("Swapping your").count()) > 0) {
+      problems.push("the slot just filled is being swapped");
+    }
+    const said = await page
+      .locator('[data-qa="trip-workspace"] [role="alert"]')
+      .allInnerTexts();
+    if (said.some((text) => text.trim() !== "")) {
+      problems.push(`an error is shown: ${said.join(" ")}`);
+    }
+  }
+  return row(
+    "Trip",
+    "A double click picks once, and a discard that was not saved is not said to be noted",
+    "TB-SYS-05",
+    problems,
+    "one pick is sent and no error shown; the words stay after a failure and are noted once saved",
+  );
+}
+
 /** The trip changes in another tab: one pick is refused and says so, the next one saves. */
 async function changedElsewhere(
   page: Page,
@@ -2655,6 +2721,7 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   );
   // Last: the screens above may show the place.
   rows.push(...(await removeOwnPlace(desktop.page, admin, data)));
+  rows.push(await oneAtATime(desktop.page, admin, data));
   rows.push(await changedElsewhere(desktop.page, admin, data));
   rows.push(await finishedPlan(desktop.page, data));
   return rows;

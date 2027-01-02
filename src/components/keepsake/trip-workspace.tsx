@@ -20,6 +20,7 @@ import {
   limitWords,
   type CardDto,
 } from "@/features/recommendations/contracts";
+import { inOrder } from "@/lib/in-order";
 import { callApi, changeTrip, patiently } from "@/lib/trip-api";
 import type { PlanSnapshot } from "@/use-cases/plan-snapshot";
 
@@ -253,14 +254,17 @@ export function TripWorkspace({
   const [found, setFound] = useState<CardDto[] | null>(null);
   const [searchNote, setSearchNote] = useState("");
   const asked = useRef(false);
-  const reading = useRef(0);
+  /** The plan's reads and changes, and the places added by hand, each in order. */
+  const [planOrder] = useState(inOrder);
+  const [addOrder] = useState(inOrder);
+  const [adding, setAdding] = useState(false);
   const [buildProblem, setBuildProblem] = useState<string | null>(null);
   const [reportHidden, setReportHidden] = useState(false);
   const building = useRef(false);
   /** A slot of a finished plan is being chosen again; the days come back after it. */
   const [choosing, setChoosing] = useState(Boolean(slot && initial.proposal));
   const [starting, setStarting] = useState(false);
-  useKeepFocus(busy || starting);
+  useKeepFocus(busy || starting || adding);
   /** Set from a Choose until its cards are read, by whichever read comes last. */
   const toChoose = useRef(false);
 
@@ -324,19 +328,20 @@ export function TripWorkspace({
    * (TB-SYS-16). Hands back the limit's message when it still stands.
    */
   async function refresh(slot?: string | null, patient = false) {
-    const mine = ++reading.current;
     wanted.current = slot ?? null;
-    // Only the newest read is shown: an older one may answer later.
-    const newest = () => mine === reading.current;
-    const read = () =>
-      callApi<{ plan: PlanSnapshot }>(
-        `/api/v1/trips/${tripId}/plan${slot ? `?slot=${slot}` : ""}`,
-        { method: "GET" },
-      );
-    const result = patient
-      ? await patiently(read, setBuildProblem, newest)
-      : await read();
-    if (!newest()) return null;
+    // Only the newest read is shown, and never one from before a change.
+    const result = await planOrder.read((newest) => {
+      // Asked again after a change, it is for the slot the traveller is on by
+      // then, unless a Choose still waits for its cards.
+      const at = toChoose.current ? slot : wanted.current;
+      const read = () =>
+        callApi<{ plan: PlanSnapshot }>(
+          `/api/v1/trips/${tripId}/plan${at ? `?slot=${at}` : ""}`,
+          { method: "GET" },
+        );
+      return patient ? patiently(read, setBuildProblem, newest) : read();
+    });
+    if (!result) return null;
     if (result.ok) {
       show(result.data.plan);
       if (toChoose.current) setChoosing(true);
@@ -416,16 +421,20 @@ export function TripWorkspace({
     action: PlanAction,
     nextFocus?: string | null,
   ): Promise<PlanSnapshot | null> {
-    setSending(true);
-    setProblem(null);
-    setRemoved(null);
-    const result = await changeTrip<{ plan: PlanSnapshot }>(
-      tripId,
-      revision,
-      "POST",
-      { action, ...(nextFocus ? { focus: nextFocus } : {}) },
-      "/plan",
-    );
+    const result = await planOrder.change(() => {
+      setSending(true);
+      setProblem(null);
+      setRemoved(null);
+      return changeTrip<{ plan: PlanSnapshot }>(
+        tripId,
+        revision,
+        "POST",
+        { action, ...(nextFocus ? { focus: nextFocus } : {}) },
+        "/plan",
+      );
+    });
+    // Another action was still being saved.
+    if (!result) return null;
     setSending(false);
     if (result.ok) return result.data.plan;
     setProblem(result.message);
@@ -488,9 +497,11 @@ export function TripWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a build is found unfinished
   }, [unfinished]);
 
+  /** Answers whether it was saved. */
   async function act(action: PlanAction, nextFocus?: string | null) {
     const next = await send(action, nextFocus);
     if (next) show(next);
+    return next !== null;
   }
 
   /**
@@ -599,17 +610,20 @@ export function TripWorkspace({
     // Kept now: the event no longer names the form once the request returns.
     const form = event.currentTarget;
     const data = new FormData(form);
-    const result = await callApi<{ card: CardDto }>(
-      `/api/v1/trips/${tripId}/places`,
-      {
+    const result = await addOrder.change(() => {
+      setAdding(true);
+      return callApi<{ card: CardDto }>(`/api/v1/trips/${tripId}/places`, {
         method: "POST",
         body: {
           name: String(data.get("name") ?? ""),
           kind: String(data.get("kind") ?? "sight"),
           ...(focus ? { slotId: focus } : {}),
         },
-      },
-    );
+      });
+    });
+    // The same place is still being added.
+    if (!result) return;
+    setAdding(false);
     if (!result.ok) {
       setSearchNote(result.message);
       return;
@@ -1075,6 +1089,7 @@ export function TripWorkspace({
                             <Postcard
                               place={toCardPlace(card, offeredFor)}
                               showPhoto
+                              busy={busy}
                               onPick={
                                 readOnly
                                   ? undefined
@@ -1099,6 +1114,7 @@ export function TripWorkspace({
                               type="button"
                               className={`${quiet} mt-2`}
                               aria-label={`Not this one: ${card.name}`}
+                              disabled={busy}
                               onClick={() => setDiscarding([card.placeId])}
                             >
                               Not this one
@@ -1116,26 +1132,29 @@ export function TripWorkspace({
                       (discarding ? (
                         <div className="basis-full">
                           <DiscardReasons
+                            busy={busy}
                             onCancel={() => setDiscarding(null)}
                             onConfirm={async (given) => {
-                              const placeIds = discarding;
-                              setDiscarding(null);
                               const reasons = given.filter((text) =>
                                 discardReason(text),
                               );
                               const note = given.filter(
                                 (text) => !discardReason(text),
                               )[0];
-                              await act(
+                              const saved = await act(
                                 {
                                   type: "others",
                                   slotId: focus,
-                                  placeIds,
+                                  placeIds: discarding,
                                   reasons,
                                   note: note ?? null,
                                 },
                                 focus,
                               );
+                              // Not saved: the page says why, and what was
+                              // written here stays for the next try.
+                              if (!saved) return;
+                              setDiscarding(null);
                               setHeard(
                                 given.length > 0
                                   ? `Noted: ${given.join(", ").toLowerCase()}. I will keep that in mind for this trip.`
@@ -1148,6 +1167,7 @@ export function TripWorkspace({
                         <button
                           type="button"
                           className={quiet}
+                          disabled={busy}
                           onClick={() =>
                             setDiscarding(cards.map((card) => card.placeId))
                           }
@@ -1201,6 +1221,7 @@ export function TripWorkspace({
                                 <button
                                   type="button"
                                   className={button}
+                                  disabled={busy}
                                   onClick={() => pick(card.placeId, focus)}
                                 >
                                   Pick
@@ -1210,6 +1231,7 @@ export function TripWorkspace({
                                   aria-label={`Save for later: ${card.name}`}
                                   type="button"
                                   className={quiet}
+                                  disabled={busy}
                                   onClick={() => {
                                     setFound(null);
                                     void act(
@@ -1250,7 +1272,11 @@ export function TripWorkspace({
                               ))}
                             </select>
                           </label>
-                          <button type="submit" className={buttonSecond}>
+                          <button
+                            type="submit"
+                            className={buttonSecond}
+                            disabled={adding}
+                          >
                             Add
                           </button>
                         </form>

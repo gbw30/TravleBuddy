@@ -21,12 +21,15 @@ const face = "block min-w-0 [backface-visibility:hidden]";
 export function Postcard({
   place,
   showPhoto,
+  busy = false,
   onPick,
   onSave,
   onCloserLook,
 }: {
   place: CardPlace;
   showPhoto: boolean;
+  /** Something is being saved: nothing else can be picked until it is. */
+  busy?: boolean;
   onPick?: () => void;
   onSave?: () => void;
   onCloserLook?: () => void;
@@ -123,6 +126,7 @@ export function Postcard({
           <button
             type="button"
             onClick={onPick}
+            disabled={busy}
             aria-label={`Pick ${place.name}`}
             className={button}
           >
@@ -133,6 +137,7 @@ export function Postcard({
           <button
             type="button"
             onClick={onSave}
+            disabled={busy}
             aria-label={`Save ${place.name} for later`}
             className={quiet}
           >

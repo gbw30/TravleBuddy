@@ -16,9 +16,12 @@ export const DISCARD_REASONS: readonly string[] = [
 ];
 
 export function DiscardReasons({
+  busy = false,
   onConfirm,
   onCancel,
 }: {
+  /** What was said is being saved. */
+  busy?: boolean;
   onConfirm: (reasons: string[]) => void;
   onCancel: () => void;
 }) {
@@ -53,6 +56,8 @@ export function DiscardReasons({
         Or in your own words (optional)
         <input
           value={note}
+          // As long as the site takes it (the "others" action).
+          maxLength={300}
           onChange={(event) => setNote(event.target.value)}
           className={`${fieldLarge} mt-1 block w-full`}
         />
@@ -61,6 +66,7 @@ export function DiscardReasons({
         <button
           type="button"
           className={button}
+          disabled={busy}
           onClick={() =>
             onConfirm(note.trim() ? [...chosen, note.trim()] : chosen)
           }
