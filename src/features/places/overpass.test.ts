@@ -45,6 +45,17 @@ describe("runOverpass", () => {
     );
   });
 
+  // Seen on 2027-01-02: a 200 without places, saved as "this city has none"
+  // and not asked again for 30 days.
+  it("takes an answer without places that Overpass cut short for a failure (TB-TRU-06)", async () => {
+    const remark = 'runtime error: Query timed out in "query" at line 3';
+    fetchMock.mockImplementation(async () =>
+      Response.json({ elements: [], remark }),
+    );
+    expect(await run()).toBeInstanceOf(Error);
+    expect(fetchMock).toHaveBeenCalledTimes(OVERPASS_ENDPOINTS.length);
+  });
+
   it("stops trying endpoints once 25 s are spent, inside the plan route's 30 s", async () => {
     // Every endpoint hangs until its own time runs out.
     fetchMock.mockImplementation(

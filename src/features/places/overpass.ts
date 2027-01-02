@@ -189,7 +189,13 @@ export async function runOverpass(
         body: new URLSearchParams({ data: query }),
         timeoutMs: left,
       });
-      return readOverpass(await response.json(), reach);
+      const reply = (await response.json()) as { remark?: unknown } | null;
+      const read = readOverpass(reply, reach);
+      // Out of time before the first place: a failure that came as an answer.
+      if (reply?.remark !== undefined && read.places.length === 0) {
+        throw new Error("Overpass stopped before it found anything.");
+      }
+      return read;
     } catch (error) {
       lastError = error;
     }
