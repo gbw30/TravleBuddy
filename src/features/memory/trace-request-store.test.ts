@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { TRACE_OPEN_MAX, TRACE_TOO_MANY } from "./contracts";
 import { fakeMemoryClient } from "./fake-memory-client";
 import {
   answerTraceRequest,
@@ -68,6 +69,62 @@ describe("saving a trace request", () => {
     rows.traceRequests[0].answeredAt = now;
     await saveTraceRequest(client, asked);
     expect(rows.traceRequests).toHaveLength(6);
+  });
+});
+
+describe("the most requests an account can have open (TB-TRU-08)", () => {
+  // Five of the account's own, over two trips.
+  const five = () => {
+    const fake = fakeMemoryClient();
+    fake.rows.traceRequests.push(
+      ...["a", "b", "c", "d", "e"].map((id, index) =>
+        saved(id, { tripId: index < 3 ? "t1" : "t2", placeId: id }),
+      ),
+    );
+    return fake;
+  };
+
+  it("saves the fifth, and refuses the sixth over all trips without saving it", async () => {
+    const { client, rows } = five();
+    rows.traceRequests.pop();
+    expect(await saveTraceRequest(client, asked)).toBe("saved");
+    for (const tripId of ["t1", "t3"]) {
+      expect(await saveTraceRequest(client, { ...asked, tripId })).toBe(
+        tripId === "t1" ? "saved" : "refused",
+      );
+    }
+    expect(
+      await saveTraceRequest(client, { ...asked, note: "On Mondays?" }),
+    ).toBe("refused");
+    expect(rows.traceRequests).toHaveLength(5);
+  });
+
+  it("still answers a repeat of an open one as saved", async () => {
+    const { client, rows } = five();
+    const repeat = { ...asked, placeId: "a" };
+    expect(await saveTraceRequest(client, repeat)).toBe("saved");
+    expect(rows.traceRequests).toHaveLength(5);
+  });
+
+  it("frees a place when one is answered", async () => {
+    const { client, rows } = five();
+    rows.traceRequests[0].answeredAt = now;
+    expect(await saveTraceRequest(client, asked)).toBe("saved");
+    expect(rows.traceRequests).toHaveLength(6);
+  });
+
+  it("counts only the account's own", async () => {
+    const { client, rows } = five();
+    const other = { ...asked, userId: "u2", tripId: "t9" };
+    expect(await saveTraceRequest(client, other)).toBe("saved");
+    expect(rows.traceRequests).toHaveLength(6);
+  });
+
+  it("says the number in words", () => {
+    expect(TRACE_OPEN_MAX).toBe(5);
+    expect(TRACE_TOO_MANY).toBe(
+      "Five of your questions are still waiting for an answer. You can ask another one when one of them has been answered.",
+    );
   });
 });
 

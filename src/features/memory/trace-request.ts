@@ -18,6 +18,9 @@ export const TRACE_NOTE_HINT = "Don’t include personal details.";
 /** For an account the answer could not be sent to. */
 export const TRACE_NO_ADDRESS =
   "Your account has no email address, so nobody could answer a question from here.";
+/** For an account with TRACE_OPEN_MAX requests open. */
+export const TRACE_TOO_MANY =
+  "Five of your questions are still waiting for an answer. You can ask another one when one of them has been answered.";
 /** The longest note, in characters. */
 export const TRACE_NOTE_MAX = 300;
 
@@ -25,6 +28,8 @@ export const TRACE_NOTE_MAX = 300;
 export const TRACE_OVERDUE_DAYS = 30;
 /** A request is deleted this many days after its answer. */
 export const TRACE_KEPT_DAYS = 90;
+/** The most requests one account can have open at once, over all its trips. */
+export const TRACE_OPEN_MAX = 5;
 
 export const traceRequestSchema = z.object({
   tripId: z.string().min(1).max(80),

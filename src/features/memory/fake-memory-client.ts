@@ -44,6 +44,8 @@ function table(rows: Row[], uniqueName?: string) {
       }
       return found.slice(0, args?.take);
     },
+    count: async (args: { where: Where }) =>
+      rows.filter((row) => matches(row, args.where)).length,
     findFirst: async (args: { where: Where }) =>
       rows.find((row) => matches(row, args.where)) ?? null,
     findUnique: async (args: { where: Where }) =>

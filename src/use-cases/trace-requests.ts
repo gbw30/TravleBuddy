@@ -112,15 +112,15 @@ export async function tracePlaces(
 export async function askForTrace(
   userId: string,
   input: TraceRequestInput,
-): Promise<"sent" | "not_found" | "no_address"> {
+): Promise<"sent" | "not_found" | "no_address" | "too_many"> {
   if (!(await accountEmail(db, userId))) return "no_address";
   const places = await placesIn(userId, input.tripId);
   const place = places?.find(({ id }) => id === input.placeId);
   if (!place) return "not_found";
-  await db.$transaction((tx) =>
+  const saved = await db.$transaction((tx) =>
     saveTraceRequest(tx, { ...input, userId, placeName: place.name }),
   );
-  return "sent";
+  return saved === "refused" ? "too_many" : "sent";
 }
 
 // The command.

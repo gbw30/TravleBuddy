@@ -1455,6 +1455,17 @@ describe("asking where a place fact comes from", () => {
     });
   });
 
+  it("answers 409 with the reason when five of the account's questions are still open", async () => {
+    mocks.askForTrace.mockResolvedValue("too_many");
+    const refused = await ask(asked);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: "refused",
+      message:
+        "Five of your questions are still waiting for an answer. You can ask another one when one of them has been answered.",
+    });
+  });
+
   it("answers 422 for a kind it does not know, a long note or no place", async () => {
     for (const body of [
       { ...asked, about: "price" },

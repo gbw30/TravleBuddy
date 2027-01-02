@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import {
   TRACE_ABOUT,
   TRACE_KEPT_DAYS,
+  TRACE_OPEN_MAX,
   type TraceAbout,
   type TraceRequestInput,
 } from "./contracts";
@@ -33,15 +34,16 @@ const toRequest = (row: Row): TraceRequest => ({
 
 /**
  * Saves a request, unless the same one is open already: the same trip, place, kind
- * and note. A new note is a new question.
+ * and note. A new note is a new question. Refused while the account has
+ * TRACE_OPEN_MAX open; a repeat of an open one still counts as saved.
  * Runs in a transaction: the lock on the trip's row makes two identical
  * requests at once wait for each other, so the second finds the first.
  */
 export async function saveTraceRequest(
   tx: Client,
   request: TraceRequestInput & { userId: string; placeName: string },
-): Promise<void> {
-  const { tripId, placeId, about, note } = request;
+): Promise<"saved" | "refused"> {
+  const { tripId, userId, placeId, about, note } = request;
   // A request hangs from the trip's profile. An empty row reads as no row.
   await tx.tripProfile.createMany({ data: [{ tripId }], skipDuplicates: true });
   await tx.$queryRaw`SELECT 1 FROM "trip_profiles" WHERE "trip_id" = ${tripId} FOR UPDATE`;
@@ -49,7 +51,15 @@ export async function saveTraceRequest(
     where: { tripId, placeId, about, note, answeredAt: null },
     select: { id: true },
   });
-  if (!open) await tx.traceRequest.create({ data: request });
+  if (open) return "saved";
+  // The lock is the trip's: requests at the same instant on two trips could
+  // make one too many. Accepted.
+  const waiting = await tx.traceRequest.count({
+    where: { userId, answeredAt: null },
+  });
+  if (waiting >= TRACE_OPEN_MAX) return "refused";
+  await tx.traceRequest.create({ data: request });
+  return "saved";
 }
 
 /** The requests nobody has answered yet, the oldest first. */

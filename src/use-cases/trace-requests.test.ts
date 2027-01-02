@@ -203,6 +203,20 @@ describe("asking", () => {
     ]);
   });
 
+  it("says so when five of the account's requests are open, and saves no sixth", async () => {
+    rows.traceRequests.push(
+      ...["a", "b", "c", "d", "e"].map((id) => ({
+        id,
+        tripId: "t7",
+        userId: "u1",
+        placeId: id,
+        note: null,
+      })),
+    );
+    expect(await askForTrace("u1", input)).toBe("too_many");
+    expect(rows.traceRequests).toHaveLength(5);
+  });
+
   it("answers the same for another's trip and for a place that is not in it", async () => {
     state.emails.u3 = "ben@example.com";
     expect(await askForTrace("u3", input)).toBe("not_found");

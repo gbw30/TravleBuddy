@@ -1,5 +1,6 @@
 import {
   TRACE_NO_ADDRESS,
+  TRACE_TOO_MANY,
   traceRequestSchema,
 } from "@/features/memory/contracts";
 import { askForTrace, tracePlaces } from "@/use-cases/trace-requests";
@@ -26,6 +27,9 @@ export const POST = withUser(async (userId, request) => {
   if (outcome === "not_found") return json({ error: "not_found" }, 404);
   if (outcome === "no_address") {
     return json({ error: "refused", message: TRACE_NO_ADDRESS }, 409);
+  }
+  if (outcome === "too_many") {
+    return json({ error: "refused", message: TRACE_TOO_MANY }, 409);
   }
   return json({ sent: true }, 201);
 });
