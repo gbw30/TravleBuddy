@@ -272,7 +272,11 @@ describe("PlanItinerary", () => {
   });
 
   it("says in words, under the place, which rule is not confirmed (TB-MEM-05)", () => {
-    const row = (unconfirmed: string[] | undefined, flagged: boolean) =>
+    const row = (
+      unconfirmed: string[] | undefined,
+      flagged: boolean,
+      saysNo?: string[],
+    ) =>
       renderToStaticMarkup(
         <PlanItinerary
           view={{
@@ -291,6 +295,7 @@ describe("PlanItinerary", () => {
               ...card("p1", "Soba House"),
               kind: "restaurant",
               unconfirmed,
+              saysNo,
             },
           }}
           focusSlotId="d1-dinner"
@@ -306,6 +311,13 @@ describe("PlanItinerary", () => {
       "Needs a look: Opening hours are not known. Check before you go. Not confirmed for vegan, halal and shellfish allergy. Check with the venue.",
     );
     expect(row(undefined, false)).not.toContain("Needs a look");
+    // A listing's no is said as one, ahead of what is only not confirmed.
+    expect(row(undefined, false, ["vegetarian"])).toContain(
+      "Needs a look: Its listing says it has no vegetarian options. Check with the venue.",
+    );
+    expect(row(["shellfish allergy"], false, ["vegan"])).toContain(
+      "Needs a look: Its listing says it has no vegan options. Not confirmed for shellfish allergy. Check with the venue.",
+    );
   });
 
   it("keeps a place's row compact: its changes wait behind one button, still in the page", () => {

@@ -205,6 +205,10 @@ describe("what the profile did to a trip", () => {
     ).toBe(
       "No meal is at a place that says it serves it; 1 is at a place that says it does not.",
     );
+    // No vegetarian food is no vegan food either.
+    expect(
+      shaped([told("dietary_rules", "vegan")], {}, withGrill)[0].effect,
+    ).toContain("1 is at a place that says it does not.");
   });
 
   it("names the places that answer a remembered interest, and says nothing of one that shows nowhere", () => {

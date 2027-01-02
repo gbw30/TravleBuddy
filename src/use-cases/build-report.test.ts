@@ -163,6 +163,7 @@ const worded = (over: Partial<Input> = {}) =>
     }),
     style: [],
     dietaryRules: [],
+    allergies: [],
     cities: ["Lisbon"],
     decided: 0,
     ...over,
@@ -566,6 +567,7 @@ describe("the report of a build", () => {
       }),
       style: [],
       dietaryRules: [],
+      allergies: [],
       cities: ["Lisbon"],
       decided: 0,
     }).report.unsure;
@@ -620,6 +622,150 @@ describe("the report of a build", () => {
     expect(refOfRules({})).toEqual({
       type: "traveller",
       ref: "trip-taste:food",
+    });
+  });
+
+  describe("a listing that says no, and an allergy (TB-MEM-05)", () => {
+    const more = (...items: PlaceDto[]) => ({
+      ...places,
+      ...Object.fromEntries(items.map((item) => [item.id, item])),
+    });
+    const grill = place("Grill", {
+      origin: "OSM",
+      kind: "restaurant",
+      servesNot: ["vegetarian"],
+    });
+    /** The lines of a plan whose every place the build chose. */
+    const lines = (over: Partial<Input>) =>
+      report({
+        ...over,
+        who: Object.fromEntries(
+          (over.view?.days ?? [])
+            .flatMap((day) => day.entries)
+            .flatMap((entry) =>
+              entry.type === "place" ? [[entry.slotId, "agent" as const]] : [],
+            ),
+        ),
+      }).unsure.map(({ line }) => line);
+
+    it("gives a no its own line, and keeps the other for places that do not say", () => {
+      expect(
+        lines({
+          view: view([
+            [at("d1-lunch", "Grill"), at("d1-dinner", "Corner Noodles")],
+            [at("d2-lunch", "Garden Table")],
+          ]),
+          places: more(grill),
+          dietaryRules: ["vegetarian"],
+        }),
+      ).toEqual([
+        "The listing of Grill says it has no vegetarian options. Check before you go.",
+        "Garden Table does not say whether vegetarian food is served. Check before you go.",
+      ]);
+    });
+
+    it("has one line for all places, whatever each listing says no to", () => {
+      const made = lines({
+        view: view([
+          [at("d1-lunch", "Grill"), at("d1-dinner", "Steakhouse")],
+          [at("d2-lunch", "Canteen"), at("d2-dinner", "Grill")],
+        ]),
+        places: more(
+          grill,
+          place("Steakhouse", {
+            ...grill,
+            id: "Steakhouse",
+            name: "Steakhouse",
+          }),
+          place("Canteen", {
+            kind: "restaurant",
+            serves: ["vegetarian"],
+            servesNot: ["vegan"],
+          }),
+        ),
+        dietaryRules: ["vegetarian", "vegan"],
+      });
+      expect(made[0]).toBe(
+        "The listings of Grill and Steakhouse say they have no vegetarian options. The sample data says Canteen has no vegan options. Check before you go.",
+      );
+      // No vegetarian food leaves nothing unsaid of vegan food.
+      expect(made).toHaveLength(1);
+    });
+
+    it("says what a listing leaves unsaid beside its no, also of the traveller's own pick", () => {
+      const over = {
+        view: view([
+          [at("d1-lunch", "Grill"), at("d1-dinner", "Garden Table")],
+        ]),
+        places: more(grill),
+        dietaryRules: ["vegan", "halal"],
+      };
+      const no =
+        "The listing of Grill says it has no vegetarian options. Check before you go.";
+      expect(lines(over)).toEqual([
+        no,
+        "Grill does not say whether halal food is served. Garden Table does not say whether vegan and halal food is served. Check before you go.",
+      ]);
+      // All picked by the traveller: only a place with a no is taken in.
+      expect(
+        report({ ...over, progress: progress() }).unsure.map(
+          ({ line }) => line,
+        ),
+      ).toEqual([
+        no,
+        "Grill does not say whether halal food is served. Check before you go.",
+      ]);
+    });
+
+    it("counts a café or a bar outside a meal, and no market among the sights", () => {
+      const allergy =
+        "Place data cannot tell whether a place to eat is safe for your shellfish allergy. Check before you go.";
+      const among = (kind: PlaceDto["kind"]) =>
+        lines({
+          view: view([[at("d1-afternoon", "Stop")]]),
+          places: more(place("Stop", { kind, servesNot: ["vegetarian"] })),
+          dietaryRules: ["vegetarian"],
+          allergies: ["shellfish"],
+        });
+      for (const kind of ["cafe", "bar"] as const) {
+        expect(among(kind), kind).toEqual([
+          "The sample data says Stop has no vegetarian options. Check before you go.",
+          allergy,
+        ]);
+      }
+      expect(among("market")).toEqual([]);
+    });
+
+    it("names the allergies once when there are places to eat", () => {
+      const allergies = ["shellfish", "peanut"];
+      expect(lines({ allergies })).toEqual([
+        "Place data cannot tell whether a place to eat is safe for your shellfish and peanut allergy. Check before you go.",
+      ]);
+      expect(
+        lines({ allergies, view: view([[at("d1-morning", "Castle")]]) }),
+      ).toEqual([]);
+    });
+
+    it("keeps both as fixed text, and cites the rules and the allergies", () => {
+      const made = worded({
+        view: view([[at("d1-lunch", "Grill")]]),
+        places: more(grill),
+        dietaryRules: ["vegetarian"],
+        dietaryEntries: { vegetarian: "e1" },
+        allergies: ["shellfish"],
+        allergyEntries: { shellfish: "e2" },
+      }).sentences.flat();
+      for (const [template, gap, ref] of [
+        ["diet-says-no", "rules", "profile:e1"],
+        ["allergy-unknown", "allergy", "profile:e2"],
+      ]) {
+        const found = made.find((item) => item.template === template);
+        expect(found?.fixed, template).toBe(true);
+        expect(found?.facts.find((fact) => fact.gap === gap)?.source).toEqual({
+          type: "traveller",
+          ref,
+        });
+      }
     });
   });
 

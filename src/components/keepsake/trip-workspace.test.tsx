@@ -223,6 +223,25 @@ describe("a place to eat under the traveller's rules (TB-MEM-05)", () => {
       "Not confirmed for shellfish allergy. Check with the venue.",
     );
   });
+
+  it("says a listing's no on the shelf, in its offer and in the plan", () => {
+    const words =
+      "The sample data says it has no vegan options. Check with the venue.";
+    const grill: CardDto = {
+      ...soba,
+      origin: "SAMPLE",
+      unconfirmed: undefined,
+      saysNo: ["vegan"],
+    };
+    const html = show({
+      ...plan("d1-morning", []),
+      view: { ...view, shelf: [{ placeId: "f1", reason: null }] },
+      chosen: { f1: grill },
+      shelfOffer: { placeId: "f1", name: "Soba House", slotId: "d1-morning" },
+    });
+    expect(html).toContain(`this slot. ${words}`);
+    expect(html.split(words)).toHaveLength(3);
+  });
 });
 
 describe("a shelf with places", () => {

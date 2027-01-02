@@ -1,6 +1,12 @@
 // What a card and a set of cards look like. Safe to import in the browser:
 // this file must not import server code.
-import type { Leg, PlaceDto, PlaceLinks } from "@/features/places/contracts";
+import {
+  isMealKind,
+  type Leg,
+  type PlaceDto,
+  type PlaceKind,
+  type PlaceLinks,
+} from "@/features/places/contracts";
 
 /** The common reasons for turning a card down (PRD 8.3). */
 export const DISCARD_REASONS = [
@@ -45,11 +51,18 @@ export type CardDto = {
   /** Estimated travel from the stop before it. Null when a position is unknown. */
   travel: Leg | null;
   /**
-   * The traveller's hard limits the place's listing cannot confirm, such as
+   * The traveller's hard limits the place's listing says nothing of, such as
    * "vegetarian" or "shellfish allergy" (TB-MEM-05). The card is marked, and
    * no card ever says a place is safe for an allergy. Absent or empty: none.
    */
   unconfirmed?: string[];
+  /**
+   * What its listing says it does not serve, as far as that rules it out: a
+   * vegan reads "vegetarian" when that is the listing's no. Never an allergy:
+   * no listing can tell. Such a place is not suggested, but it can be found
+   * by name or picked before the rule was told.
+   */
+  saysNo?: string[];
   /**
    * What is known of the place against those limits, in a sentence. On a place
    * to eat the traveller found or chose; a suggestion has it in its reason.
@@ -61,15 +74,69 @@ export type CardDto = {
   hoursDoubt: string | null;
 };
 
-/** The mark of a place to eat in words, where its card has no room for more. Null without one. */
-export function unconfirmedWords(unconfirmed: string[] = []): string | null {
-  if (unconfirmed.length === 0) return null;
-  const limits =
-    unconfirmed.length === 1
-      ? unconfirmed[0]
-      : `${unconfirmed.slice(0, -1).join(", ")} and ${unconfirmed.at(-1)}`;
-  return `Not confirmed for ${limits}. Check with the venue.`;
+/** What marks a place to eat against the traveller's hard limits (TB-MEM-05). */
+export type LimitMark = Pick<CardDto, "saysNo" | "unconfirmed"> & {
+  origin?: CardDto["origin"];
+};
+
+const joined = (items: string[], word: "and" | "or") =>
+  items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}`;
+
+/** "no vegetarian or vegan options" */
+export const noOptions = (rules: string[]) =>
+  `no ${joined(rules, "or")} options`;
+
+/** The mark in words, where its card has no room for more. Null without one. */
+export function limitWords({
+  origin,
+  saysNo = [],
+  unconfirmed = [],
+}: LimitMark = {}): string | null {
+  if (saysNo.length === 0 && unconfirmed.length === 0) return null;
+  return [
+    ...(saysNo.length > 0
+      ? [
+          `${origin === "SAMPLE" ? "The sample data" : "Its listing"} says it has ${noOptions(saysNo)}.`,
+        ]
+      : []),
+    ...(unconfirmed.length > 0
+      ? [`Not confirmed for ${joined(unconfirmed, "and")}.`]
+      : []),
+    "Check with the venue.",
+  ].join(" ");
 }
+
+type Listing = Pick<PlaceDto, "origin" | "servesNot">;
+
+/** The listing's own no that rules the diet out: no vegetarian food is no vegan food either. */
+const noTo = (place: Listing, rule: string): string | undefined =>
+  place.origin === "USER" // Added by hand: it has no listing.
+    ? undefined
+    : (rule === "vegan" ? [rule, "vegetarian"] : [rule]).find((diet) =>
+        place.servesNot.includes(diet),
+      );
+
+/** The traveller's dietary rules that the place's listing conflicts with. */
+export const deniedRules = (place: Listing, rules: string[]): string[] =>
+  rules.filter((rule) => noTo(place, rule) !== undefined);
+
+/** What the listing itself says no to, for those rules. Once each. */
+export const saidNo = (place: Listing, rules: string[]): string[] => [
+  ...new Set(rules.flatMap((rule) => noTo(place, rule) ?? [])),
+];
+
+/**
+ * Somewhere the traveller may eat. Bars and markets are never suggested for a
+ * meal, but the traveller can put one there.
+ */
+export const mayEatAt = (kind: PlaceKind) =>
+  isMealKind(kind) || kind === "bar" || kind === "market";
+
+/** Whether a place in the plan counts as one to eat at. A market does only where it stands for a meal. */
+export const eatenAt = (kind: PlaceKind, atMeal: boolean) =>
+  atMeal || (kind !== "market" && mayEatAt(kind));
 
 /** The proposal for one slot. */
 export type CardSet = {

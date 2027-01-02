@@ -5,7 +5,6 @@ import {
 } from "@/features/itinerary/contracts";
 import {
   distanceKm,
-  isMealKind,
   isOpenFor,
   kindLabel,
   legOf,
@@ -32,7 +31,14 @@ import {
   type Sentence,
 } from "@/lib/wording";
 
-import type { CardDto, CardSet } from "./contracts";
+import {
+  deniedRules,
+  noOptions,
+  saidNo,
+  type CardDto,
+  type CardSet,
+  type LimitMark,
+} from "./contracts";
 
 // Which places are offered for a slot, in what order, and why. Fixed rules
 // only: no randomness and no clock, and ties are broken by place id, so the
@@ -175,7 +181,7 @@ function rank(input: ProposeInput): Ranked[] {
       // Nor is a place to eat whose listing says it does not serve one of
       // the traveller's dietary rules (TB-MEM-05).
       const rules = isMeal(slot.kind) ? (taste.food ?? []) : [];
-      if (rules.some((rule) => place.servesNot.includes(rule))) return [];
+      if (deniedRules(place, rules).length > 0) return [];
       const dietConfirmed = confirmsDiet(place, rules);
 
       const point =
@@ -324,18 +330,11 @@ function limitSentence(place: PlaceDto, given: HardLimits): Sentence | null {
             "You eat {rules} food, and its listing says it has {listed} options.",
             [ruleFact, listedFact()],
           )
-      : rules.some((rule) => place.servesNot.includes(rule))
-        ? // Never suggested, but it can be found by name or picked before the rule.
-          fixedSentence(
-            "diet-not-confirmed",
-            "You eat {rules} food, and the place data does not confirm that this place serves it, so check with the venue.",
-            [ruleFact],
-          )
-        : fixedSentence(
-            "diet-unconfirmed",
-            "You eat {rules} food, and the place data does not say whether this place serves it, so check with the venue.",
-            [ruleFact],
-          );
+      : fixedSentence(
+          "diet-unconfirmed",
+          "You eat {rules} food, and the place data does not say whether this place serves it, so check with the venue.",
+          [ruleFact],
+        );
   }
   if (allergies.length > 0) {
     return fixedSentence(
@@ -345,6 +344,94 @@ function limitSentence(place: PlaceDto, given: HardLimits): Sentence | null {
     );
   }
   return null;
+}
+
+/**
+ * The same for a place whose listing says no to a dietary rule: each rule as
+ * the listing has it, and an allergy apart, since no listing can tell. Null
+ * when it says no to none. Such a place is never suggested, but it can be
+ * found by name or picked before the rule was told.
+ */
+function refusalSentences(
+  place: PlaceDto,
+  given: HardLimits,
+): Sentence[] | null {
+  const rules = given.food ?? [];
+  const allergies = given.allergies ?? [];
+  const limits = given.limitEntries ?? {};
+  const denied = deniedRules(place, rules);
+  if (denied.length === 0) return null;
+  const served = rules.filter((rule) => confirmsDiet(place, [rule]));
+  const unsaid = rules.filter(
+    (rule) => !denied.includes(rule) && !served.includes(rule),
+  );
+  const told = (gap: string, some: string[]) =>
+    fromTraveller(
+      gap,
+      words(some),
+      refsOf(
+        some.map((rule) => limits.food?.[rule]),
+        "food",
+      ),
+    );
+  const source = isSample(place) ? "The sample data" : "Its listing";
+  const suffix = isSample(place) ? "sample" : "listing";
+  const none = fromPlace(
+    "none",
+    noOptions(saidNo(place, denied)),
+    place,
+    "diet:*",
+  );
+  return [
+    fixedSentence("diet-told", "You eat {rules} food.", [told("rules", rules)]),
+    served.length > 0
+      ? fixedSentence(
+          `diet-part-refused-${suffix}`,
+          `${source} says it has {listed} options but {none}.`,
+          [
+            fromPlace(
+              "listed",
+              words([...new Set(listedWords(place, served))]),
+              place,
+              "diet:*",
+            ),
+            none,
+          ],
+        )
+      : fixedSentence(
+          `diet-refused-${suffix}`,
+          `${source} says it has {none}.`,
+          [none],
+        ),
+    ...(unsaid.length > 0
+      ? [
+          fixedSentence(
+            "diet-rest-unsaid",
+            "It does not say whether {unsaid} food is served.",
+            [told("unsaid", unsaid)],
+          ),
+        ]
+      : []),
+    ...(allergies.length > 0
+      ? [
+          fixedSentence(
+            "allergy-beside-refusal",
+            "Place data cannot tell whether it is safe for your {allergy}.",
+            [
+              fromTraveller(
+                "allergy",
+                `${words(allergies)} allergy`,
+                refsOf(
+                  allergies.map((item) => limits.allergies?.[item]),
+                  "allergies",
+                ),
+              ),
+            ],
+          ),
+        ]
+      : []),
+    fixedSentence("check-venue", "Check with the venue."),
+  ];
 }
 
 /**
@@ -558,8 +645,8 @@ export function toCard(
   cityName: string,
   reason: string,
   travel: CardDto["travel"] = null,
-  /** The traveller's hard limits this place's listing cannot confirm. */
-  unconfirmed: string[] = [],
+  /** How its listing stands against the traveller's hard limits. */
+  { saysNo = [], unconfirmed = [] }: LimitMark = {},
 ): CardDto {
   const kind = kindLabel(place.kind);
   const marked =
@@ -578,6 +665,11 @@ export function toCard(
       travel
         ? `${kind} · about ${travel.minutes} min ${meansWord[travel.means]}${travel.walk ? ` · or ${walkWords(travel.walk)} on foot` : ""}`
         : kind,
+      ...(saysNo.length > 0
+        ? [
+            `${isSample(place) ? "sample data" : "listing"} says ${noOptions(saysNo)}`,
+          ]
+        : []),
       ...(unconfirmed.length > 0
         ? [`not confirmed: ${unconfirmed.join(", ")}`]
         : []),
@@ -590,24 +682,25 @@ export function toCard(
     travel,
     links: placeLinks(place, cityName),
     hoursDoubt: doubtShown(place),
+    ...(saysNo.length > 0 ? { saysNo } : {}),
     ...(unconfirmed.length > 0 ? { unconfirmed } : {}),
   };
 }
 
-/** The traveller's hard limits a place to eat's listing cannot confirm. */
-function unconfirmedOf(place: PlaceDto, limits: HardLimits): string[] {
-  return [
-    ...(limits.food ?? []).filter((rule) => !confirmsDiet(place, [rule])),
-    ...(limits.allergies ?? []).map((item) => `${item} allergy`),
-  ];
+/** How a place to eat stands against the traveller's hard limits: a no is not a doubt. */
+function markOf(place: PlaceDto, limits: HardLimits): LimitMark {
+  const rules = limits.food ?? [];
+  const denied = deniedRules(place, rules);
+  return {
+    saysNo: saidNo(place, denied),
+    unconfirmed: [
+      ...rules.filter(
+        (rule) => !denied.includes(rule) && !confirmsDiet(place, [rule]),
+      ),
+      ...(limits.allergies ?? []).map((item) => `${item} allergy`),
+    ],
+  };
 }
-
-/**
- * Somewhere the traveller may eat. Bars and markets are never suggested for a
- * meal, but the traveller can put one there.
- */
-export const mayEatAt = (kind: PlaceKind) =>
-  isMealKind(kind) || kind === "bar" || kind === "market";
 
 /**
  * A card for a place the traveller found, saved or has in the plan. On a place
@@ -622,16 +715,16 @@ export function toOwnCard(
   eating: boolean,
   travel: CardDto["travel"] = null,
 ): CardDto {
-  const note = eating ? limitSentence(place, limits) : null;
-  if (!note) return toCard(place, cityName, reason, travel);
-  const ruleNote = fillAll([note]);
+  const known = eating ? limitSentence(place, limits) : null;
+  if (!known) return toCard(place, cityName, reason, travel);
+  const ruleNote = fillAll(refusalSentences(place, limits) ?? [known]);
   return {
     ...toCard(
       place,
       cityName,
       `${reason} ${ruleNote}`,
       travel,
-      unconfirmedOf(place, limits),
+      markOf(place, limits),
     ),
     ruleNote,
   };
@@ -669,7 +762,7 @@ export function proposeCards(
         input.cityName,
         fillAll(sentences[ranked.place.id]),
         ranked.travel ? legOf(ranked.travel) : null,
-        isMeal(input.slot.kind) ? unconfirmedOf(ranked.place, input.taste) : [],
+        isMeal(input.slot.kind) ? markOf(ranked.place, input.taste) : {},
       ),
     ),
     short: best.length < 3,

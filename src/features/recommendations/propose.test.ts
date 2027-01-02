@@ -510,6 +510,11 @@ describe("the traveller's taste in the ranking", () => {
         "c-green",
         "a-says-nothing",
       ]);
+      // No vegetarian food is no vegan food either, without a vegan tag.
+      expect(ids(propose({ food: ["vegan"] }))).toEqual([
+        "c-green",
+        "a-says-nothing",
+      ]);
       // No rule: every place is offered.
       expect(ids(propose({ food: [] }))).toHaveLength(3);
       expect(ids(propose({ food: [] }))).toContain("b-grill");

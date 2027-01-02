@@ -9,6 +9,12 @@ import type { TasteTopic } from "@/features/memory/contracts";
 import type { PlaceDto } from "@/features/places/contracts";
 import type { WhoChose } from "@/features/recommendations";
 import {
+  deniedRules,
+  eatenAt,
+  noOptions,
+  saidNo,
+} from "@/features/recommendations/contracts";
+import {
   computed,
   fillAll,
   fixedSentence,
@@ -42,6 +48,16 @@ const SPELLED_OUT = 3;
 
 type Slot = Extract<PlanEntry, { type: "open" | "place" }>;
 
+/** The items with the same key together, in the order they first come. */
+function grouped<T>(items: T[], keyOf: (item: T) => string): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()];
+}
+
 export function buildReportOf(input: {
   view: PlanView;
   places: Record<string, PlaceDto>;
@@ -54,6 +70,9 @@ export function buildReportOf(input: {
   dietaryRules: string[];
   /** The profile entry each remembered rule came from, by rule; a rule given for this trip has none. */
   dietaryEntries?: Record<string, string>;
+  /** The traveller's allergies, and the profile entry each came from. */
+  allergies: string[];
+  allergyEntries?: Record<string, string>;
   cities: string[];
   /** How many things were already decided. */
   decided: number;
@@ -329,10 +348,37 @@ export function buildReportOf(input: {
   const hoursUnknown = standing.filter(({ entry }) =>
     entry.flags.some((flag) => flag.rule === "hours-unknown"),
   );
-  const unconfirmed = meals.filter(
-    ({ place }) =>
-      input.dietaryRules.length > 0 &&
-      !input.dietaryRules.every((rule) => place.serves.includes(rule)),
+  const rules = input.dietaryRules;
+  // Every place to eat in the plan, the traveller's own picks too: a build
+  // takes none that says no, so such a place is theirs, or the rule is newer.
+  const eating = [...slots].flatMap(([slotId, { entry }]) => {
+    const place = entry.type === "place" ? places[entry.placeId] : undefined;
+    return entry.type === "place" &&
+      place &&
+      eatenAt(place.kind, isMeal(entry.kind))
+      ? [{ slotId, entry, place }]
+      : [];
+  });
+  const refusing = grouped(
+    eating.filter(({ place }) => deniedRules(place, rules).length > 0),
+    ({ place }) => [place.origin === "SAMPLE", ...saidNo(place, rules)].join(),
+  );
+  /** The rules a meal's listing leaves unsaid. */
+  const unsaidBy = (place: PlaceDto) => {
+    const open = rules.filter((rule) => !place.serves.includes(rule));
+    const denied = deniedRules(place, rules);
+    if (denied.length === 0) return open.length > 0 ? rules : [];
+    return open.filter((rule) => !denied.includes(rule));
+  };
+  // Of the traveller's own picks, only one with a no beside it.
+  const silent = grouped(
+    eating.filter(
+      ({ slotId, entry, place }) =>
+        unsaidBy(place).length > 0 &&
+        ((isMeal(entry.kind) && input.who[slotId] === "agent") ||
+          deniedRules(place, rules).length > 0),
+    ),
+    ({ place }) => unsaidBy(place).join(),
   );
   /** The places by name, once each, as one fact. */
   const names = (items: typeof standing) =>
@@ -342,39 +388,99 @@ export function buildReportOf(input: {
       "places-named",
       { placeIds: [...new Set(items.map(({ place }) => place.id))].join(",") },
     );
+  const severalNames = (items: typeof standing) =>
+    new Set(items.map(({ place }) => place.name)).size > 1;
+  const refsOfRules = (some: string[]) =>
+    refsOf(
+      some.map((rule) => input.dietaryEntries?.[rule]),
+      "food",
+    );
   const checkIt = fixedSentence("check-first", "Check before you go.");
   const unsure: ReportLine[] = [
     // What to check before leaving comes before the choices that were close.
-    ...(unconfirmed.length > 0
+    ...(refusing.length > 0
+      ? [
+          {
+            line: say(
+              ...refusing.map((items) => {
+                const [{ place }] = items;
+                const several = severalNames(items);
+                const denied = deniedRules(place, rules);
+                const facts = [
+                  names(items),
+                  fromTraveller(
+                    "rules",
+                    noOptions(saidNo(place, denied)),
+                    refsOfRules(denied),
+                  ),
+                ];
+                return place.origin === "SAMPLE"
+                  ? fixedSentence(
+                      "diet-says-no-sample",
+                      `The sample data says {names} ${several ? "have" : "has"} {rules}.`,
+                      facts,
+                    )
+                  : fixedSentence(
+                      "diet-says-no",
+                      several
+                        ? "The listings of {names} say they have {rules}."
+                        : "The listing of {names} says it has {rules}.",
+                      facts,
+                    );
+              }),
+              checkIt,
+            ),
+            slotId: null,
+          },
+        ]
+      : []),
+    ...(input.allergies.length > 0 && eating.length > 0
       ? [
           {
             line: say(
               fixedSentence(
-                "diet-unconfirmed",
-                "{names} {verb} not say whether {rules} food is served.",
+                "allergy-unknown",
+                "Place data cannot tell whether a place to eat is safe for your {allergy}.",
                 [
-                  names(unconfirmed),
-                  counted(
-                    "verb",
-                    new Set(unconfirmed.map(({ place }) => place.name)).size ===
-                      1
-                      ? "does"
-                      : "do",
-                    "plural",
-                    unconfirmed.length,
-                  ),
                   fromTraveller(
-                    "rules",
-                    list(input.dietaryRules),
+                    "allergy",
+                    `${list(input.allergies)} allergy`,
                     refsOf(
-                      input.dietaryRules.map(
-                        (rule) => input.dietaryEntries?.[rule],
+                      input.allergies.map(
+                        (item) => input.allergyEntries?.[item],
                       ),
-                      "food",
+                      "allergies",
                     ),
                   ),
                 ],
               ),
+              checkIt,
+            ),
+            slotId: null,
+          },
+        ]
+      : []),
+    ...(silent.length > 0
+      ? [
+          {
+            line: say(
+              ...silent.map((items) => {
+                const unsaid = unsaidBy(items[0].place);
+                return fixedSentence(
+                  "diet-unconfirmed",
+                  "{names} {verb} not say whether {rules} food is served.",
+                  [
+                    names(items),
+                    counted(
+                      "verb",
+                      severalNames(items) ? "do" : "does",
+                      "plural",
+                      items.length,
+                    ),
+                    fromTraveller("rules", list(unsaid), refsOfRules(unsaid)),
+                  ],
+                );
+              }),
               checkIt,
             ),
             slotId: null,

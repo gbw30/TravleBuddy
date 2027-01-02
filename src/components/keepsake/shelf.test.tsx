@@ -163,6 +163,18 @@ describe("a short shelf", () => {
       "Not confirmed for vegan and shellfish allergy. Check with the venue.",
     );
     expect(html([soba])).not.toContain("Not confirmed");
+    expect(
+      html([
+        {
+          ...soba,
+          origin: "SAMPLE",
+          saysNo: ["vegetarian", "vegan"],
+          unconfirmed: ["shellfish allergy"],
+        },
+      ]),
+    ).toContain(
+      "The sample data says it has no vegetarian or vegan options. Not confirmed for shellfish allergy. Check with the venue.",
+    );
   });
 
   it("keeps its sentence when nothing is saved", () => {

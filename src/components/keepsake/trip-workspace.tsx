@@ -17,7 +17,7 @@ import { PACES, type PlanAction } from "@/features/itinerary/contracts";
 import { PLACE_KINDS, kindLabel } from "@/features/places/contracts";
 import {
   discardReason,
-  unconfirmedWords,
+  limitWords,
   type CardDto,
 } from "@/features/recommendations/contracts";
 import { callApi, changeTrip, patiently } from "@/lib/trip-api";
@@ -722,6 +722,8 @@ export function TripWorkspace({
                 {
                   ...toCardPlace(plan.chosen[item.placeId]),
                   shelfReason: item.reason,
+                  origin: plan.chosen[item.placeId].origin,
+                  saysNo: plan.chosen[item.placeId].saysNo,
                   unconfirmed: plan.chosen[item.placeId].unconfirmed,
                 },
               ]
@@ -1020,9 +1022,7 @@ export function TripWorkspace({
                           <AgentMessage>
                             {plan.shelfOffer.name} is on your shelf and fits
                             this slot.{" "}
-                            {unconfirmedWords(
-                              plan.chosen[plan.shelfOffer.placeId]?.unconfirmed,
-                            )}
+                            {limitWords(plan.chosen[plan.shelfOffer.placeId])}
                           </AgentMessage>
                           <button
                             type="button"

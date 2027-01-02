@@ -313,6 +313,18 @@ describe("the checks on a planned trip", () => {
     ).toEqual([
       "No hard limit is broken: day 1 dinner: Lantern Grill says it does not serve vegetarian food",
     ]);
+    // A no to vegetarian food is a no for a vegan too.
+    expect(
+      failed(
+        checkItinerary({
+          plan: grill,
+          expected: expected({ dietaryRules: ["vegan"] }),
+          known,
+        }),
+      ),
+    ).toEqual([
+      "No hard limit is broken: day 1 dinner: Lantern Grill says it does not serve vegan food",
+    ]);
     // Without the rule the same plan is fine.
     expect(
       failed(checkItinerary({ plan: grill, expected: expected(), known })),

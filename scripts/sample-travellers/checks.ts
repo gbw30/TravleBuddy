@@ -3,6 +3,7 @@ import {
   type Pace,
   type PlanEntry,
 } from "@/features/itinerary/contracts";
+import { deniedRules } from "@/features/recommendations/contracts";
 import type { PlanSnapshot } from "@/use-cases/plan-snapshot";
 
 // The checks of PRD 18 that a machine can make on a planned trip, and one
@@ -120,9 +121,9 @@ export function checkItinerary(input: {
     if (!isMeal(entry.kind)) return [];
     const name = nameOf(entry.placeId);
     const says = name ? known.get(name) : undefined;
-    const rules = expected.dietaryRules.filter((rule) =>
-      says?.servesNot.includes(rule),
-    );
+    const rules = says
+      ? deniedRules({ origin: "SAMPLE", ...says }, expected.dietaryRules)
+      : [];
     return rules.length > 0
       ? [
           `day ${day} ${entry.kind}: ${name} says it does not serve ${rules.join(", ")} food`,

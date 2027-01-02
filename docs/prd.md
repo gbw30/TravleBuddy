@@ -331,7 +331,7 @@ Hard limits are never broken by a proposal. Tastes are weighed.
 
 Two limits on what this can promise:
 
-- **Place data is patchy.** A place whose data conflicts with a hard limit is never proposed. A place whose data cannot confirm it either way may be proposed with a clear note, such as "could not confirm vegetarian options". The product never claims a place is safe for an allergy; the card says to check with the venue.
+- **Place data is patchy.** A place whose data conflicts with a hard limit is never proposed. A place whose data cannot confirm it either way may be proposed with a clear note, such as "could not confirm vegetarian options". Where the traveller found a place by name, or chose it before telling the rule, and its listing says no, the card and the Quick plan report say so outright: "Its listing says it has no vegetarian options." (Developer, 2027-01-01.) The product never claims a place is safe for an allergy; the card says to check with the venue.
 - **The profile is a fixed set of topics the ranking rules understand,** listed above. Something the traveller says that fits a topic becomes an entry. Something that does not fit, such as "I hate queues", is kept as a note on the profile, shown to the traveller as noted and not yet affecting suggestions.
 
 ### 12.3 How it is used

@@ -13,7 +13,7 @@ import {
   type TasteInUse,
 } from "@/features/memory";
 import type { PlaceDto } from "@/features/places/contracts";
-import { INTEREST_KINDS } from "@/features/recommendations";
+import { deniedRules, INTEREST_KINDS } from "@/features/recommendations";
 import { getTrip, listTrips } from "@/features/trips";
 import { NEW_TRIP_TITLE } from "@/features/trips/contracts";
 import { db } from "@/lib/db";
@@ -107,15 +107,14 @@ export function shapedBy(input: {
   }
 
   if (input.dietaryRules.length > 0 && meals.length > 0) {
-    const says = (entry: Placed, key: "serves" | "servesNot") =>
-      places[entry.placeId][key];
     const confirmed = meals.filter((entry) =>
-      input.dietaryRules.every((rule) => says(entry, "serves").includes(rule)),
-    ).length;
-    const against = meals.filter((entry) =>
-      input.dietaryRules.some((rule) =>
-        says(entry, "servesNot").includes(rule),
+      input.dietaryRules.every((rule) =>
+        places[entry.placeId].serves.includes(rule),
       ),
+    ).length;
+    const against = meals.filter(
+      (entry) =>
+        deniedRules(places[entry.placeId], input.dietaryRules).length > 0,
     ).length;
     pairs.push({
       memory: `${list(input.dietaryRules.map((rule) => labelOf("food", rule)))} food`,

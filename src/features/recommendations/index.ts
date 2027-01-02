@@ -10,10 +10,10 @@ export {
   recordDiscards,
   recordPresented,
 } from "./card-store";
+export { deniedRules, eatenAt, mayEatAt } from "./contracts";
 export { OWN_SEARCH, whoChose, type WhoChose } from "./who-chose";
 export {
   INTEREST_KINDS,
-  mayEatAt,
   noHistory,
   noTaste,
   proposeCards,

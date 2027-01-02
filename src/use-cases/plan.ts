@@ -64,6 +64,8 @@ import {
   type TravelMeans,
 } from "@/features/places/contracts";
 import {
+  deniedRules,
+  eatenAt,
   mayEatAt,
   OWN_SEARCH,
   proposeCards,
@@ -783,9 +785,10 @@ async function chosenCards(
       cityName(places[id].cityKey),
       shown[i],
       limits,
-      // A market counts only where it stands for a meal.
-      entries.some((entry) => isMeal(entry.kind)) ||
-        (kind !== "market" && mayEatAt(kind)),
+      eatenAt(
+        kind,
+        entries.some((entry) => isMeal(entry.kind)),
+      ),
       new Set(legs.map((leg) => JSON.stringify(leg))).size === 1
         ? legs[0]
         : null,
@@ -984,6 +987,8 @@ async function readPlan(
             style: briefOf(trip, taste, personal).style,
             dietaryRules: limits.dietaryRules,
             dietaryEntries: limits.entryIds.dietaryRules,
+            allergies: limits.allergies,
+            allergyEntries: limits.entryIds.allergies,
             cities: trip.facts.cities.map(({ city }) => city.name),
             decided: trip.commitments.length,
           }),
@@ -1037,10 +1042,7 @@ function shelfOffer(
         place &&
         place.cityKey === entry.cityKey &&
         kindSuitsSlot(place.kind, entry.kind) &&
-        !(
-          isMeal(entry.kind) &&
-          rules.some((rule) => place.servesNot.includes(rule))
-        ),
+        !(isMeal(entry.kind) && deniedRules(place, rules).length > 0),
     );
   return place
     ? { placeId: place.id, name: place.name, slotId: entry.slotId }

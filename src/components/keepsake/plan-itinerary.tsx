@@ -9,10 +9,7 @@ import {
 } from "@/features/itinerary/contracts";
 import { kindLabel, walkWords } from "@/features/places/contracts";
 import { windowWords } from "@/features/trips/contracts";
-import {
-  unconfirmedWords,
-  type CardDto,
-} from "@/features/recommendations/contracts";
+import { limitWords, type CardDto } from "@/features/recommendations/contracts";
 
 import type { ReactNode } from "react";
 
@@ -503,7 +500,7 @@ export function PlanItinerary({
               entry.type === "place"
                 ? `${card ? `${kindLabel(card.kind)}, ` : ""}${hours(entry.minutes)}${entry.minutesEstimated ? " (estimate)" : ""}`
                 : "";
-            // The rules not confirmed come last; Details says why.
+            // How it stands against the traveller's rules comes last; Details says why.
             const flag =
               entry.type === "place"
                 ? [
@@ -511,7 +508,7 @@ export function PlanItinerary({
                       message,
                       fix,
                     ]),
-                    unconfirmedWords(card?.unconfirmed),
+                    limitWords(card),
                   ]
                     .filter(Boolean)
                     .join(" ") || null

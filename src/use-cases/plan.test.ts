@@ -1562,6 +1562,10 @@ describe("a place to eat against the traveller's rules (TB-MEM-05, TB-TRU-05)", 
     const grill = { ...food[0], servesNot: ["vegetarian"] };
     planWith({ shelf: shelf.slice(0, 1) }, [grill]);
     expect((await load("d1-lunch"))!.shelfOffer).toBeNull();
+    // No vegetarian food is no vegan food either.
+    rules(limit("dietary_rules", "vegan"));
+    expect((await load("d1-lunch"))!.shelfOffer).toBeNull();
+    rules(vegetarian);
     // The next one that fits is offered instead.
     planWith({ shelf }, [grill, food[1]]);
     expect((await load("d1-lunch"))!.shelfOffer?.placeId).toBe("f2");
@@ -1586,25 +1590,124 @@ describe("a place to eat against the traveller's rules (TB-MEM-05, TB-TRU-05)", 
 
   it("marks a place the traveller added by hand", async () => {
     rules(vegetarian);
-    mocks.addOwnPlace.mockResolvedValue({ ...food[0], origin: "USER" });
+    // It has no listing, so nothing can say no for it.
+    mocks.addOwnPlace.mockResolvedValue({ ...grill, origin: "USER" });
     const card = await addTripPlace("user-1", "trip-1", "d1-lunch", {
       name: "Soba House",
       kind: "restaurant",
     });
+    expect(card?.saysNo).toBeUndefined();
     expect(card?.unconfirmed).toEqual(["vegetarian"]);
     expect(card?.ruleNote).toContain("so check with the venue.");
   });
 
-  it("never says the data is silent when the listing breaks the rule", async () => {
+  const vegan = limit("dietary_rules", "vegan");
+  const halal = limit("dietary_rules", "halal");
+  const grill = { ...food[0], servesNot: ["vegetarian"] };
+
+  it("says a listing's no outright: found by name, on the shelf and in the plan", async () => {
     rules(vegetarian);
-    planWith({ picks: { "d1-lunch": pick("f1") } }, [
-      { ...food[0], servesNot: ["vegetarian"] },
-    ]);
-    const card = (await load())!.chosen.f1;
-    expect(card.unconfirmed).toEqual(["vegetarian"]);
+    const note =
+      "You eat vegetarian food. The sample data says it has no vegetarian options. Check with the venue.";
+    const cards = [await find(grill)];
+    planWith({ shelf: [{ placeId: "f1", reason: null }] }, [grill]);
+    cards.push((await load())!.chosen.f1);
+    planWith({ picks: { "d1-lunch": pick("f1") } }, [grill]);
+    cards.push((await load())!.chosen.f1);
+    for (const card of cards) {
+      expect(card.ruleNote).toBe(note);
+      expect(card.reason).toContain(note);
+      expect(card.saysNo).toEqual(["vegetarian"]);
+      // It is a no, not a doubt.
+      expect(card.unconfirmed).toBeUndefined();
+      expect(card.essentials).toBe(
+        "Restaurant · sample data says no vegetarian options",
+      );
+    }
+    expect(cards[2].reason).toBe(`This is in your plan for day 1. ${note}`);
+  });
+
+  it("says a real listing is one", async () => {
+    rules(vegetarian);
+    const card = await find({ ...grill, origin: "OSM" });
     expect(card.ruleNote).toBe(
-      "You eat vegetarian food, and the place data does not confirm that this place serves it, so check with the venue.",
+      "You eat vegetarian food. Its listing says it has no vegetarian options. Check with the venue.",
     );
+    expect(card.essentials).toBe(
+      "Restaurant · listing says no vegetarian options",
+    );
+  });
+
+  it("keeps a listing's no to a diet apart from an allergy, which no listing can tell", async () => {
+    rules(vegetarian, shellfish);
+    const card = await find(grill);
+    expect(card.ruleNote).toBe(
+      "You eat vegetarian food. The sample data says it has no vegetarian options. Place data cannot tell whether it is safe for your shellfish allergy. Check with the venue.",
+    );
+    expect(card.saysNo).toEqual(["vegetarian"]);
+    expect(card.unconfirmed).toEqual(["shellfish allergy"]);
+    expect(card.essentials).toBe(
+      "Restaurant · sample data says no vegetarian options · not confirmed: shellfish allergy",
+    );
+  });
+
+  it("says each of several rules as the listing has it", async () => {
+    rules(vegetarian, vegan, halal);
+    const card = await find({
+      ...food[0],
+      origin: "OSM",
+      serves: ["vegetarian"],
+      servesNot: ["vegan"],
+    });
+    expect(card.ruleNote).toBe(
+      "You eat vegetarian, vegan and halal food. Its listing says it has vegetarian options but no vegan options. It does not say whether halal food is served. Check with the venue.",
+    );
+    expect(card.saysNo).toEqual(["vegan"]);
+    expect(card.unconfirmed).toEqual(["halal"]);
+
+    const both = await find({
+      ...food[0],
+      servesNot: ["vegetarian", "vegan", "halal"],
+    });
+    expect(both.ruleNote).toBe(
+      "You eat vegetarian, vegan and halal food. The sample data says it has no vegetarian, vegan or halal options. Check with the venue.",
+    );
+  });
+
+  it("takes a no to vegetarian as a no for a vegan, in the listing's own words", async () => {
+    for (const given of [[vegan], [vegetarian, vegan]]) {
+      rules(...given);
+      const card = await find({ ...grill, origin: "OSM" });
+      expect(card.ruleNote).toBe(
+        `You eat ${given.map(({ value }) => value).join(" and ")} food. Its listing says it has no vegetarian options. Check with the venue.`,
+      );
+      expect(card.saysNo).toEqual(["vegetarian"]);
+      expect(card.unconfirmed).toBeUndefined();
+      expect(card.essentials).toBe(
+        "Restaurant · listing says no vegetarian options",
+      );
+    }
+    // It does not hold the other way round.
+    rules(vegetarian);
+    const card = await find({ ...food[0], servesNot: ["vegan"] });
+    expect(card.saysNo).toBeUndefined();
+    expect(card.unconfirmed).toEqual(["vegetarian"]);
+  });
+
+  it("names a no and an allergy in the report of a Quick plan, also for the traveller's own pick", async () => {
+    rules(vegetarian, shellfish);
+    planWith({ picks: { "d1-lunch": pick("f1") } }, [grill]);
+    mocks.readBuild.mockResolvedValue({
+      nextDay: 99,
+      built: {},
+      close: [],
+      empty: [],
+      unreachable: false,
+    });
+    expect((await load())!.build!.unsure.map(({ line }) => line)).toEqual([
+      `The sample data says ${food[0].name} has no vegetarian options. Check before you go.`,
+      "Place data cannot tell whether a place to eat is safe for your shellfish allergy. Check before you go.",
+    ]);
   });
 });
 
