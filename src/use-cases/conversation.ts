@@ -120,8 +120,8 @@ const reply = (template: string, text: string) => ({
 });
 
 /**
- * The reading's own limit: the client's ten seconds, its one retry and the
- * pause between them (model/mode.ts). The model can ask for a longer pause.
+ * The reading's own limit: two tries of ten seconds and the pause between
+ * them (model/mode.ts).
  */
 const READING_LIMIT_MS = 21_000;
 

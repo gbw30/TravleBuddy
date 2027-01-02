@@ -30,14 +30,31 @@ export function wordingMode(
   return aiMode(env) === "on" && env.AI_WORDING === "on" ? "on" : "off";
 }
 
+/** Whether the service refused for now: too much at once, or a fault of its own. */
+const refusedForNow = (error: unknown) => {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === "number" && (status === 429 || status >= 500);
+};
+const PAUSE_MS = 500;
+
 let client: Anthropic | undefined;
 
 /** The way to call the model, or null when it is off. */
 export function modelCall(): ModelCall | null {
   if (aiMode() === "off") return null;
-  // A traveller is waiting on the reply: give up after ten seconds and one
-  // retry, and let the conversation continue in its limited mode.
-  client ??= new Anthropic({ timeout: 10_000, maxRetries: 1 });
+  // A traveller is waiting on the reply: give up after ten seconds and let the
+  // conversation continue in its limited mode. Only a refusal is tried once
+  // more, because it is not paid for. A try that got no answer may be, and the
+  // client's own second try would hide it from the caps (TB-SYS-11).
+  client ??= new Anthropic({ timeout: 10_000, maxRetries: 0 });
   const { messages } = client;
-  return (request, options) => messages.create(request, options);
+  return async (request, options) => {
+    try {
+      return await messages.create(request, options);
+    } catch (error) {
+      if (!refusedForNow(error)) throw error;
+      await new Promise((go) => setTimeout(go, PAUSE_MS));
+      return messages.create(request, options);
+    }
+  };
 }

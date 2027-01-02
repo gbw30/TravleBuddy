@@ -5,7 +5,7 @@ import { modelCall, type ModelCall } from "@/features/conversation/model/mode";
 import { MODEL } from "@/features/conversation/model/read-typed";
 
 import { readFlags } from "./flags";
-import { PRICES, withoutRetry } from "./limit";
+import { PRICES } from "./limit";
 import { runTrials } from "./trial-report";
 import { TRIPS, type Said } from "./trips";
 
@@ -89,7 +89,7 @@ async function main() {
   if (!dry) {
     const real = modelCall();
     if (!real) return fail("No ANTHROPIC_API_KEY (or AI_MODE=off).");
-    callFor = () => withoutRetry(real);
+    callFor = () => real;
   }
   const trials = await runTrials({
     trips: TRIPS,

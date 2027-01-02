@@ -1,26 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { modelCall, type ModelCall } from "@/features/conversation/model/mode";
+import type { ModelCall } from "@/features/conversation/model/mode";
 
 import { careful, converse, grade, reader, rules } from "./converse";
 import { readFlags } from "./flags";
-import {
-  costOf,
-  LimitReached,
-  mostItCanCost,
-  withLimit,
-  withoutRetry,
-} from "./limit";
+import { costOf, LimitReached, mostItCanCost, withLimit } from "./limit";
 import { runTrial, runTrials } from "./trial-report";
 import { TRIPS, type Said } from "./trips";
-
-// The client itself, so the test sees what it is asked for. Nothing is sent.
-const create = vi.hoisted(() => vi.fn());
-vi.mock("@anthropic-ai/sdk", () => ({
-  default: class {
-    messages = { create };
-  },
-}));
 
 const MODEL = "claude-haiku-5-5";
 type Reply = Awaited<ReturnType<ModelCall>>;
@@ -131,22 +117,6 @@ describe("the flags", () => {
         known,
       ),
     ).toThrow();
-  });
-});
-
-describe("the real call", () => {
-  it("reaches the client without a second try", async () => {
-    vi.stubEnv("AI_MODE", "on");
-    vi.stubEnv("ANTHROPIC_API_KEY", "not-a-key");
-    const real = modelCall()!;
-    vi.unstubAllEnvs();
-    create.mockResolvedValue(reply({ type: "none" }));
-    const { signal } = new AbortController();
-    await withLimit(withoutRetry(real), 1, MODEL).call(request, { signal });
-    expect(create).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ model: MODEL }),
-      { signal, maxRetries: 0 },
-    );
   });
 });
 

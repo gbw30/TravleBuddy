@@ -35,14 +35,6 @@ export const mostItCanCost = (
 
 export class LimitReached extends Error {}
 
-/** `call` without the client's second try, which would be paid and not counted. */
-export const withoutRetry =
-  (call: ModelCall): ModelCall =>
-  (request, options) => {
-    const once = { ...options, maxRetries: 0 };
-    return call(request, once);
-  };
-
 /** So many failures one after another end the trial. */
 const FAILURES_IN_A_ROW = 3;
 
