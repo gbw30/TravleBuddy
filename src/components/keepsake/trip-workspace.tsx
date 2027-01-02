@@ -273,6 +273,16 @@ export function TripWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the page brings new data
   }, [initial]);
 
+  /**
+   * Brings a stale screen up to date before the next try. The page is read
+   * again, not the plan alone: only the page carries the trip's new revision,
+   * without which every next change is refused too (TB-SYS-07). The plan
+   * follows from it, by the effect above.
+   */
+  function catchUp(error: string) {
+    if (error === "stale_revision") router.refresh();
+  }
+
   async function send(
     action: PlanAction,
     nextFocus?: string | null,
@@ -290,8 +300,7 @@ export function TripWorkspace({
     setBusy(false);
     if (result.ok) return result.data.plan;
     setProblem(result.message);
-    // A stale screen is brought up to date before the next try.
-    if (result.error === "stale_revision") void refresh(focus);
+    catchUp(result.error);
     return null;
   }
 
@@ -324,6 +333,7 @@ export function TripWorkspace({
         setBuildProblem(result.message);
         // Nothing shows a problem unless a build is on screen.
         if (first) setProblem(result.message);
+        catchUp(result.error);
         break;
       }
       first = false;
@@ -410,7 +420,7 @@ export function TripWorkspace({
     setLooking(null);
     if (!result.ok) {
       setProblem(result.message);
-      if (result.error === "stale_revision") void refresh(focus);
+      catchUp(result.error);
       return;
     }
     setRemoved(result.data.summary);

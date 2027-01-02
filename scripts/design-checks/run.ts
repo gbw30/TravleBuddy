@@ -2347,6 +2347,58 @@ async function removeOwnPlace(
   ];
 }
 
+/** The trip changes in another tab: one pick is refused and says so, the next one saves. */
+async function changedElsewhere(
+  page: Page,
+  call: Call,
+  data: Data,
+): Promise<Row> {
+  const problems: string[] = [];
+  if (!(await showCards(page, call, data.kyoto))) {
+    problems.push("no cards were offered, so nothing could be picked");
+  } else {
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    const revision: number = (await call("get", `/trips/${data.kyoto}/brief`))
+      .json.brief.revision;
+    await call("patch", `/trips/${data.kyoto}`, {
+      operationId: randomUUID(),
+      expectedRevision: revision,
+      action: "facts",
+      facts: { purpose: "Changed in another tab" },
+    });
+    const pick = async () => {
+      const answer = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`/trips/${data.kyoto}/plan`) &&
+          response.request().method() === "POST",
+      );
+      await page
+        .getByRole("button", { name: /^Pick / })
+        .first()
+        .click();
+      const status = (await answer).status();
+      await page.waitForLoadState("networkidle").catch(() => undefined);
+      return status;
+    };
+    const refused = await pick();
+    if (refused !== 409) problems.push(`the stale pick answered ${refused}`);
+    if (
+      (await page.getByText("This trip changed somewhere else").count()) < 1
+    ) {
+      problems.push("the page does not say that the trip changed elsewhere");
+    }
+    const saved = await pick();
+    if (saved !== 200) problems.push(`the next pick answered ${saved}`);
+  }
+  return row(
+    "Trip",
+    "After a change somewhere else the page says so, and the next pick saves without a reload",
+    "TB-SYS-07",
+    problems,
+    "the first pick is refused with the reason, and the second one saves",
+  );
+}
+
 /** A place is dragged onto an open slot; a fixed commitment cannot be dragged. */
 async function dragMove(page: Page, call: Call, data: Data): Promise<Row[]> {
   const problems: string[] = [];
@@ -2480,6 +2532,7 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   );
   // Last: the screens above may show the place.
   rows.push(...(await removeOwnPlace(desktop.page, admin, data)));
+  rows.push(await changedElsewhere(desktop.page, admin, data));
   return rows;
 }
 
