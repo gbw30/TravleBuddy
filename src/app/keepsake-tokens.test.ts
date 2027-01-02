@@ -3,10 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   eyebrow,
   field,
+  navLink,
   pageTitle,
   panel,
+  quiet,
+  skyBar,
   stampLabel,
 } from "@/components/keepsake/styles";
+import { DAY } from "@/components/landing/story-sky";
 import { contrastRatio } from "@/lib/contrast";
 
 const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
@@ -45,34 +49,41 @@ const travelPairs = [
   ["stamp", "postcard"],
   ["terracotta", "page"],
   ["terracotta-deep", "page"],
+  // The header, and whatever else stands on the sky at its strongest.
+  ["ink", "sky"],
+  ["page-muted", "sky"],
+  ["stamp", "sky"],
+  ["terracotta-deep", "sky"],
+  ["page-muted", "kraft"],
+  ["card", "green"],
+  ["card", "teal"],
+  ["card", "terracotta"],
   ["ink", "kraft"],
   ["ink", "rose"],
   ["card", "navy"],
   ["card", "plum"],
-  ["card", "forest"],
   ["card", "ochre"],
-  ["card", "sea"],
 ] as const;
 
-// Ink at an alpha, as it looks over a surface.
-const inkOver = (alpha: number, surface: string) =>
+// A colour at an alpha, as it looks over a surface.
+const over = (name: string, alpha: number, surface: string) =>
   `#${[1, 3, 5]
     .map((at) => {
       const channel = (hex: string) => parseInt(hex.slice(at, at + 2), 16);
       const mixed =
-        alpha * channel(token("ink")) + (1 - alpha) * channel(surface);
+        alpha * channel(token(name)) + (1 - alpha) * channel(surface);
       return Math.round(mixed).toString(16).padStart(2, "0");
     })
     .join("")}`;
 
 describe("keepsake tokens", () => {
-  it.each(["#ffffff", "card", "paper", "page", "kraft", "rose"])(
+  it.each(["#ffffff", "card", "paper", "page", "sky", "kraft", "rose"])(
     "a field's edge reaches 3:1 on %s (WCAG 1.4.11)",
     (name) => {
       const surface = name.startsWith("#") ? name : token(name);
       const alpha = Number(field.match(/ border-ink\/(\d+)/)?.[1]) / 100;
       expect(
-        contrastRatio(inkOver(alpha, surface), surface),
+        contrastRatio(over("ink", alpha, surface), surface),
       ).toBeGreaterThanOrEqual(3);
     },
   );
@@ -83,6 +94,43 @@ describe("keepsake tokens", () => {
 
   it.each(travelPairs)("%s on %s meets WCAG AA", (fg, bg) => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the header's links and the focus ring clear on the sky", () => {
+    const alpha = Number(navLink.match(/ text-ink\/(\d+)/)?.[1]) / 100;
+    expect(
+      contrastRatio(over("ink", alpha, token("sky")), token("sky")),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(token("terracotta"), token("sky")),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it("turns a link under the pointer to the deeper terracotta, which is clear on the sky", () => {
+    expect(quiet).toContain("hover:text-terracotta ");
+    expect(css).toMatch(
+      /\.travel-paper \.hover\\:text-terracotta:hover:not\(:disabled\) \{\s*color: var\(--color-terracotta-deep\);/,
+    );
+  });
+
+  it("keeps the quietest text clear on the horizon at a page's foot", () => {
+    const share = Number(
+      css.match(/var\(--color-horizon\) (\d+)%, transparent/)?.[1],
+    );
+    const foot = over("horizon", share / 100, token("page"));
+    for (const text of ["page-muted", "muted", "terracotta"])
+      expect(contrastRatio(token(text), foot)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("shares the landing page's colours: its sky, its tickets and its stamps", () => {
+    expect([token("sky"), token("horizon")]).toEqual(DAY[0].slice(2, 4));
+    expect(skyBar.themeColor).toBe(token("sky"));
+    const story = readFileSync(
+      new URL("../components/landing/story.module.css", import.meta.url),
+      "utf8",
+    );
+    for (const name of ["navy", "plum", "green", "teal"])
+      expect(story).toContain(`--${name}: var(--color-${name});`);
   });
 
   it("keeps the signed-in look to its own scope, away from the landing page", () => {

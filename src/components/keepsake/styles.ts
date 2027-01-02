@@ -2,6 +2,9 @@
 // curve come from the sites measured in docs/design/mockups-2026-11.
 const settle = "duration-150 ease-settle";
 
+/** The browser's own bar takes the top of the page's sky (--color-sky). */
+export const skyBar = { themeColor: "#b9d8e6" };
+
 // One dark button per decision; everything else is a quiet text link.
 // Controls press to 0.96; the one exception is the large choice card
 // (start-trip.tsx, 0.98), where 0.96 jumps.
@@ -33,7 +36,7 @@ export const eyebrow =
 export const stampLabel =
   "font-mono text-[11px] tracking-[0.14em] text-muted uppercase";
 /** A header link; the underlined span inside it marks the current page. */
-export const navLink = `inline-flex min-h-8 items-center justify-center font-sans text-[15px] font-medium whitespace-nowrap text-muted transition-colors ${settle} hover:text-ink pointer-coarse:min-h-11`;
+export const navLink = `inline-flex min-h-8 items-center justify-center font-sans text-[15px] font-medium whitespace-nowrap text-ink/80 transition-colors ${settle} hover:text-ink pointer-coarse:min-h-11`;
 /** Where a photograph runs on behind the navigation (Create), it gets paper of its own. */
 export const navOnPhoto =
   "lg:group-has-[[data-photo-behind-nav]]/page:rounded-full lg:group-has-[[data-photo-behind-nav]]/page:bg-card lg:group-has-[[data-photo-behind-nav]]/page:px-6 lg:group-has-[[data-photo-behind-nav]]/page:py-[3px]";

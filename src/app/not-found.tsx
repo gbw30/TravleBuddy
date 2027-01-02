@@ -5,7 +5,7 @@ import { buttonLarge, pageTitle } from "@/components/keepsake/styles";
 
 export default function NotFound() {
   return (
-    <main className="keepsake-paper flex min-h-dvh flex-1 flex-col text-[17px] leading-[1.55]">
+    <main className="keepsake-paper travel-paper flex min-h-dvh flex-1 flex-col text-[17px] leading-[1.55]">
       <div className="mx-auto w-full max-w-[1240px] px-5 pt-6 md:px-10 md:pt-7">
         <Wordmark href="/" />
       </div>

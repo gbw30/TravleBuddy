@@ -8,40 +8,42 @@ import { longestWord } from "./postmark";
 // "Shrine" is no kind of its own: only the sample trip and its cards say that word alone.
 type Kind = (typeof PLACE_KINDS)[number] | "shrine" | "other";
 
-const sea = "var(--color-sea)";
+const teal = "var(--color-teal)";
+const navy = "var(--color-navy)";
+const terracotta = "var(--color-terracotta)";
+const green = "var(--color-green)";
 const ochre = "var(--color-ochre)";
 const plum = "var(--color-plum)";
-const forest = "var(--color-forest)";
 
 /** Each kind's ink and its picture, drawn in a 24 by 24 box. */
 const stamps: Record<Kind, [ink: string, path: string]> = {
   sight: [
-    sea,
+    teal,
     "M3 21.500V10a9 9 0 0 1 18 0v11.500h-5.500V11a3.500 3.500 0 0 0-7 0v10.500z",
   ],
   museum: [
-    sea,
+    navy,
     "M12 2l10 5v2H2V7zM4 10h3v8H4zM10.500 10h3v8h-3zM17 10h3v8h-3zM2 19h20v2.500H2z",
   ],
   // A hanging lamp: lit in a church, a mosque and a temple alike.
   temple: [
-    sea,
+    terracotta,
     "M12 .3a2.700 2.700 0 0 1 1.700 4.800l5.800 3.200V9.500h-15V8.300l5.800-3.200A2.700 2.700 0 0 1 12 .3zm0 1.500a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400zM5.500 10.500h13v9h-13zm7.100.6c-1.100.8-1.600 2.200-1.300 3.700-.6-.2-.9-.6-1-1.300-.8.600-1.300 1.400-1.300 2.500a3 3 0 0 0 6 0c0-2.300-2.100-3.100-2.400-4.900zM4 20.500h16v2.500H4z",
   ],
   shrine: [
-    sea,
+    terracotta,
     "M1.500 3.500c7 1.700 14 1.700 21 0v3.200H20v3.300h-2V21.500h-3V13H9v8.500H6V10H4V6.700H1.500zM9 7v3h6V7z",
   ],
   viewpoint: [
-    sea,
+    teal,
     "M1 20.500 9 7l4.500 7.300L16 11l7 9.500zM18 3a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z",
   ],
   park: [
-    forest,
+    green,
     "M12 1.500c3 0 5 2.200 5 4.800 2.200.5 3.500 2.300 3.500 4.400 0 2.700-2.200 4.600-5 4.600h-2.300V22h-2.400v-6.700H8.500c-2.800 0-5-1.900-5-4.600 0-2.100 1.300-3.900 3.500-4.400 0-2.600 2-4.800 5-4.800z",
   ],
   activity: [
-    forest,
+    green,
     "M12 1.500a7.500 7.500 0 0 1 7.500 7.500c0 3.600-3 6.300-4.700 8.500H9.200C7.500 15.300 4.500 12.600 4.500 9A7.500 7.500 0 0 1 12 1.500zM9.500 19h5v3.500h-5z",
   ],
   market: [
@@ -65,7 +67,7 @@ const stamps: Record<Kind, [ink: string, path: string]> = {
     "M3 3h18l-7.500 9v7H17v2.500H7V19h3.500v-7zM8.300 5.500l1.700 2h4l1.700-2z",
   ],
   other: [
-    sea,
+    teal,
     "M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z",
   ],
 };

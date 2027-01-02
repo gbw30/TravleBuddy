@@ -18,7 +18,7 @@ const sizes = {
 const shells = [
   "",
   "[--shell:var(--color-plum)] [--stock:var(--color-rose)]",
-  "[--shell:var(--color-forest)] [--stock:var(--color-card)]",
+  "[--shell:var(--color-green)] [--stock:var(--color-card)]",
 ];
 
 /** A luggage tag on its string: a city with its dates, or a fact the traveller told us. */

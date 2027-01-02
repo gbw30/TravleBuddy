@@ -779,7 +779,7 @@ export function BriefSteps({
         <div className="max-lg:contents lg:col-start-1 lg:mt-8 lg:flex lg:max-w-[700px] lg:items-end lg:justify-between lg:gap-x-5 lg:self-start">
           <div
             data-foot-bar
-            className="sticky bottom-0 z-10 -mx-5 mt-8 border-t border-ink/12 bg-page px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-10 md:px-10 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 [@media(height<30rem)]:static"
+            className="sticky bottom-0 z-10 -mx-5 mt-8 border-t border-ink/12 bg-card px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-10 md:px-10 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 [@media(height<30rem)]:static"
           >
             <p
               role="status"

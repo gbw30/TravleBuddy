@@ -110,6 +110,7 @@ export function TripPhoto({
   return (
     <div
       data-qa="trip-photo"
+      data-shape={shape}
       className={`relative mx-[calc(50%-50vw)] overflow-hidden bg-sky ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- two sizes, both made by hand */}

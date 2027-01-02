@@ -367,7 +367,7 @@ export function PrototypeWorkspace({
               <div className="grid max-w-[620px] grid-cols-[2rem_minmax(0,1fr)] gap-3.5 md:grid-cols-[2.5rem_minmax(0,1fr)] md:gap-[18px]">
                 <span
                   aria-hidden
-                  className="grid size-8 place-items-center rounded-full border-[1.5px] border-terracotta font-serif text-[15px] text-terracotta italic md:size-10 md:text-[17px]"
+                  className="grid size-8 place-items-center rounded-full border-[1.5px] border-terracotta font-serif text-[15px] text-terracotta-deep italic md:size-10 md:text-[17px]"
                 >
                   tb
                 </span>

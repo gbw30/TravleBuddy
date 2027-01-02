@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -10,6 +10,7 @@ import {
   buttonLarge,
   headlineCard,
   quietLarge,
+  skyBar,
 } from "@/components/keepsake/styles";
 import { TripPhoto, tripPhoto } from "@/components/keepsake/trip-photo";
 import { Wordmark } from "@/components/keepsake/wordmark";
@@ -17,6 +18,7 @@ import { homeTrips } from "@/features/prototype/sample-home";
 import { auth } from "@/lib/auth";
 import { areSignUpsOpen, isDevLoginEnabled } from "@/lib/env";
 
+export const viewport: Viewport = skyBar;
 export const metadata: Metadata = { title: "Sign in" };
 
 const words = {

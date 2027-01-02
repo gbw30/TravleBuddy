@@ -1,9 +1,12 @@
+import type { Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/auth-buttons";
 import { KeepsakeNav } from "@/components/keepsake/keepsake-nav";
-import { navOnPhoto } from "@/components/keepsake/styles";
+import { navOnPhoto, skyBar } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
+
+export const viewport: Viewport = skyBar;
 
 const links = [
   { href: "/home", label: "Home" },

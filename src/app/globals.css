@@ -35,19 +35,24 @@
   --shadow-lift:
     0 2px 4px rgb(29 26 22 / 0.06), 0 18px 44px rgb(29 26 22 / 0.14);
   --color-tint: #ece3d3;
-  /* The signed-in screens and the sample trip (.travel-paper below): a quiet
-     page, so the colour comes from photographs and from the travel papers. */
-  --color-page: #fbfaf7;
+  /* The signed-in screens, sign-in and the sample trip (.travel-paper below):
+     the landing page's morning sky (the first of DAY in story-sky.ts), paling
+     to a page that is nearly white, with a breath of its horizon at the foot. */
+  --color-sky: #b9d8e6;
+  --color-horizon: #fbe3c6;
+  --color-page: #f5f9f9;
   --color-page-muted: #5c554b;
-  --color-sky: #dfe7ea; /* behind a photo while it loads, and the choice cards */
   --color-postcard: #f4f1ea; /* the written side of a postcard */
-  /* Travel papers. A colour repeats what its words say, never says it alone. */
-  --color-navy: #2f4a6b; /* tickets to travel with */
-  --color-plum: #6d2f4c; /* a table or another reservation */
-  --color-forest: #39614b;
+  /* Travel papers, here and on the landing page. A colour repeats what its
+     words say, never says it alone. */
+  --color-navy: #24406b; /* tickets to travel with */
+  --color-plum: #6b3355; /* a table or another reservation */
+  --color-green: #3d6440;
+  --color-teal: #1f5d66;
   --color-ochre: #9a5b1c;
-  --color-sea: #2f5f86;
-  --color-kraft: #ecd2a2; /* luggage tags: kraft, rose and card */
+  /* Luggage tags: kraft, rose and card. Paler than the landing page's, which
+     hang in the night: on a pale page those would be bright fields. */
+  --color-kraft: #ecd2a2;
   --color-rose: #edc0a8;
   --color-brass: #a8763b;
   --color-string: #8d6431;
@@ -444,15 +449,40 @@ body {
   background-image: var(--grain);
 }
 
-/* Sign-in, the signed-in screens and the sample trip. The landing page and the
-   error pages keep the plain .keepsake-paper above. */
+/* Every page but the landing page, which has the whole sky of its own. Here it
+   stands at the top and has paled where the reading starts: below the
+   photograph, or below the low strip of one that a trip's page has. */
 :is(html, body):has(.travel-paper) {
   background: var(--color-page);
 }
 .travel-paper {
-  background: var(--color-page);
+  --sky-ends: 680px;
+  background:
+    linear-gradient(
+        var(--color-sky),
+        color-mix(in srgb, var(--color-sky) 48%, transparent) 45%,
+        transparent
+      )
+      0 0 / 100% var(--sky-ends) no-repeat,
+    linear-gradient(
+        transparent,
+        color-mix(in srgb, var(--color-horizon) 45%, transparent)
+      )
+      0 100% / 100% 380px no-repeat,
+    var(--color-page);
   /* A photograph runs from edge to edge of the window. */
   overflow-x: clip;
+}
+.travel-paper:has([data-shape="strip"]) {
+  --sky-ends: 380px;
+}
+@media (width <= 700px) {
+  .travel-paper {
+    --sky-ends: 420px;
+  }
+  .travel-paper:has([data-shape="strip"]) {
+    --sky-ends: 300px;
+  }
 }
 .travel-paper::before {
   display: none;
@@ -461,6 +491,14 @@ body {
    so it wins over the utility, also over a hover: links keep their own. */
 .travel-paper .text-muted:not(a, button) {
   color: var(--color-page-muted);
+}
+/* Nor is terracotta dark enough for text on the sky: a link under the pointer
+   takes the deeper one. */
+@media (hover: hover) {
+  .travel-paper .hover\:text-terracotta:hover:not(:disabled) {
+    color: var(--color-terracotta-deep);
+    text-decoration-color: currentColor;
+  }
 }
 /* A word in italics takes the colour of its sentence. The one accent is
    Home's, a line of the pen in terracotta (an image cannot read a

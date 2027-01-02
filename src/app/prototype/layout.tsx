@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { KeepsakeNav } from "@/components/keepsake/keepsake-nav";
-import { navOnPhoto, quiet } from "@/components/keepsake/styles";
+import { navOnPhoto, quiet, skyBar } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
 
+export const viewport: Viewport = skyBar;
 export const metadata: Metadata = {
   robots: { index: false },
 };
