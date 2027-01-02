@@ -191,6 +191,7 @@ Reasons feed the trip profile immediately, and the next proposal reflects them.
 - **Travel between items**, with the means and the minutes.
 - **Time to wander or rest**, shown as its own block, with a suggested area when there is one.
 - **Booked items** as ticket stubs. They are locked in place.
+- **A day spent wholly on board,** with nothing else on it, as one line that says the day the ticket lands and, when the ticket names it, where it goes: "On the way to Tokyo, landing Friday 5 March". (Developer, 2027-01-02.)
 - **Open slots**, shown dashed. The one being chosen now is marked.
 - **Travel between cities** on the day it happens.
 

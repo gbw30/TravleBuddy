@@ -402,6 +402,8 @@ export function buildPlanView(
     held: Map<string, CommitmentDto>;
     /** Commitments with a date but no time that take no slot: stays, tickets. */
     notes: CommitmentDto[];
+    /** The ticket that has the traveller on board all day, if one does. */
+    aboard: CommitmentDto | undefined;
     /** The stay of the night before, where the day starts; and of tonight, where it ends. */
     morningStay: CommitmentDto | null;
     eveningStay: CommitmentDto | null;
@@ -455,8 +457,9 @@ export function buildPlanView(
     );
     const fixed = timed.flatMap((c) => fixedOn(c, date) ?? []);
     // Neither has a day cut by a flight over the date line whose time isn't known.
+    const aboard = here.find((c) => aboardAllDay(c, date));
     const noTime =
-      here.some((c) => aboardAllDay(c, date)) ||
+      aboard !== undefined ||
       (on.out !== null && !on.out.ticket.startTime) ||
       (on.into !== null && !on.into.ticket.endTime);
     // A landing with no time is a note on its day.
@@ -683,6 +686,7 @@ export function buildPlanView(
       arrival,
       landsAt,
       leaves,
+      aboard,
       stayIn,
       slots,
       stayBreakfast,
@@ -1341,6 +1345,17 @@ export function buildPlanView(
       entries,
       stayNote: null,
       returnNote,
+      ...(draft.aboard?.endDate && entries.length === 0
+        ? {
+            aboard: {
+              to: draft.aboard.transport
+                ? placeName(draft.aboard.transport.destination)
+                : null,
+              lands: draft.aboard.endDate,
+              flight: allowanceOf(draft.aboard).mode === "FLIGHT",
+            },
+          }
+        : {}),
     };
   });
 

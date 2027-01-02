@@ -188,6 +188,49 @@ describe("the days of a finished plan", () => {
   });
 });
 
+describe("a day wholly on board (TB-ITN-24)", () => {
+  const shown = (aboard: PlanView["days"][number]["aboard"]) => {
+    const empty = { ...view.days[1], entries: [], aboard };
+    const plan = { ...view, days: [view.days[0], empty] };
+    return [true, false].map((spread) =>
+      renderToStaticMarkup(
+        <PlanItinerary
+          spread={spread}
+          view={plan}
+          chosen={{}}
+          focusSlotId={null}
+          readOnly={false}
+          {...handlers}
+        />,
+      ).replaceAll("<!-- -->", ""),
+    );
+  };
+  const lands = "2027-05-12";
+
+  it("says where to and when it lands, in the finished plan and in the day list", () => {
+    for (const html of shown({ to: "Tokyo", lands, flight: true })) {
+      expect(html).toMatch(
+        /<p [^>]*>On the way to Tokyo, landing Wednesday 12 May<\/p>/,
+      );
+    }
+  });
+
+  it("lands only a flight, and names no place the ticket doesn't", () => {
+    expect(shown({ to: "Oslo", lands, flight: false })[0]).toContain(
+      ">On the way to Oslo, arriving Wednesday 12 May</p>",
+    );
+    expect(shown({ to: null, lands, flight: true })[0]).toContain(
+      ">On the way, landing Wednesday 12 May</p>",
+    );
+  });
+
+  it("says nothing on any other empty day", () => {
+    for (const html of shown(undefined)) {
+      expect(html).not.toContain("On the way");
+    }
+  });
+});
+
 describe("PlanItinerary", () => {
   it("shows each day with its stamp, in time order", () => {
     const html = render();

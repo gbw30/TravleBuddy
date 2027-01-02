@@ -719,10 +719,16 @@ export function PlanItinerary({
           );
           const rows = (travel: boolean) => (
             <>
-              <DayRows
-                day={day}
-                row={(entry, index) => row(entry, index, travel)}
-              />
+              {day.aboard ? (
+                <p className="py-1 pl-0.5 font-serif text-[15px] leading-snug text-muted italic [overflow-wrap:anywhere]">
+                  {`On the way${day.aboard.to ? ` to ${day.aboard.to}` : ""}, ${day.aboard.flight ? "landing" : "arriving"} ${longDayLabel(day.aboard.lands)}`}
+                </p>
+              ) : (
+                <DayRows
+                  day={day}
+                  row={(entry, index) => row(entry, index, travel)}
+                />
+              )}
               {day.stayNote && (
                 <p className="mt-3 font-sans text-[13px] leading-6 text-muted">
                   {day.stayNote}

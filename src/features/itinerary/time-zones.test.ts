@@ -510,6 +510,77 @@ describe("a flight in the air for a whole day (#119)", () => {
     expect(view([3, 3], [flight()]).days[3].entries).toEqual([]);
   });
 
+  describe("what that day says (TB-ITN-24)", () => {
+    const booked = (over: Partial<CommitmentDto["transport"]> = {}) =>
+      flight({
+        transport: {
+          mode: "FLIGHT",
+          origin: "London",
+          destination: "Sydney",
+          originZone: "Europe/London",
+          destinationZone: "Australia/Sydney",
+          ...over,
+        },
+      });
+
+    it("says where the ticket goes and the day it lands, on that day only", () => {
+      // The second has the nights put the change of city on the day on board.
+      for (const nights of [
+        [2, 4],
+        [3, 3],
+      ] as [number, number][]) {
+        expect(
+          view(nights, [booked()]).days.map((day) => day.aboard ?? null),
+        ).toEqual([
+          null,
+          null,
+          null,
+          { to: "Sydney", lands: "2027-03-05", flight: true },
+          null,
+          null,
+          null,
+        ]);
+      }
+    });
+
+    it("names the ticket's own city on the way home, not the trip's", () => {
+      const plan = buildPlanView(
+        state({}),
+        trip([{ city: sydney, nights: 4 }], "2027-02-27", "2027-03-05", {
+          commitments: [booked({ origin: "Sydney", destination: "London" })],
+        }),
+      );
+      const day = plan.days.find(({ date }) => date === "2027-03-04")!;
+      expect(day.city).toBe("Sydney");
+      expect(day.aboard?.to).toBe("London");
+    });
+
+    it("says no more than the ticket does", () => {
+      expect(view([2, 4], [flight()]).days[3].aboard).toEqual({
+        to: null,
+        lands: "2027-03-05",
+        flight: false,
+      });
+      expect(
+        view([2, 4], [booked({ mode: "TRAIN" })]).days[3].aboard?.flight,
+      ).toBe(false);
+    });
+
+    it("says nothing on a day that has something on it", () => {
+      const dinner = commitment({
+        id: "dinner",
+        title: "Dinner",
+        kind: "RESERVATION",
+        date: "2027-03-04",
+        startTime: "19:00",
+        endTime: "21:00",
+      });
+      const day = view([2, 4], [booked(), dinner]).days[3];
+      expect(day.entries).toHaveLength(1);
+      expect(day.aboard).toBeUndefined();
+    });
+  });
+
   it("gives a must-see no time there, and says so", () => {
     const wish = commitment({
       id: "wish",

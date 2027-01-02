@@ -251,6 +251,11 @@ export type PlanDay = {
   stayNote: string | null;
   /** Why the way back from the last place is not counted; null when it is shown or there is none. */
   returnNote: string | null;
+  /**
+   * Set on a day with no entries because a ticket has the traveller on board
+   * all of it: where it goes, as the ticket says, and the date it lands.
+   */
+  aboard?: { to: string | null; lands: string; flight: boolean };
 };
 
 /** A fact the plan cannot be laid out without. */
