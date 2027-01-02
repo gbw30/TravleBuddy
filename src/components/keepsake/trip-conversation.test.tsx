@@ -98,6 +98,16 @@ describe("TripConversation", () => {
     );
     expect(html).toContain("Should I remember that for every trip?");
     expect(html).toContain(">Yes, remember it for every trip</button>");
+    // Cards proposed meanwhile don't take it back.
+    const cards = message("3", "agent", {
+      kind: "proposal",
+      slotId: "d1-morning",
+      text: "For day 1, morning at 09:30, I suggest one of these.",
+      placeNames: ["Ueno Park"],
+    });
+    expect(render(snapshot({ messages: [...asked, cards] }))).toContain(
+      ">Yes, remember it for every trip</button>",
+    );
     // Once something else is said, the offer has passed. The reply stays in view.
     const later = render(
       snapshot({

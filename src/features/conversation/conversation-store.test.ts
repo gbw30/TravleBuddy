@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   appendMessages,
-  readLastMessage,
+  readLastSaid,
   readConversation,
   readSkippedFacts,
   skipFact,
@@ -54,10 +54,21 @@ function fakeClient() {
         messages.push(saved);
         return { id: saved.id };
       },
-      // The newest row of a trip, as the store asks for it.
-      findFirst: async ({ where }: { where: { tripId: string } }) =>
+      // The newest row of a trip, of the kinds the store asks for.
+      findFirst: async ({
+        where,
+      }: {
+        where: { tripId: string; OR: { body: { equals: string } }[] };
+      }) =>
         messages
-          .filter((row) => row.tripId === where.tripId)
+          .filter(
+            (row) =>
+              row.tripId === where.tripId &&
+              where.OR.some(
+                ({ body }) =>
+                  body.equals === (row.body as { kind: string }).kind,
+              ),
+          )
           .sort((a, b) => b.id - a.id)[0] ?? null,
       createManyAndReturn: async ({
         data,
@@ -272,10 +283,10 @@ describe("the saved conversation", () => {
   });
 });
 
-describe("the last message of a thread", () => {
+describe("the last thing said in a thread", () => {
   it("is what was said last, for that trip only", async () => {
     const { client } = fakeClient();
-    expect(await readLastMessage(client, "t1")).toBeNull();
+    expect(await readLastSaid(client, "t1")).toBeNull();
     const offer = {
       kind: "offer" as const,
       text: "Noted: vegetarian. Should I remember that for every trip?",
@@ -288,8 +299,25 @@ describe("the last message of a thread", () => {
     await appendMessages(client, "t2", [
       { from: "agent", body: text("Hello") },
     ]);
-    expect(await readLastMessage(client, "t1")).toEqual(offer);
-    expect(await readLastMessage(client, "t2")).toEqual(text("Hello"));
+    expect(await readLastSaid(client, "t1")).toEqual(offer);
+    expect(await readLastSaid(client, "t2")).toEqual(text("Hello"));
+    // Cards land after the offer: it still stands. Something said ends it.
+    await appendMessages(client, "t1", [
+      {
+        from: "agent",
+        body: {
+          kind: "proposal",
+          slotId: "d1-morning",
+          text: "For day 1, morning at 09:30, I suggest one of these.",
+          placeNames: ["Ueno Park"],
+        },
+      },
+    ]);
+    expect(await readLastSaid(client, "t1")).toEqual(offer);
+    await appendMessages(client, "t1", [
+      { from: "traveller", body: text("Mostly on foot") },
+    ]);
+    expect(await readLastSaid(client, "t1")).toEqual(text("Mostly on foot"));
   });
 });
 

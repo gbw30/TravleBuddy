@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   readSkippedFacts: vi.fn(),
   skipFact: vi.fn(),
   lastQuestionTopic: vi.fn(),
-  readLastMessage: vi.fn(),
+  readLastSaid: vi.fn(),
   tellProfileIn: vi.fn(),
   runTripAction: vi.fn(),
   aiShareLeft: vi.fn(),
@@ -89,7 +89,7 @@ vi.mock("@/features/conversation", async (actual) => ({
   readSkippedFacts: mocks.readSkippedFacts,
   skipFact: mocks.skipFact,
   lastQuestionTopic: mocks.lastQuestionTopic,
-  readLastMessage: mocks.readLastMessage,
+  readLastSaid: mocks.readLastSaid,
 }));
 
 import { loadConversation, takeTurn } from "./conversation";
@@ -434,7 +434,7 @@ describe("remembering something for every trip", () => {
   });
 
   it("goes into the personal profile on yes, through the profile's own filing, and says where it went", async () => {
-    mocks.readLastMessage.mockResolvedValue(offer);
+    mocks.readLastSaid.mockResolvedValue(offer);
     mocks.tellProfileIn.mockResolvedValue({
       type: "entry",
       entry: {
@@ -449,10 +449,7 @@ describe("remembering something for every trip", () => {
       data: { focus: null, changed: true },
       revision: 5,
     });
-    expect(mocks.readLastMessage).toHaveBeenCalledWith(
-      { name: "db" },
-      "trip-1",
-    );
+    expect(mocks.readLastSaid).toHaveBeenCalledWith({ name: "db" }, "trip-1");
     expect(mocks.tellProfileIn).toHaveBeenCalledWith(
       tx,
       "user-1",
@@ -471,7 +468,7 @@ describe("remembering something for every trip", () => {
   });
 
   it("names several rules under their topic once", async () => {
-    mocks.readLastMessage.mockResolvedValue({
+    mocks.readLastSaid.mockResolvedValue({
       ...offer,
       remember: { texts: ["Vegetarian", "Gluten-free"], hard: true },
     });
@@ -491,7 +488,7 @@ describe("remembering something for every trip", () => {
   });
 
   it("says so when what was said can only be kept as a note", async () => {
-    mocks.readLastMessage.mockResolvedValue({
+    mocks.readLastSaid.mockResolvedValue({
       ...offer,
       remember: { texts: ["I hate queues"], hard: false },
     });
@@ -506,7 +503,7 @@ describe("remembering something for every trip", () => {
   });
 
   it("is refused when no offer is the last thing said", async () => {
-    mocks.readLastMessage
+    mocks.readLastSaid
       .mockResolvedValueOnce({ kind: "text", text: "Noted." })
       .mockResolvedValueOnce(null);
     for (let i = 0; i < 2; i += 1) {

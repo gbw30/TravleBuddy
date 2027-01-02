@@ -5,6 +5,7 @@ import { factsKeyOf, type Sentence } from "@/lib/wording";
 import {
   FACT_TOPICS,
   messageBodySchema,
+  SAID,
   type ConversationMessage,
   type FactTopic,
   type MessageBody,
@@ -123,13 +124,21 @@ export async function readConversation(
   });
 }
 
-/** The last message of the thread, or null when there is none or it no longer fits. */
-export async function readLastMessage(
+/**
+ * The last thing anyone said in the thread: a text, or an offer to remember
+ * something. A question or a proposal of cards that came after it is shown,
+ * not said, and takes no offer back (TB-MEM-07). Null when there is none or
+ * it no longer fits.
+ */
+export async function readLastSaid(
   client: Client,
   tripId: string,
 ): Promise<MessageBody | null> {
   const row = await client.conversationMessage.findFirst({
-    where: { tripId },
+    where: {
+      tripId,
+      OR: SAID.map((kind) => ({ body: { path: ["kind"], equals: kind } })),
+    },
     orderBy: { id: "desc" },
     select: { body: true },
   });

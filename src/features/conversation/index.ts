@@ -4,7 +4,7 @@
 export {
   appendMessages,
   lastQuestionTopic,
-  readLastMessage,
+  readLastSaid,
   readConversation,
   readSkippedFacts,
   skipFact,

@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import {
+  SAID,
   TASTE_TOPICS,
   type ConversationMessage,
   type ConversationSnapshot,
@@ -198,8 +199,11 @@ export function TripConversation({
       message.from === "agent" &&
       (message.body.kind === "text" || message.body.kind === "offer"),
   );
-  // An offer to remember something stands while it is the last thing said.
-  const offered = messages.at(-1)?.body.kind === "offer";
+  // An offer to remember something stands while it is the last thing said,
+  // also when cards were proposed since.
+  const offered =
+    messages.findLast(({ body }) => SAID.includes(body.kind))?.body.kind ===
+    "offer";
   const several = waiting?.form === "pick_several";
   // Without the model a typed message is read only as an answer to a question.
   const canType = !readOnly && (waiting !== null || !limited);

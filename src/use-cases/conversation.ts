@@ -7,7 +7,7 @@ import {
   labelsOf,
   lastQuestionTopic,
   OFFER_ASK,
-  readLastMessage,
+  readLastSaid,
   nextQuestion,
   readAnswerByRule,
   readConversation,
@@ -213,7 +213,7 @@ async function prepare(
   // Yes to the agent's offer: what it offered goes into the personal
   // profile. The offer is read from the thread, never taken from the request.
   if (turn.type === "remember") {
-    const last = await readLastMessage(db, trip.id);
+    const last = await readLastSaid(db, trip.id);
     if (last?.kind !== "offer") {
       return new Refusal("There is nothing waiting to be remembered.");
     }

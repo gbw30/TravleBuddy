@@ -210,7 +210,7 @@ export const messageBodySchema = z.discriminatedUnion("kind", [
   }),
   /**
    * A reply that offers to remember something for every trip. While it is
-   * the last message, one tap accepts it (TB-MEM-07).
+   * the last thing said (`SAID`), one tap accepts it (TB-MEM-07).
    */
   z.object({
     kind: z.literal("offer"),
@@ -224,6 +224,9 @@ export const messageBodySchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type MessageBody = z.infer<typeof messageBodySchema>;
+
+/** What counts as said, by either side. A question or a proposal is shown. */
+export const SAID: readonly MessageBody["kind"][] = ["text", "offer"];
 
 export type ConversationMessage = {
   id: string;
