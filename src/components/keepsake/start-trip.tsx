@@ -41,7 +41,6 @@ const ways = {
     mode: "GUIDED" as PlanningMode,
     title: "Plan it together",
     text: "I ask a few questions, then show you three places at a time. You pick, and the trip takes shape.",
-    time: "About 15 minutes",
     note: "you choose every stop",
     go: "Start planning together",
   },
@@ -49,12 +48,16 @@ const ways = {
     mode: "QUICK" as PlanningMode,
     title: "Build it for me",
     text: "Fill in one short brief. I build the whole trip and tell you what I assumed. Then you refine it.",
-    time: "About 3 minutes",
     note: "change anything after",
     go: "Fill in the brief",
   },
 };
 type Way = keyof typeof ways;
+/**
+ * How long each way takes, such as "About 15 minutes". Nothing is shown until
+ * somebody has timed it with real travellers: fill in the measured words here.
+ */
+const measured: Partial<Record<Way, string>> = {};
 
 const typeWord: Record<TicketInput["mode"], string> = {
   FLIGHT: "Flight",
@@ -230,8 +233,15 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                   {ways[key].text}
                 </span>
               </span>
-              <span className="mx-5 mt-3 block border-t border-ink/10 pt-3 pb-4 text-[13px] text-muted">
-                <span className="font-medium text-ink">{ways[key].time}</span>,{" "}
+              <span className="mx-5 mt-3 block border-t border-ink/10 pt-3 pb-4 text-[13px] text-muted first-letter:uppercase">
+                {measured[key] && (
+                  <>
+                    <span className="font-medium text-ink">
+                      {measured[key]}
+                    </span>
+                    ,{" "}
+                  </>
+                )}
                 {ways[key].note}
               </span>
             </button>
