@@ -6,9 +6,8 @@ Related: [Knowledge map](README.md), [current implementation](status/current-imp
 Last reviewed: 2026-12-29
 
 This guide contains the credentialed and environment-backed work that Codex did
-not perform. Complete the sections in order. Do not deploy different commits to
-the web and worker, and do not run a migration until the database fingerprint
-has been proven isolated from production.
+not perform. Complete the sections in order. Do not run a migration until
+the database fingerprint has been proven isolated from production.
 
 Migration head of the 2026-08 certification:
 
@@ -75,7 +74,7 @@ Stop unless:
 - `$RemoteCommit` equals `$ReleaseCommit`.
 - `$MigrationHead` is the newest folder under `prisma/migrations`.
 
-Record these values in the release evidence template under `docs/demo/`.
+Record these values in the release evidence.
 
 ## 1. Prepare and migrate the isolated QA database
 
@@ -175,7 +174,7 @@ migrations.
    AUTH_SECRET
    AUTH_GOOGLE_ID
    AUTH_GOOGLE_SECRET
-   PLACE_PROVIDER_MODE      # mock in Preview/QA, unset in Production
+   PLACE_PROVIDER_MODE      # mock, in Production too until real places are switched on
    QA_PROVIDER_MODE         # mock only in Preview/QA, omit in Production
    AI_MODE                  # off for QA
    ANTHROPIC_API_KEY        # only where the AI model is authorized
@@ -247,8 +246,8 @@ migrations.
    On 2026-08-06, the developer temporarily accepted and chose to track two
    upstream audit chains in the installed dependency graph: Prisma via
    `fast-uri`, and Next.js via optional `sharp`. `npm audit --omit=dev` reports
-   no available fix for either chain. On 2026-08-06 TravleBuddy did not use
-   `next/image` or the Image Optimization API; it does now. Before production promotion, check for official
+   no available fix for either chain. TravleBuddy does not use `next/image` or
+   the Image Optimization API. Before production promotion, check for official
    patched Prisma and Next.js releases, update only through supported versions,
    rerun this entire section, and retain the audit output. Do not force
    unsupported transitive overrides.

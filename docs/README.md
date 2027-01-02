@@ -3,7 +3,7 @@
 Status: operational
 Authority: Documentation navigation, precedence, and retrieval rules
 Related: [Product vision](product-vision.md), [PRD](prd.md), [target requirements](requirements.md), [current implementation](status/current-implementation.md), [active roadmap](roadmap.md)
-Last reviewed: 2026-12-29
+Last reviewed: 2027-01-02
 
 TravleBuddy documentation separates three kinds of truth that must not be mixed:
 
@@ -57,18 +57,52 @@ Operational constraints in `AGENTS.md` and [operating-constraints.md](operating-
 
 Never infer implementation from a target requirement, permanent scope from a staged limitation, or current authority from a historical document. Inspect executable evidence before asserting current behavior.
 
-## Main indexes
+## Every document
 
-- [Product vision](product-vision.md), [PRD](prd.md) and [visual direction mockup](design/planning-screen-mockup.html)
-- [Design principles](design/principles.md): how to judge and build any screen
-- [Prototype review guide](design/prototype-review.md), with the design tokens
-- [Architecture and ADRs](architecture/README.md)
-- [Conversational implementation pack](conversational-planning/README.md)
-- [Adaptive demonstration](demo/adaptive-planning-demo.md), historical
-- [How well the model reads](quality/model-eval.md) and [words](quality/model-eval-wording.md): the two evaluations with the real model
-- [Requirements and their evidence](quality/requirements-evidence.md): each requirement of sections 2 to 13, met or partly met, with what it rests on
-- [The five sample travellers](quality/sample-travellers.md): the itineraries and checks of PRD 18, written by `npm run quality:samples`
-- [Design checks on the real screens](quality/design-checks.md): keyboard, phone width, contrast, motion and screen-reader text in each browser, written by `npm run quality:design`
-- [Developer finish guide](developer-finish-guide.md)
+This is the one entry to the documentation. Every folder has a `README.md` that lists what is in it, and every document is at most two steps from here; `scripts/docs-map.test.ts` holds that, and that no link is dead.
+
+**What the product is**
+
+- [Product vision](product-vision.md): why it exists and what it must feel like
+- [PRD](prd.md): how it behaves, in detail
+- [Requirements](requirements.md): the numbered statements that win
+- [Decisions of the developer](decisions.md): date, words, and what each one changed
+- [Ideas for later](ideas-for-later.md): named, not decided, not planned
+
+**Where it stands**
+
+- [Status](status/README.md): [current implementation](status/current-implementation.md)
+- [Roadmap](roadmap.md): the milestones and their order
+- [Quality](quality/README.md): each requirement with its evidence, the sample travellers, the design checks, the two evaluations of the model
+
+**How it is built**
+
+- [Architecture](architecture/README.md): boundaries, service borders and every recorded decision (ADR)
+- [HTTP API](api/README.md)
 - [Repository structure](folder-structure.md)
-- [Historical archive](history/README.md)
+- [Design](design/README.md): principles, prototype, and the mockups of November 2026 ([first](design/mockups-2026-11/README.md), [second](design/mockups-2026-11/v2/README.md))
+
+**How it is run**
+
+- [Operating constraints](operating-constraints.md): branches, databases, deployments
+- [Developer finish guide](developer-finish-guide.md): the steps that need credentials
+- [CI/CD guide](ci-cd-tutorial.md): the workflows
+- [Sign-in and sign-ups](nextauth-setup.md)
+- [Databases](neon-env-setup.md)
+- [Answering a trace request](answering-trace-requests.md)
+- [QA guide](../qa/README.md), with [the QA agents](../qa/docs/agent-system.md), [how their context is made](../qa/docs/context-refinements.md) and [their shared policy](../qa/context/shared-policy.md)
+- Prompts of the QA workflows: [pull request](../.github/codex/prompts/pr-risk-review.md), [nightly](../.github/codex/prompts/nightly-qa-audit.md), [release](../.github/codex/prompts/release-qa-audit.md), [production](../.github/codex/prompts/production-risk-review.md)
+
+**Outside this folder**
+
+- [Repository overview and setup](../README.md)
+- [Rules for agents](../AGENTS.md), which [CLAUDE.md](../CLAUDE.md) points to
+- [Credits of the sample photographs](../public/prototype/photos/CREDITS.md)
+
+**Records, not authority**
+
+- [Plans and designs of past milestones](superpowers/README.md), with [all plans](superpowers/plans/README.md) and [all designs](superpowers/specs/README.md)
+- [Conversational planning stages](conversational-planning/README.md)
+- [Demonstration of the earlier planner](demo/README.md)
+- [History](history/README.md), with the [phase records](history/phases/README.md)
+- [Old address of the development plan](travlebuddy_agent_development_plan.md)

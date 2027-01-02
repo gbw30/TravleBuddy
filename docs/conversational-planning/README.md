@@ -1,9 +1,9 @@
 # Conversational Planning Implementation Pack
 
 Status: stage-plan
-Authority: Active post-adaptive implementation stages and cross-stage invariants
+Authority: Engineering reference for operation identifiers, revisions and replay. The [roadmap](../roadmap.md) replaced the order of the stages on 2026-11-12
 Related: [Canonical target](../requirements.md), [current implementation](../status/current-implementation.md), [active roadmap](../roadmap.md), [architecture](../architecture/README.md)
-Last reviewed: 2026-08-09
+Last reviewed: 2027-01-02
 
 > **Superseded as a delivery plan on 2026-11-12.** The [roadmap](../roadmap.md) and [PRD](../prd.md) now set the product and the order of work. This pack is kept as an engineering reference for operation identifiers, revisions and replay. Where it disagrees with the PRD or requirements, they win. Note (2026-12-29): "Existing foundation" below is as of 2026-08-09; see [current implementation](../status/current-implementation.md).
 
@@ -29,7 +29,7 @@ It does not yet provide durable conversation/message records, a conversational c
 - Selected-but-unscheduled items remain visible.
 - The itinerary is prominent in the same responsive workspace, conceptually above conversation by default; component layout is not fixed.
 - Existing forms remain transitional fallback paths until conversational QA passes.
-- PostgreSQL jobs are available for work that genuinely benefits from asynchronous execution; ordinary turns need not become jobs.
+- Nothing runs in the background; every turn finishes within its request. (The job queue was removed on 2026-11-18.)
 - Optional caching or new infrastructure is measurement-gated and requires an explicit topology decision.
 
 ## Ordered stages
@@ -44,7 +44,7 @@ It does not yet provide durable conversation/message records, a conversational c
 | 3A    | [Interaction performance](06-interaction-performance.md)             | Measurement-led query, payload, and rendering improvements                                                      |
 | 3B    | [Cache and production hardening](07-cache-production-hardening.md)   | Optional evidence-gated cache, limits, resilience, and production QA                                            |
 
-Complete stages in order unless the active roadmap explicitly changes sequencing. General preference learning and final timezone correctness are later roadmap milestones because their full algorithms and boundary suites are not selected here.
+These stages are no longer the delivery order; the roadmap is. General preference learning and final timezone correctness are later roadmap milestones because their full algorithms and boundary suites are not selected here.
 
 ## Cross-stage invariants
 

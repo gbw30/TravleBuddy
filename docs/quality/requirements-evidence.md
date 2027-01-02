@@ -1,9 +1,9 @@
 # Requirements and their evidence
 
 Status: evidence
-Authority: What each requirement of sections 2 to 13 of the [catalogue](../requirements.md) rests on, as of 2027-01-01, during Milestone 10. Code, tests and the two reports named here override this page if they disagree.
+Authority: What each requirement of sections 2 to 13 of the [catalogue](../requirements.md) rests on, as of 2027-01-02, during Milestone 10. Code, tests and the two reports named here override this page if they disagree.
 Related: [roadmap](../roadmap.md), [current implementation](../status/current-implementation.md), [sample travellers](sample-travellers.md), [design checks](design-checks.md)
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 **Of 166, 149 are met, 16 are partly met and 1 is built but not on production.** Each line that is not met says what is missing.
 
@@ -11,7 +11,7 @@ Last reviewed: 2027-01-01
 
 Built, and checked by unit tests or by a walk of the real site on the development database, with sample places and the AI model switched off. It does not mean any of these:
 
-- **The QA gate.** No requirement has passed it. Every feature built since the last gate is a `candidate` in `qa/feature-states.json`.
+- **The QA gate.** No requirement has passed it. Every feature built since the last gate is a `candidate`, or still `planned` (the AI model, speed), in `qa/feature-states.json`.
 - **The real AI model in the running site.** It was called only by the two evaluations of `scripts/model-eval`: reading ([41 of 43 as expected](model-eval.md)) and wording ([28 of 35](model-eval-wording.md), every miss a safe fallback).
 - **The real place services.** No request from the app to OpenStreetMap has given a plan its places. City lookup by Nominatim answered in one local try on 2026-11-19; Overpass refused the developer's address, and the live try of 2026-11-20 on production ended in "could not reach the place provider".
 - **A real phone, a screen reader, Safari itself.** The design checks ran in Chromium, Firefox and WebKit, at phone width but not on a phone.
@@ -65,7 +65,7 @@ On `milestone/10-keepsake-look`, with the new landing page not yet committed:
 | TB-FAC-02   | Met            | `brief.test.ts`; brief walk (dates fixed or can move, budget fixed or can stretch). Saving the facts keeps the conversation's answers (`save-trip-facts.test.ts`).                                                                                                                                                                                           |
 | TB-FAC-03   | Met            | Brief tests and walk (purpose). Saving the facts keeps the conversation's answers (`save-trip-facts.test.ts`).                                                                                                                                                                                                                                               |
 | TB-FAC-04   | Met            | `day-plan.test.ts`, `time-zones.test.ts`; Dan and Priya in the [sample travellers](sample-travellers.md): Rome, Florence, Venice with the travel between.                                                                                                                                                                                                    |
-| TB-FAC-05   | **Partly met** | City lookup reads OpenStreetMap and is tested against recorded replies. **Missing:** it has never been tried against the live service.                                                                                                                                                                                                                       |
+| TB-FAC-05   | **Partly met** | City lookup reads OpenStreetMap and is tested against recorded replies. **Missing:** the live service answered one local try (2026-11-19) and was not tried from QA or production.                                                                                                                                                                           |
 | TB-FAC-06   | Met            | `trip-facts-drawer.test.tsx`; the [design checks](design-checks.md) open the drawer, change the dates and save once the moved picks are named. The drawer links to the brief for the rest. A save that moves many picks goes through: the message names the first places and the number of the rest, and always fits (`facts-change.test.ts`, 2027-01-01).   |
 
 ## 4. Fixed commitments

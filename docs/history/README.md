@@ -3,7 +3,7 @@
 Status: historical
 Authority: Archive index and old-to-new path map only
 Related: [Knowledge map](../README.md), [target requirements](../requirements.md), [current implementation](../status/current-implementation.md), [roadmap](../roadmap.md)
-Last reviewed: 2026-11-12
+Last reviewed: 2027-01-02
 
 Do not use documents in this directory as current product requirements or implementation order. They preserve rationale, completed-phase evidence, and obsolete assumptions for auditability.
 
@@ -13,7 +13,7 @@ Do not use documents in this directory as current product requirements or implem
 | [Adaptive portfolio vision](adaptive-portfolio-vision-2026-08.md)    | Defined the narrow adaptive milestone, not the final conversational product.                                                                                      | [Target requirements](../requirements.md)                                                           |
 | [Target requirements of August 2026](target-requirements-2026-08.md) | Described a conversation-first workspace; replaced by the travel-agent product with memory, slot-first cards and Quick plan. Its `TB-FR` identifiers are retired. | [Vision](../product-vision.md), [PRD](../prd.md) and [requirements](../requirements.md)             |
 | [Agent development plan](travlebuddy-agent-development-plan.md)      | Phase-oriented plan is no longer the active delivery order.                                                                                                       | [Roadmap](../roadmap.md)                                                                            |
-| [Phase records](phases/)                                             | Completed implementation evidence, retained without implying current authority.                                                                                   | Current code/tests and [status](../status/current-implementation.md)                                |
+| [Phase records](phases/README.md)                                    | Completed implementation evidence, retained without implying current authority.                                                                                   | Current code/tests and [status](../status/current-implementation.md)                                |
 
 ## Moved paths
 

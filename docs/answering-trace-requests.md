@@ -7,7 +7,7 @@ Last reviewed: 2027-01-01
 
 The site can't send email, so **nothing tells you that a request came in**. Look from time to time: a request is overdue after 30 days.
 
-1. **Read the open requests:** `npm run trace:requests`. Without `DB_TARGET` it reads the development database; travellers' requests are in production, which needs `DB_TARGET=prod`. The first line says which database it read, how many requests are open and how many are overdue.
+1. **Read the open requests:** `npm run trace:requests`. Without `DB_TARGET` it reads the development database; travellers' requests are in production once Milestone 10 is released, and reading them needs `DB_TARGET=prod`. The first line says which database it read, how many requests are open and how many are overdue.
 2. **Send the answer** from your own mailbox. Each request is printed with the address, the subject and the text, ready to copy. Keep the subject as it is: it is how you find the email later. For "Something else" there is a marked line for you to write.
 3. **Close it:** `npm run trace:requests -- answered <id>`, with the same `DB_TARGET`.
 4. **Clean the mailbox.** Closing a request also deletes those answered more than 90 days ago. Delete your sent answers and their replies of that age too. Go by their age, not only by the list that is printed: a request that was deleted with its trip or account is not on it, and its answer stays in your mailbox until you delete it here.

@@ -160,7 +160,7 @@ Exit evidence: every fact a card shows is true of stored data and traceable to i
 - Partly met since this milestone: TB-RSN-03 and TB-TRU-02, because the wording check has two known gaps (a non-letter character such as a full-width digit, an emoji, a euro sign or a star passes; the allow-list limits only added words, so a dropped qualifier or a swapped function word before a gap can make a free sentence untrue). Both were closed on 2027-01-01. **`AI_WORDING` stays off in QA and production** until the evaluation has run again with the model and the developer has reviewed the list of replacements.
 - Conditions: real places stay off in QA and production until they are tried against the real service. The shared deadline they also waited for is built (2027-01-01).
 - **Release step: the milestone's eight migrations go to production before `main` deploys**, because every `/api` and auth request writes `fair_use_counts` and trip pages read `plan_versions.restores` and `wording_records`: `20261119160000_place_provenance`, `20261119170000_ticket_time_zones`, `20261119180000_stay_position`, `20261120090000_place_gone`, `20261120160000_fair_use`, `20261121100000_wording_records`, `20261121120000_time_windows`, `20261121180000_plan_version_restores`. All eight are on development and QA (since 2026-12-29); none is on production.
-- Still needed after the merge: the QA gate; the first answered request from the app to OpenStreetMap, by the developer's measurement (piece 1); the developer's reading of the sample itineraries; a real phone and a screen reader.
+- Still needed after the merge: the QA gate; the first places from OpenStreetMap that reach a plan, by the developer's measurement (piece 1); the developer's reading of the sample itineraries; a real phone and a screen reader.
 
 ## Milestone 10: A keepsake look with craft
 
@@ -168,7 +168,7 @@ Make the public pages and the main screens look made by hand, not generated, wit
 
 Branch `milestone/10-keepsake-look`, cut from `milestone/9-trustworthy-wording` because Milestone 9 is not yet on `main`.
 
-**In progress since 2026-12-26.** It adds TB-ACC-03, TB-HOM-06, TB-HOM-07, TB-FAC-06, TB-DSN-10 to 12 and TB-LND-01 to 09 to the [requirements](requirements.md). How to judge a screen is in the [design principles](design/principles.md).
+**In progress since 2026-12-26.** It adds TB-ACC-03, TB-ACC-04, TB-HOM-06, TB-HOM-07, TB-FAC-06, TB-ITN-28, TB-RSN-05, TB-TRU-07 to 10, TB-DSN-10 to 12 and TB-LND-01 to 09 to the [requirements](requirements.md). How to judge a screen is in the [design principles](design/principles.md).
 
 Exit evidence: TB-LND, TB-DSN-01 to 12, TB-HOM-06, TB-HOM-07 and TB-FAC-06 pass, and the developer has judged every main screen on the real site.
 
@@ -184,7 +184,7 @@ Built so far:
 - **Speed** (2026-12-28): reads go side by side, a plan version is written in one statement, and a built day reads its city's places once. On the development server a pick went from 1,187 to 387 ms, undo from 1,033 to 325, a Quick plan day from 1,475 to 469 and the trip page from 797 to 305. A change that another one overtook now answers `stale_revision` instead of a 500, and a process keeps at most five changes open at once.
 - **Four pieces of 2026-12-31:** tabs, search and filters on Saved for later (TB-ITN-28); Besley as the headline typeface; true words on who chose a place, with the trace of a fact kept internal (TB-RSN-05, TB-TRU-07); and the five-step brief in the look of Home and Create.
 - **Sample places** (2027-01-01): a trip that uses them says so in one line under its name (TB-DSN-11).
-- **Sign-ups closed on production** (2027-01-01) until the developer opens them, by a setting that fails safe ([how](nextauth-setup.md#closing-and-opening-sign-ups), TB-ACC-03).
+- **Sign-ups closed on production** (built 2027-01-01, in force with the release) until the developer opens them, by a setting that fails safe ([how](nextauth-setup.md#closing-and-opening-sign-ups), TB-ACC-03).
 - **Asking where a place fact comes from** (2027-01-01): a small form on the Profile page, and a command the developer reads the requests with and copies each answer from into an email ([how](answering-trace-requests.md), TB-TRU-07 to TB-TRU-10).
 
 Checked on 2027-01-01, with the form: 1,526 unit tests, lint, type check and the build; the sample travellers with 0 failed checks; the design checks in three browsers on Windows, with the exceptions named in the [evidence](quality/requirements-evidence.md). `@critical` was not run.

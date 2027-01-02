@@ -46,12 +46,12 @@ fabricate external results.
 ## Accepted ADRs
 
 1. [ADR-001: Versioned planning state](adr-001-versioned-planning-state.md)
-2. [ADR-002: PostgreSQL job queue](adr-002-postgresql-job-queue.md)
+2. [ADR-002: PostgreSQL job queue](adr-002-postgresql-job-queue.md): its subject was removed on 2026-11-18
 3. [ADR-003: Stale-result protection](adr-003-stale-result-protection.md)
-4. [ADR-004: Resilient polling](adr-004-resilient-polling.md)
+4. [ADR-004: Resilient polling](adr-004-resilient-polling.md): its subject was removed on 2026-11-18
 5. [ADR-005: Database-generated identifiers](adr-005-database-generated-identifiers.md)
-6. [ADR-006: Hybrid adaptive commands](adr-006-hybrid-adaptive-commands.md)
-7. [ADR-007: Adaptive replacement identity and affordability](adr-007-adaptive-replacement-identity-and-affordability.md)
+6. [ADR-006: Hybrid adaptive commands](adr-006-hybrid-adaptive-commands.md): its subject was removed on 2026-11-18
+7. [ADR-007: Adaptive replacement identity and affordability](adr-007-adaptive-replacement-identity-and-affordability.md): its subject was removed on 2026-11-18
 8. [ADR-008: Modular services in one deployment](adr-008-modular-services-in-one-deployment.md)
 9. [ADR-009: OpenStreetMap as the first place-data provider](adr-009-place-data-provider.md)
 10. [ADR-010: Service borders are enforced now, with a shrinking list of exceptions](adr-010-service-borders-by-shrinking-exceptions.md)

@@ -222,7 +222,7 @@ For QA, do not run migrations from report-only verification. Use the protected `
 
 ## Closing and opening sign-ups
 
-Production takes no new sign-ups until the product owner opens it (TB-ACC-03). Two variables decide:
+From the release of Milestone 10 on, production takes no new sign-ups until the product owner opens it (TB-ACC-03). Two variables decide:
 
 | Variable                 | Value                                                                                                    |
 | ------------------------ | -------------------------------------------------------------------------------------------------------- |

@@ -55,7 +55,7 @@ export const questionsFor = (today: {
         id: "remember",
         question: "What do you remember about me?",
         answer:
-          "Your trips, and what you told me while we planned them. From one trip to the next I carry what you added to your Profile or asked me to remember, and tastes that showed in at least two finished trips. Your Profile lists what I carry, with where it came from, and you can change or delete each entry there.",
+          "Your trips, and what you told me while we planned them. From one trip to the next I carry what you added to your Profile or asked me to remember, and tastes that showed in at least two finished trips. Your Profile lists what I carry, with where it came from. You can change or remove each entry there, and then I no longer carry it to new trips.",
         requirements: ["TB-AGT-13", "TB-MEM-01", "TB-MEM-08", "TB-MEM-11"],
       },
       {

@@ -21,7 +21,7 @@ The pooled host commonly contains `-pooler`. Prisma migration commands need a di
 
 ## Existing environments
 
-- **Local development:** one gitignored `.env` (see `.env.example`). `DATABASE_URL`/`DIRECT_URL` point at the Neon `development` branch, which the app, the worker and the Prisma command line use by default. `QA_*` and `PROD_*` hold the QA and production addresses; only `DB_TARGET=qa` or `DB_TARGET=prod` uses them, on a Prisma command (`prisma.config.ts`) or on `npm run trace:requests` ([answering a trace request](answering-trace-requests.md)). There is no `.env.local`.
+- **Local development:** one gitignored `.env` (see `.env.example`). `DATABASE_URL`/`DIRECT_URL` point at the Neon `development` branch, which the app and the Prisma command line use by default. `QA_*` and `PROD_*` hold the QA and production addresses; only `DB_TARGET=qa` or `DB_TARGET=prod` uses them, on a Prisma command (`prisma.config.ts`) or on `npm run trace:requests` ([answering a trace request](answering-trace-requests.md)). There is no `.env.local`.
 - **QA Vercel target:** use only the existing QA pooled URL and QA-scoped Auth/provider values.
 - **GitHub `qa-migrations` environment:** stores `QA_DATABASE_URL`, `QA_DIRECT_URL`, the credential-free QA fingerprint, and required authorization metadata.
 - **Production:** production credentials remain production-scoped and never enter QA configuration.
@@ -47,6 +47,6 @@ Schema changes move up as migration files in Git; data never moves up.
 
 1. **Development:** edit `prisma/schema.prisma`. Write the migration with `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script > prisma/migrations/<timestamp>_<change>/migration.sql`, read it, then apply it with `npx prisma migrate deploy` and run `npx prisma generate`. The diff compares the development database with the schema, so no shadow database is needed.
 2. **QA:** commit and push to the milestone branch. When the developer asks for the QA preview or gate, update `qa` from it, then apply it to QA with the protected workflow above (or `DB_TARGET=qa npx prisma migrate deploy` once authorized).
-3. **Production:** before merging `qa` into `main`, run `DB_TARGET=prod npx prisma migrate status`, get approval, run `DB_TARGET=prod npx prisma migrate deploy`, then merge. The Vercel build never applies migrations.
+3. **Production:** before merging the milestone branch into `main`, run `DB_TARGET=prod npx prisma migrate status`, get approval, run `DB_TARGET=prod npx prisma migrate deploy`, then merge. The Vercel build never applies migrations.
 
 The three branches differ: `production` is the default root branch; `development` is a child of it (forked 2026-05-24, so "reset from parent" would replace its data with a copy of production's, real accounts included); `QA` is a separate schema-only root branch holding test data only, so it cannot be reset from production. The Neon Free plan has no protected branches; its restore window is 6 hours. Neon archives idle branches, so the first connection after a quiet spell can fail with P1001; retry once.

@@ -30,7 +30,7 @@ TravleBuddy/
 
 ## Application layer
 
-`src/app` owns routing and server entry points. The pages are the landing page, `/login`, `/home`, `/profile`, `/trips` and the `/prototype` pages. The `/api/v1` route handlers must remain thin: authenticate, validate, call a use case or service, and serialize a bounded DTO ([HTTP API](api/v1.md)).
+`src/app` owns routing and server entry points. The pages are the landing page, `/login`, `/questions`, `/home`, `/profile`, `/trips/new`, a trip (`/trips/{id}`) with its brief, and the `/prototype` pages. The `/api/v1` route handlers must remain thin: authenticate, validate, call a use case or service, and serialize a bounded DTO ([HTTP API](api/v1.md)).
 
 `src/components/keepsake` holds the signed-in screens, `src/components/landing` the landing page, and `src/components/auth` the sign-in and sign-out controls.
 

@@ -60,8 +60,9 @@ src/components/keepsake/ the interface
 - A service is imported only through its `index.ts`, or `contracts.ts` in
   browser code, and reads only the tables it owns. Lint and a test enforce
   this.
-- Every change to a trip names an operation id and the revision it was made
-  against, so a repeat is recognised and a stale screen is refused.
+- Every change to a trip, except deleting it, names an operation id and the
+  revision it was made against, so a repeat is recognised and a stale screen
+  is refused.
 - Place data comes from OpenStreetMap, or from sample places when
   `PLACE_PROVIDER_MODE=mock`.
 - The AI model (Claude Haiku 5.5) reads what a traveller types. It can also
