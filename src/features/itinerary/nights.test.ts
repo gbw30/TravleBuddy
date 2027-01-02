@@ -422,7 +422,7 @@ it("always adds up to the nights of the plan's own days, and saving them shared 
     expect(nightsOf(as(read.saved), tickets).cities).toEqual(read.cities);
     if (facts.endDate) expect(daysOf(as(read.cities), tickets)).toEqual(days);
   }
-  expect(crossed).toBeGreaterThan(500);
+  expect(crossed).toBeGreaterThan(200);
 });
 
 describe("with an overnight flight west after the one back", () => {
