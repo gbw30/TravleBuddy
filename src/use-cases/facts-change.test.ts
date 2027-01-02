@@ -475,7 +475,7 @@ describe("a save that moves many picks (#119)", () => {
     const shown = await previewFactsChange("user-1", "trip-1", {
       facts: {
         ...threeAndThree,
-        endDate: "2027-04-13",
+        endDate: "2027-04-11",
         cities: [{ city: lisbon, nights: 1 }],
       },
     });

@@ -167,16 +167,19 @@ export function provisionalStart(
 
 type Stay = { city: City; nights: number };
 
-/** The cities with the nights in each, or what is missing to know them. */
+/**
+ * The cities with the nights in each, or what is missing to know them. A trip
+ * to one city spends all its nights there: the dates say how many, then the
+ * length, then the city's own number, as the trip's facts show them.
+ */
 function stays(facts: PlanContext["facts"]): Stay[] | PlanBlocker {
   if (facts.cities.length === 0) return "where";
   if (facts.cities.length === 1) {
     const only = facts.cities[0];
     const nights =
-      only.nights ??
-      (facts.startDate && facts.endDate
+      facts.startDate && facts.endDate
         ? daysBetween(facts.startDate, facts.endDate)
-        : facts.lengthNights);
+        : (facts.lengthNights ?? only.nights);
     return nights === null ? "nights" : [{ city: only.city, nights }];
   }
   const known: Stay[] = [];

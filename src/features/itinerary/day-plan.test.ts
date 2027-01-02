@@ -710,6 +710,27 @@ describe("provisional dates and slot fit", () => {
     expect(view.days).toHaveLength(4);
   });
 
+  it("gives a trip's one city all its nights: by the dates, then the length, then the city's own", () => {
+    const days = (facts: Partial<PlanContext["facts"]>) =>
+      buildPlanView(
+        state({ provisionalStart: "2027-05-10" }),
+        context({
+          facts: {
+            // As two tickets set it, before the traveller changed the dates.
+            cities: [{ city: tokyo, nights: 4 }],
+            startDate: null,
+            endDate: null,
+            lengthNights: null,
+            timeOfYear: 5,
+            ...facts,
+          },
+        }),
+      ).days.length;
+    expect(days({ startDate: "2027-05-10", endDate: "2027-05-17" })).toBe(8);
+    expect(days({ lengthNights: 7 })).toBe(8);
+    expect(days({})).toBe(5);
+  });
+
   it("puts meals at meal times and everything else between", () => {
     expect(kindSuitsSlot("restaurant", "dinner")).toBe(true);
     expect(kindSuitsSlot("cafe", "dinner")).toBe(false);
