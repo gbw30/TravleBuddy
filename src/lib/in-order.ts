@@ -6,21 +6,30 @@ export function inOrder() {
   let reads = 0;
   let changes = 0;
   let running: Promise<unknown> | null = null;
+  const waiting = new Set<string>();
 
   return {
     /**
-     * Sends a change, unless one is still running: the second tap of a double
-     * click is the same change, not another one. Null when it was not sent.
+     * Sends a change. The second tap of a double click is the same change, not
+     * another one: null, and nothing is sent. `what` says which change it is;
+     * a different one waits for those before it. Without it every change is
+     * taken for the same.
      */
-    async change<T>(send: () => Promise<T>): Promise<T | null> {
-      if (running) return null;
-      changes += 1;
-      const sent = send();
-      running = sent.catch(() => undefined);
+    async change<T>(send: () => Promise<T>, what = ""): Promise<T | null> {
+      if (waiting.has(what)) return null;
+      waiting.add(what);
       try {
-        return await sent;
+        while (running) await running;
+        changes += 1;
+        const sent = send();
+        running = sent.catch(() => undefined);
+        try {
+          return await sent;
+        } finally {
+          running = null;
+        }
       } finally {
-        running = null;
+        waiting.delete(what);
       }
     },
 

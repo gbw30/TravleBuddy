@@ -246,10 +246,11 @@ export function TripWorkspace({
   const [problem, setProblem] = useState<string | null>(null);
   /** What the plan says after a place the traveller added was removed. */
   const [removed, setRemoved] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  /** How many changes are being saved: a second one waits for the first. */
+  const [sending, setSending] = useState(0);
   /** A stale screen is being brought up to date: until it is, every change would be refused. */
   const [catching, startCatching] = useTransition();
-  const busy = sending || catching;
+  const busy = sending > 0 || catching;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [found, setFound] = useState<CardDto[] | null>(null);
   const [searchNote, setSearchNote] = useState("");
@@ -431,7 +432,7 @@ export function TripWorkspace({
     nextFocus?: string | null,
   ): Promise<PlanSnapshot | null> {
     const result = await planOrder.change(() => {
-      setSending(true);
+      setSending((count) => count + 1);
       setProblem(null);
       setRemoved(null);
       return changeTrip<{ plan: PlanSnapshot }>(
@@ -441,10 +442,10 @@ export function TripWorkspace({
         { action, ...(nextFocus ? { focus: nextFocus } : {}) },
         "/plan",
       );
-    });
-    // Another action was still being saved.
+    }, JSON.stringify(action));
+    // The second tap of a double one: the first is on its way.
     if (!result) return null;
-    setSending(false);
+    setSending((count) => count - 1);
     if (result.ok) return result.data.plan;
     setProblem(result.message);
     catchUp(result.error);
@@ -490,6 +491,7 @@ export function TripWorkspace({
       first = false;
       // A read still over a limit stops the build; "Continue building" resumes.
       const limited = await refresh(wanted.current, true);
+      if (left.current) break;
       if (limited) {
         setBuildProblem(limited);
         break;

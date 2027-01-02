@@ -309,11 +309,38 @@ export function BriefSteps({
    * TB-QPL-12); emptying the field is enough to leave.
    */
   async function saveToLeave(): Promise<boolean> {
+    if (holdsTyped()) return false;
     const field = datesToCorrect(facts);
     if (!field) return save();
     setIn("when")({});
     setSought({ field });
     return false;
+  }
+
+  /**
+   * Something typed under "Already decided" and not added would go with the
+   * step (TB-QPL-04). The first press says so, the second leaves it behind.
+   */
+  const warnedOf = useRef("");
+  function holdsTyped(): boolean {
+    const typed = [
+      ...(form.current?.querySelectorAll<HTMLInputElement>(
+        '[data-qa="commitments"] form :is(input, textarea)[name]',
+      ) ?? []),
+    ]
+      .filter(
+        (input) => input.value.trim() && input.value !== input.defaultValue,
+      )
+      .map((input) => input.value)
+      .join("\n");
+    const unsaid = typed !== "" && typed !== warnedOf.current;
+    warnedOf.current = typed;
+    setFailure(
+      unsaid
+        ? "What you typed is not added yet. Add it, or press the button again to go on without it."
+        : null,
+    );
+    return unsaid;
   }
 
   const remembered = brief.rememberedBudget;
@@ -345,7 +372,7 @@ export function BriefSteps({
   }
 
   async function go(target: number) {
-    if (busy || !(await save())) return;
+    if (busy || holdsTyped() || !(await save())) return;
     // Only step 1 is required, and nothing after it opens without it.
     if (target > 0 && problems.length > 0) {
       setTried(true);

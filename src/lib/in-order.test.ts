@@ -33,6 +33,31 @@ describe("changes", () => {
     expect(sent).toBe(2);
   });
 
+  it("sends a different change after the one that is running, and not twice", async () => {
+    const order = inOrder();
+    const first = held<string>();
+    const sent: string[] = [];
+    const ask = (what: string, answer: Promise<string>) =>
+      order.change(() => {
+        sent.push(what);
+        return answer;
+      }, what);
+    const museum = ask("museum", first.promise);
+    const castle = ask("castle", Promise.resolve("castle gone"));
+    expect(await ask("castle", Promise.resolve("again"))).toBeNull();
+    expect(await ask("museum", Promise.resolve("again"))).toBeNull();
+    const park = ask("park", Promise.resolve("park gone"));
+    await soon();
+    expect(sent).toEqual(["museum"]);
+    first.answer("museum gone");
+    expect(await Promise.all([museum, castle, park])).toEqual([
+      "museum gone",
+      "castle gone",
+      "park gone",
+    ]);
+    expect(sent).toEqual(["museum", "castle", "park"]);
+  });
+
   it("lets the next one through after one that failed", async () => {
     const order = inOrder();
     await expect(

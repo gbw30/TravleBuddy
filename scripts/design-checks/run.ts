@@ -2440,6 +2440,31 @@ async function buildStopsWhenLeft(page: Page, data: Data): Promise<Row> {
       problems.push(`${asked - before} more days were asked for after leaving`);
     }
   }
+  // Once more, left while the page reads the day that was built.
+  const plan = `**/trips/${data.quick}/plan**`;
+  await page.route(plan, async (route) => {
+    await new Promise((go) => setTimeout(go, 2_500));
+    await route.continue().catch(() => undefined);
+  });
+  const built = page
+    .waitForResponse((response) => response.url().endsWith("/build"))
+    .then(
+      () => true,
+      () => false,
+    );
+  // Not `open`, which waits until the page is quiet: the build would be over.
+  await page.goto(`${base}/trips/${data.quick}`, { waitUntil: "load" });
+  if (await built) {
+    await page.getByRole("link", { name: "Home", exact: true }).first().click();
+    await page.waitForURL("**/home");
+    const before = asked;
+    await page.waitForTimeout(6_000);
+    if (asked > before)
+      problems.push("one more day is asked for after the plan was read");
+  } else if (problems.length === 0) {
+    problems.push("the build did not go on when its page was opened again");
+  }
+  await page.unroute(plan);
   return row(
     "Trip",
     "A build stops when its page is left",
@@ -2558,6 +2583,128 @@ async function oneAtATime(page: Page, call: Call, data: Data): Promise<Row> {
     "TB-SYS-05",
     problems,
     "one pick is sent and no error shown; the words stay after a failure and are noted once saved",
+  );
+}
+
+/** What is typed and not yet kept is never dropped without a word: a ticket, wrong dates, a booking in the brief. */
+async function typedIsKept(page: Page, data: Data): Promise<Row> {
+  const problems: string[] = [];
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.getAttribute("name") ?? "");
+
+  let started = 0;
+  const count = (request: { method(): string; url(): string }) => {
+    if (request.method() === "POST" && request.url().endsWith("/trips"))
+      started++;
+  };
+  page.on("request", count);
+  await open(page, "/trips/new");
+  await button("Change").first().click();
+  await page.locator('input[name="from"]').fill("Lisbon");
+  await button(/^Start planning together|^Fill in the brief/)
+    .first()
+    .click();
+  await page.waitForTimeout(500);
+  if (started > 0) problems.push("a trip starts without its unfinished ticket");
+  if ((await focused()) !== "to")
+    problems.push("the ticket's missing field does not take the focus");
+  page.off("request", count);
+
+  const brief = `/trips/${data.quick}/brief`;
+  const step = async () =>
+    (await page.locator('[data-qa="brief-progress"]').innerText()).match(
+      /\d/,
+    )?.[0];
+  await open(page, brief);
+  while ((await step()) !== "1") {
+    await button("Back").click();
+    await page.waitForTimeout(800);
+  }
+  await page.locator('[data-field="last-day"]').fill("2027-07-01");
+  for (const exit of ["Back to the trip", "Talk it through instead"]) {
+    await button(exit).click();
+    await page.waitForTimeout(800);
+    if (!page.url().endsWith("/brief")) {
+      problems.push(`"${exit}" leaves with an end before the start`);
+      await open(page, brief);
+    }
+  }
+  await open(page, brief);
+  while ((await step()) !== "2") {
+    await button((await step()) === "1" ? "Next" : "Back").click();
+    await page.waitForTimeout(800);
+  }
+  await page.getByText("Add something already decided").click();
+  const title = page.locator('[data-qa="commitments"] input[name="title"]');
+  await title.fill("Flight home");
+  await button("Next").click();
+  await page.waitForTimeout(800);
+  if ((await step()) !== "2") {
+    problems.push("a booking typed in the brief is dropped without a word");
+  } else {
+    if ((await page.getByText("is not added yet").count()) !== 1)
+      problems.push("it does not say that the booking is not added");
+    if ((await title.inputValue()) !== "Flight home")
+      problems.push("the booking typed in the brief is gone");
+    await button("Next").click();
+    await page.waitForTimeout(800);
+    if ((await step()) !== "3") problems.push("a second Next does not go on");
+  }
+  return row(
+    "Create and brief",
+    "What is typed is not dropped without a word",
+    "TB-STA-02, TB-QPL-04",
+    problems,
+    "an unfinished ticket, wrong dates and a booking not added each hold the page once and say so",
+  );
+}
+
+/** Two changes one after another, the second while the first is being saved: both are made. */
+async function secondChangeWaits(page: Page, data: Data): Promise<Row> {
+  const problems: string[] = [];
+  const path = `**/trips/${data.built}/plan`;
+  let sent = 0;
+  await open(page, `/trips/${data.built}`);
+  await page.route(path, async (route) => {
+    if (route.request().method() === "POST") {
+      sent++;
+      await new Promise((go) => setTimeout(go, 1_200));
+    }
+    await route.continue().catch(() => undefined);
+  });
+  const options = page.getByRole("button", { name: /^Options for / });
+  const names = [0, 1].map(async (at) =>
+    (await options.nth(at).getAttribute("aria-label"))!.replace(
+      "Options for ",
+      "",
+    ),
+  );
+  const [first, second] = await Promise.all(names);
+  for (const name of [first, second])
+    await options
+      .and(page.getByLabel(`Options for ${name}`))
+      .first()
+      .click();
+  for (const name of [first, second])
+    await page
+      .getByRole("button", { name: `Remove ${name}` })
+      .first()
+      .click();
+  for (const name of [first, second])
+    await page
+      .getByLabel(`Options for ${name}`, { exact: true })
+      .waitFor({ state: "detached", timeout: 15_000 })
+      .catch(() => problems.push(`${name} is still in the days`));
+  if (sent !== 2) problems.push(`${sent} of the 2 changes were sent`);
+  await page.unroute(path);
+  return row(
+    "Trip, built",
+    "A change made while another is being saved is made too",
+    "TB-SYS-07",
+    problems,
+    "two places removed within a second are both gone",
   );
 }
 
@@ -2793,6 +2940,8 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   rows.push(await asksToRemove(desktop.page, data));
   rows.push(await changedElsewhere(desktop.page, admin, data));
   rows.push(await finishedPlan(desktop.page, data));
+  rows.push(await secondChangeWaits(desktop.page, data));
+  rows.push(await typedIsKept(desktop.page, data));
   rows.push(await buildStopsWhenLeft(desktop.page, data));
   return rows;
 }
