@@ -255,6 +255,12 @@ Two guards in `src/lib/auth-policy.ts` hold this. `maySignIn` is the `signIn` ca
 
 A preview that signs in through production's address (`AUTH_REDIRECT_PROXY_URL`) decides by its own settings. Production sees another origin in the request's `state` and sends the browser on before it contacts Google or asks `maySignIn`.
 
+How the team's agents get in, whatever `SIGN_UPS` says:
+
+- **Locally,** with the development sign-in below.
+- **On the QA preview,** the QA runs write their own travellers into the QA database and make their sessions with `AUTH_SECRET` (`qa/runtime/fixtures.ts`, `qa/runtime/session.ts`). `VERCEL_AUTOMATION_BYPASS_SECRET` takes them past Vercel's protection of the preview. No sign-up is asked for, so the preview can be closed too: set `SIGN_UPS` to `closed` for the Preview environment. Without it a preview is open to whoever can reach it.
+- **In production,** no agent makes an account. Agents test on the QA preview. (Developer, 2027-01-02.)
+
 ## Signing in without Google during local development
 
 Set `AUTH_DEV_LOGIN="1"` in `.env` to add a **Sign in as dev user** button to `/login`. It signs in one fixed user (`dev@travlebuddy.local`), created in whichever database `DATABASE_URL` points to, and works on any port because it does not go through Google.

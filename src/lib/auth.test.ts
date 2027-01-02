@@ -2,6 +2,8 @@ import { Auth, setEnvDefaults, skipCSRFCheck } from "@auth/core";
 import type { NextAuthConfig } from "next-auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createQaStorageState } from "../../qa/runtime/session";
+
 // Auth.js itself runs here, with the app's own configuration, callback and
 // Prisma adapter. Only Google's answers and the database are stand-ins.
 type Row = Record<string, unknown>;
@@ -334,6 +336,40 @@ describe("the development sign-in", () => {
     expect(response.headers.get("Location")).toBe(`${site}/home`);
     expect(jar(response)).toContain("session-token=");
   });
+});
+
+describe("the team's own test travellers (TB-ACC-03)", () => {
+  // The QA runs put their travellers into the QA database and make their
+  // sessions themselves (qa/runtime): no sign-up is asked for.
+  it.each(["open", "closed"])(
+    "are signed in on the QA preview while sign-ups are %s",
+    async (state) => {
+      const config = await loadConfig({
+        VERCEL_ENV: "preview",
+        SIGN_UPS: state,
+      });
+      const { cookies } = await createQaStorageState({
+        baseUrl: new URL(site),
+        secret: "a".repeat(32),
+        user: { id: "qa-owner", name: "QA Owner", email: "owner@qa.example" },
+      });
+      const read = async (cookie: string) =>
+        (
+          await Auth(
+            new Request(`${site}/api/auth/session`, { headers: { cookie } }),
+            config,
+          )
+        ).json();
+      const [{ name, value }] = cookies;
+      expect(await read(`${name}=${value}`)).toMatchObject({
+        user: { id: "qa-owner" },
+      });
+      expect(await read("")).toBeNull();
+      // A stranger is still turned away when it is closed.
+      const { signedIn } = await signInAs(stranger, config);
+      expect(signedIn).toBe(state === "open");
+    },
+  );
 });
 
 describe("a preview that signs in through production's address", () => {
