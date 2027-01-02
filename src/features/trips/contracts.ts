@@ -32,6 +32,17 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((value) => value || null);
 
+/** One end of a ticket. Not sent leaves the saved one as it is; empty clears it. */
+const ticketEnd = z
+  .string()
+  .trim()
+  .max(120)
+  .nullable()
+  .transform((value) => value || null)
+  .optional();
+export const BOTH_ENDS =
+  "Fill in both From and To, or leave both empty. I need both to show the route.";
+
 /** The place without an airport or station code in brackets: "London (LHR)" is London. */
 export function placeName(place: string): string {
   return place
@@ -123,6 +134,9 @@ export const commitmentInputSchema = z
       .enum(TICKET_MODES)
       .nullish()
       .transform((value) => value ?? null),
+    /** Where a ticket leaves from and where it goes: both or neither. */
+    origin: ticketEnd,
+    destination: ticketEnd,
   })
   .refine((c) => c.kind === "STAY" || !c.located, {
     path: ["located"],
@@ -132,6 +146,21 @@ export const commitmentInputSchema = z
     path: ["transportMode"],
     message: "A ticket needs its type: flight, train, bus or ferry.",
   })
+  .refine((c) => c.kind === "TRANSPORT" || (!c.origin && !c.destination), {
+    path: ["origin"],
+    message: "Only a ticket says where it leaves from and where it goes.",
+  })
+  // Each names the field that is missing, so a form can lead there.
+  .refine((c) => !c.destination || c.origin, {
+    path: ["origin"],
+    message: BOTH_ENDS,
+  })
+  .refine(
+    (c) =>
+      (!c.origin || c.destination) &&
+      (c.origin === undefined) === (c.destination === undefined),
+    { path: ["destination"], message: BOTH_ENDS },
+  )
   .refine((c) => !c.startTime || c.date, {
     path: ["date"],
     message: "A time needs a date.",

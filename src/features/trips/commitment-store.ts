@@ -143,18 +143,45 @@ function rowData(input: CommitmentInput) {
   };
 }
 
+/** The time zone of each end of a ticket, as far as it is known. */
+export type TicketEndZones = {
+  originTimeZone: string | null;
+  destinationTimeZone: string | null;
+};
+
+/**
+ * A ticket's route. Ends that were not sent stay as they are. An end that was
+ * sent is saved with the zone found for it or with none, never with the zone
+ * of the end before it. Anything but a ticket has no route.
+ */
+function routeData(input: CommitmentInput, zones?: TicketEndZones) {
+  if (input.kind === "TRANSPORT" && input.origin === undefined) {
+    return { ...zones };
+  }
+  const routed = input.origin && input.destination;
+  return {
+    origin: input.origin ?? null,
+    destination: input.destination ?? null,
+    originTimeZone: (routed && zones?.originTimeZone) || null,
+    destinationTimeZone: (routed && zones?.destinationTimeZone) || null,
+  };
+}
+
 export async function addCommitment(
   tx: Tx,
   userId: string,
   tripId: string,
   input: CommitmentInput,
+  zones?: TicketEndZones,
 ): Promise<Refused | "too_many" | CommitmentsResult> {
   const refused = await findEditable(tx, userId, tripId);
   if (refused) return refused;
   if (commitmentsFull(await tx.fixedCommitment.count({ where: { tripId } }))) {
     return "too_many";
   }
-  await tx.fixedCommitment.create({ data: { ...rowData(input), tripId } });
+  await tx.fixedCommitment.create({
+    data: { ...rowData(input), ...routeData(input, zones), tripId },
+  });
   return currentCommitments(tx, tripId);
 }
 
@@ -164,25 +191,13 @@ export async function updateCommitment(
   tripId: string,
   commitmentId: string,
   input: CommitmentInput,
-  /** Zones found for a ticket's ends that had none. */
-  zones: { originTimeZone?: string; destinationTimeZone?: string } = {},
+  zones?: TicketEndZones,
 ): Promise<Refused | CommitmentsResult> {
   const refused = await findEditable(tx, userId, tripId);
   if (refused) return refused;
   const updated = await tx.fixedCommitment.updateMany({
     where: { id: commitmentId, tripId },
-    data: {
-      ...rowData(input),
-      // A ticket turned into something else no longer has a route.
-      ...(input.kind === "TRANSPORT"
-        ? zones
-        : {
-            origin: null,
-            destination: null,
-            originTimeZone: null,
-            destinationTimeZone: null,
-          }),
-    },
+    data: { ...rowData(input), ...routeData(input, zones) },
   });
   if (updated.count !== 1) return "not_found";
   return currentCommitments(tx, tripId);

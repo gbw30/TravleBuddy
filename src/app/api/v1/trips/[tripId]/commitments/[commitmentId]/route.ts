@@ -7,6 +7,7 @@ import { runTripAction } from "@/use-cases/trip-action";
 import { updateTripCommitment } from "@/use-cases/update-commitment";
 
 import { outcomeResponse, readBody, withUser } from "../../../../respond";
+import { looksUpEnds } from "../looks-up-ends";
 
 type Context = { params: Promise<{ tripId: string; commitmentId: string }> };
 
@@ -26,7 +27,7 @@ export const PATCH = withUser<Context>(async (userId, request, context) => {
       control,
     ),
   );
-});
+}, looksUpEnds);
 
 /** Removes a fixed commitment. The body carries the operation id and expected revision. */
 export const DELETE = withUser<Context>(async (userId, request, context) => {

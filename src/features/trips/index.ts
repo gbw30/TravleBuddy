@@ -6,6 +6,7 @@ export {
   removeCommitment,
   updateCommitment,
   type CommitmentsResult,
+  type TicketEndZones,
 } from "./commitment-store";
 export {
   advanceTripRevision,
@@ -13,7 +14,7 @@ export {
   tripForAction,
 } from "./revision";
 export { placeName } from "./contracts";
-export { factsFromTickets, placeKey } from "./tickets";
+export { factsFromTickets, placeKey, titleForRoute, tripCity } from "./tickets";
 export { findEditable, type Refused } from "./trip-access";
 export { todayIn } from "./trip-state";
 export {

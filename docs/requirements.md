@@ -46,16 +46,16 @@ Last reviewed: 2026-12-29
 
 ## 4. Fixed commitments (PRD 10)
 
-| ID        | Requirement                                                                                                                                  |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| TB-FIX-01 | A traveller can add, edit and remove fixed commitments of kind transport, stay, reservation, must-see or other.                              |
-| TB-FIX-02 | A commitment records a name or place, a date, an optional start and end time, an optional reference and a note.                              |
-| TB-FIX-03 | A commitment with a time is locked into the itinerary and no automatic action moves or removes it.                                           |
-| TB-FIX-04 | A commitment without a time is scheduled before any optional item and is never dropped.                                                      |
-| TB-FIX-05 | A commitment can be created by telling the agent in conversation.                                                                            |
-| TB-FIX-06 | When two commitments clash, the traveller is told immediately and the product does not choose between them.                                  |
-| TB-FIX-07 | A stay's address can be looked up. Its position counts only after the traveller confirms the found address, and it is saved with its source. |
-| TB-FIX-08 | A ticket's type (flight, train, bus or ferry) must be given when it is added or changed.                                                     |
+| ID        | Requirement                                                                                                                                                                                                                         |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TB-FIX-01 | A traveller can add, edit and remove fixed commitments of kind transport, stay, reservation, must-see or other.                                                                                                                     |
+| TB-FIX-02 | A commitment records a name or place, a date, an optional start and end time, an optional reference and a note. The form for a ticket added after the trip was made asks where it leaves from and where it goes; both are optional. |
+| TB-FIX-03 | A commitment with a time is locked into the itinerary and no automatic action moves or removes it.                                                                                                                                  |
+| TB-FIX-04 | A commitment without a time is scheduled before any optional item and is never dropped.                                                                                                                                             |
+| TB-FIX-05 | A commitment can be created by telling the agent in conversation.                                                                                                                                                                   |
+| TB-FIX-06 | When two commitments clash, the traveller is told immediately and the product does not choose between them.                                                                                                                         |
+| TB-FIX-07 | A stay's address can be looked up. Its position counts only after the traveller confirms the found address, and it is saved with its source.                                                                                        |
+| TB-FIX-08 | A ticket's type (flight, train, bus or ferry) must be given when it is added or changed.                                                                                                                                            |
 
 ## 5. Guided planning (PRD 7)
 

@@ -38,21 +38,21 @@ export async function startTrip(
   const tickets = [];
   for (const ticket of input.tickets) {
     tickets.push({
-      ...ticket,
-      fromZone: await zoneOf(ticket.from),
-      toZone: await zoneOf(ticket.to),
+      ticket,
+      from: await zoneOf(ticket.from),
+      to: await zoneOf(ticket.to),
     });
   }
 
   // Both clocks decide whether a ticket lands after it leaves (TB-ITN-26).
-  const landsBefore = tickets.some((t) => {
+  const landsBefore = tickets.some(({ ticket: t, from, to }) => {
     const length = ticketLength({
       date: t.departDate,
       startTime: t.departTime,
       endDate: t.arriveDate,
       endTime: t.arriveTime,
-      originZone: t.fromZone,
-      destinationZone: t.toZone,
+      originZone: from.zone,
+      destinationZone: to.zone,
     });
     return length !== null && length <= 0;
   });
@@ -68,6 +68,10 @@ export async function startTrip(
     startDate: fromTickets.startDate,
     endDate: fromTickets.endDate,
     cities,
-    tickets,
+    tickets: tickets.map(({ ticket, from, to }) => ({
+      ...ticket,
+      fromZone: from.saved,
+      toZone: to.saved,
+    })),
   });
 }

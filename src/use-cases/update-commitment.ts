@@ -1,17 +1,29 @@
-import { ticketLength } from "@/features/itinerary/contracts";
-import { getTrip, updateCommitment } from "@/features/trips";
+import { getTrip, titleForRoute, updateCommitment } from "@/features/trips";
 import {
   LANDS_BEFORE_LEAVING,
+  type CommitmentDto,
   type CommitmentInput,
+  type TicketMode,
 } from "@/features/trips/contracts";
 
-import { ticketZones } from "./ticket-zones";
-import { runTripAction } from "./trip-action";
+import { landsBeforeLeaving, routeZones } from "./ticket-zones";
+import { Refusal, runTripAction } from "./trip-action";
+
+/** A ticket's route once the change is saved: what was sent, or else what it had. */
+function routeAfter(
+  commitment: CommitmentInput,
+  before: CommitmentDto["transport"],
+) {
+  const { origin, destination } = commitment;
+  if (origin === undefined) return before;
+  return origin && destination ? { origin, destination } : null;
+}
 
 /**
- * Replaces a fixed commitment's details. For a ticket, an end whose zone is
- * still unknown (its lookup failed, or found no single answer) is looked up
- * again first, outside the change's transaction, and a zone found is saved.
+ * Replaces a fixed commitment's details. For a ticket, an end that changed, or
+ * whose zone is still unknown (its lookup failed, or found no single answer),
+ * is looked up first, outside the change's transaction. A title made from the
+ * ticket's route is made again when the route changes or goes.
  */
 export async function updateTripCommitment(
   userId: string,
@@ -22,36 +34,52 @@ export async function updateTripCommitment(
 ) {
   const trip =
     commitment.kind === "TRANSPORT" ? await getTrip(userId, tripId) : null;
-  const route = trip?.commitments.find((c) => c.id === commitmentId)?.transport;
-  const zones: { originTimeZone?: string; destinationTimeZone?: string } = {};
-  if (trip && route) {
-    const zoneOf = ticketZones(trip.facts.cities.map(({ city }) => city));
-    const origin = route.originZone ?? (await zoneOf(route.origin));
-    const destination =
-      route.destinationZone ?? (await zoneOf(route.destination));
-    if (!route.originZone && origin) zones.originTimeZone = origin;
-    if (!route.destinationZone && destination)
-      zones.destinationTimeZone = destination;
-    // Both clocks decide whether it lands after it leaves (TB-ITN-26).
-    const length = ticketLength({
-      ...commitment,
-      originZone: route.originZone ?? origin,
-      destinationZone: route.destinationZone ?? destination,
-    });
-    if (length !== null && length <= 0) {
-      return {
-        status: "refused" as const,
-        message: LANDS_BEFORE_LEAVING,
-      };
-    }
-  }
+  const before =
+    trip?.commitments.find((c) => c.id === commitmentId)?.transport ?? null;
+  const after = trip && routeAfter(commitment, before);
+
+  // A changed end never keeps the zone of the one before it.
+  const zones =
+    trip && after
+      ? await routeZones(
+          trip.facts.cities.map(({ city }) => city),
+          after,
+          {
+            originTimeZone:
+              before?.origin === after.origin ? before.originZone : null,
+            destinationTimeZone:
+              before?.destination === after.destination
+                ? before.destinationZone
+                : null,
+          },
+        )
+      : undefined;
+  const title = before
+    ? titleForRoute(
+        commitment.title,
+        { ...before, mode: before.mode as TicketMode },
+        // The schema gives every ticket a type (TB-FIX-08).
+        commitment.transportMode!,
+        after,
+      )
+    : commitment.title;
   return runTripAction({
     userId,
     tripId,
     kind: "commitment_update",
     control,
     request: { commitmentId, commitment },
-    apply: (tx) =>
-      updateCommitment(tx, userId, tripId, commitmentId, commitment, zones),
+    // Refused in here, so a repeat of a saved change still gets its first answer.
+    apply: async (tx) =>
+      zones && landsBeforeLeaving(commitment, zones.clocks)
+        ? new Refusal(LANDS_BEFORE_LEAVING)
+        : updateCommitment(
+            tx,
+            userId,
+            tripId,
+            commitmentId,
+            { ...commitment, title },
+            zones?.saved,
+          ),
   });
 }

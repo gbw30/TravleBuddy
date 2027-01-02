@@ -41,7 +41,7 @@ describe("starting a trip from tickets", () => {
     }));
   });
 
-  it("takes an end's zone from the trip city, else from one lookup", async () => {
+  it("looks an end up once, and leaves the zone of a trip city to the trip", async () => {
     await startTrip("u1", {
       planningMode: "GUIDED",
       tickets: [
@@ -58,8 +58,9 @@ describe("starting a trip from tickets", () => {
         ],
       ),
     ).toEqual([
-      ["Europe/London", "Europe/Rome"],
-      ["Europe/Rome", "Europe/London"],
+      // Rome's zone is filled in on reading, so it follows a corrected city.
+      ["Europe/London", null],
+      [null, "Europe/London"],
     ]);
     // Rome is a trip city, so only London is looked up besides the trip's own stops.
     const asked = mocks.findCities.mock.calls.map(([text]) => text);

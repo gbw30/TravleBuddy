@@ -1,4 +1,9 @@
-import { placeName, type CommitmentDto, type TicketInput } from "./contracts";
+import {
+  placeName,
+  type CommitmentDto,
+  type TicketInput,
+  type TicketMode,
+} from "./contracts";
 
 export type TicketFacts = {
   startDate: string | null;
@@ -62,9 +67,45 @@ const modeWord: Record<TicketInput["mode"], string> = {
   FERRY: "Ferry",
 };
 
+/** As long as a commitment's title may be. */
+const MAX_TITLE = 160;
+
 /** "Flight · New York (JFK) → Tokyo (HND)" */
 export function ticketTitle(ticket: Pick<TicketInput, "mode" | "from" | "to">) {
-  return `${modeWord[ticket.mode]} · ${ticket.from} → ${ticket.to}`;
+  const title = `${modeWord[ticket.mode]} · ${ticket.from} → ${ticket.to}`;
+  return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title;
+}
+
+type Route = { mode: TicketMode; origin: string; destination: string };
+
+/**
+ * The title of a ticket whose route or type may have changed. One made from
+ * the old route is made again from the new one, or is the type alone once the
+ * route is gone. One the traveller wrote is theirs and stays.
+ */
+export function titleForRoute(
+  title: string,
+  before: Route,
+  mode: TicketMode,
+  ends: { origin: string; destination: string } | null,
+): string {
+  const made = (route: Route) =>
+    ticketTitle({
+      mode: route.mode,
+      from: route.origin,
+      to: route.destination,
+    });
+  if (title !== made(before)) return title;
+  return ends ? made({ ...ends, mode }) : modeWord[mode];
+}
+
+/** The trip city a ticket end names, if it names one. */
+export function tripCity<C extends { name: string }>(
+  end: string,
+  cities: C[],
+): C | undefined {
+  const key = placeKey(end);
+  return cities.find((city) => city.name.toLowerCase() === key);
 }
 
 /**
@@ -76,10 +117,7 @@ export function withCityZones(
   cities: { name: string; timeZone: string | null }[],
 ): CommitmentDto[] {
   const zoneOf = (end: string, zone: string | null) =>
-    zone ??
-    cities.find((city) => city.name.toLowerCase() === placeKey(end))
-      ?.timeZone ??
-    null;
+    zone ?? tripCity(end, cities)?.timeZone ?? null;
   return commitments.map((commitment) =>
     commitment.transport
       ? {

@@ -1,8 +1,8 @@
-import { addCommitment } from "@/features/trips";
 import { commitmentActionSchema } from "@/features/trips/contracts";
-import { runTripAction } from "@/use-cases/trip-action";
+import { addTripCommitment } from "@/use-cases/add-commitment";
 
 import { outcomeResponse, readBody, withUser } from "../../../respond";
+import { looksUpEnds } from "./looks-up-ends";
 
 type Context = { params: Promise<{ tripId: string }> };
 
@@ -14,14 +14,7 @@ export const POST = withUser<Context>(async (userId, request, context) => {
 
   const { commitment, ...control } = body.data;
   return outcomeResponse(
-    await runTripAction({
-      userId,
-      tripId,
-      kind: "commitment_add",
-      control,
-      request: commitment,
-      apply: (tx) => addCommitment(tx, userId, tripId, commitment),
-    }),
+    await addTripCommitment(userId, tripId, commitment, control),
     true,
   );
-});
+}, looksUpEnds);

@@ -573,6 +573,35 @@ describe("commitments", () => {
     );
   });
 
+  it("counts a ticket sent with both ends as a lookup, and no other save", async () => {
+    const scopes = async (
+      send: typeof addCommitment | typeof patchCommitment,
+      over: object,
+    ) => {
+      mocks.admit.mockClear();
+      // Over the limit, so that only the counting runs.
+      mocks.admit.mockResolvedValue(45);
+      const sent = { ...body, commitment: { ...body.commitment, ...over } };
+      const answer = await send(request("POST", sent), commitment);
+      expect(answer.status).toBe(429);
+      return mocks.admit.mock.calls[0][1];
+    };
+    const ticket = { kind: "TRANSPORT", transportMode: "FLIGHT" };
+    for (const send of [addCommitment, patchCommitment]) {
+      expect(
+        await scopes(send, { ...ticket, origin: "Paris", destination: "Rome" }),
+      ).toEqual(["api", "lookups"]);
+      for (const without of [
+        {},
+        ticket,
+        { ...ticket, origin: null, destination: null },
+        { ...ticket, origin: " ", destination: "" },
+      ]) {
+        expect(await scopes(send, without)).toEqual(["api"]);
+      }
+    }
+  });
+
   it("updates and removes by id, each as its own kind", async () => {
     await patchCommitment(request("PATCH", body), commitment);
     await deleteCommitment(request("DELETE", control), commitment);

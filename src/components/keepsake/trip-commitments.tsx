@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import type { City } from "@/features/places/contracts";
 import {
@@ -56,9 +57,17 @@ const shapeWord: Record<TimeShape, string> = {
   BETWEEN: "Between two times",
 };
 
+/** Where a ticket leaves from and where it goes: both or neither. */
+const TICKET_ENDS = [
+  { name: "origin", label: "From" },
+  { name: "destination", label: "To" },
+] as const;
+type TicketEnd = (typeof TICKET_ENDS)[number]["name"];
+
 type Saved = { commitments: CommitmentDto[]; clashes: Clash[] };
 
-function CommitmentForm({
+/** The one form for everything already decided: to add it, and to change it. */
+export function CommitmentForm({
   commitment,
   cities,
   submitWord,
@@ -73,8 +82,13 @@ function CommitmentForm({
   onSubmit: (input: object, form: HTMLFormElement) => void;
   onCancel?: () => void;
 }) {
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{
+    message: string;
+    /** The ticket's end it is about, if it is about one. */
+    end: TicketEnd | null;
+  } | null>(null);
   const initialKind = commitment?.kind ?? "RESERVATION";
+  const endsId = useId();
   const [kind, setKind] = useState<CommitmentKind>(initialKind);
   const [shape, setShape] = useState<TimeShape | "">(
     commitment?.timeShape ?? "",
@@ -85,19 +99,32 @@ function CommitmentForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const entries = [...new FormData(event.currentTarget)].map(
-      ([name, value]) => [name, value === "" ? null : value],
-    );
+    const form = event.currentTarget;
+    const entries = [...new FormData(form)].map(([name, value]) => [
+      name,
+      value === "" ? null : value,
+    ]);
     const parsed = commitmentInputSchema.safeParse({
       ...Object.fromEntries(entries),
       located: kind === "STAY" ? located : null,
     });
     if (!parsed.success) {
-      setProblem(parsed.error.issues[0]?.message ?? "Check the details.");
+      const issue = parsed.error.issues[0];
+      const end = TICKET_ENDS.find(({ name }) => name === issue?.path[0]);
+      // The message is on the page before its field is focused and read out.
+      flushSync(() =>
+        setProblem({
+          message: issue?.message ?? "Check the details.",
+          end: end?.name ?? null,
+        }),
+      );
+      if (end) {
+        form.querySelector<HTMLInputElement>(`[name="${end.name}"]`)?.focus();
+      }
       return;
     }
     setProblem(null);
-    onSubmit(parsed.data, event.currentTarget);
+    onSubmit(parsed.data, form);
   }
 
   return (
@@ -125,7 +152,12 @@ function CommitmentForm({
         <select
           name="kind"
           defaultValue={initialKind}
-          onChange={(event) => setKind(event.target.value as CommitmentKind)}
+          onChange={(event) => {
+            const next = event.target.value as CommitmentKind;
+            setKind(next);
+            // A ticket has set times, so its "From" is only ever a place.
+            if (next === "TRANSPORT") setShape("");
+          }}
           className={fieldControl}
         >
           {COMMITMENT_KINDS.map((kind) => (
@@ -155,6 +187,31 @@ function CommitmentForm({
             </label>
           ))}
         </fieldset>
+      )}
+      {kind === "TRANSPORT" &&
+        TICKET_ENDS.map(({ name, label }) => (
+          <label key={name} className={fieldLabel}>
+            {label} (optional)
+            <input
+              name={name}
+              maxLength={120}
+              defaultValue={commitment?.transport?.[name] ?? ""}
+              // What it asked for is being given: the message goes.
+              onInput={() => problem?.end && setProblem(null)}
+              aria-invalid={problem?.end === name || undefined}
+              aria-describedby={problem?.end === name ? endsId : undefined}
+              className={fieldControl}
+            />
+          </label>
+        ))}
+      {kind === "TRANSPORT" && problem?.end && (
+        <p
+          id={endsId}
+          role="alert"
+          className="text-[13px] text-stamp sm:col-span-2"
+        >
+          {problem.message}
+        </p>
       )}
       <label className={fieldLabel}>
         Date
@@ -248,7 +305,7 @@ function CommitmentForm({
         </div>
       )}
       <p role="alert" className="text-[13px] text-stamp sm:col-span-2">
-        {problem}
+        {!problem?.end && problem?.message}
       </p>
       <div className="flex flex-wrap gap-3 sm:col-span-2">
         <button type="submit" disabled={busy} className={button}>

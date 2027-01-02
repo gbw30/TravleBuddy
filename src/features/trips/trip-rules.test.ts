@@ -4,6 +4,7 @@ import { inZone, SERVER_ZONES } from "@/lib/in-zone";
 
 import { findClashes } from "./clashes";
 import {
+  BOTH_ENDS,
   commitmentInputSchema,
   TICKET_MODES,
   ticketInputSchema,
@@ -13,7 +14,12 @@ import {
   type TicketInput,
   type TripFacts,
 } from "./contracts";
-import { factsFromTickets, ticketTitle, withCityZones } from "./tickets";
+import {
+  factsFromTickets,
+  ticketTitle,
+  titleForRoute,
+  withCityZones,
+} from "./tickets";
 import { missingFacts, todayIn, tripState } from "./trip-state";
 
 const ticket = (over: Partial<TicketInput>): TicketInput => ({
@@ -81,6 +87,42 @@ describe("factsFromTickets", () => {
     expect(ticketTitle(ticket({}))).toBe(
       "Flight · New York (JFK) → Tokyo (HND)",
     );
+  });
+
+  it("keeps that name within what a title may hold", () => {
+    const long = ticketTitle(
+      ticket({ from: "a".repeat(120), to: "b".repeat(120) }),
+    );
+    expect(long).toHaveLength(160);
+    expect(long.endsWith("…")).toBe(true);
+  });
+
+  it("makes the name again when the route or the type changes, and never touches the traveller's own", () => {
+    const route = (
+      destination: string,
+      mode: "FLIGHT" | "TRAIN" = "FLIGHT",
+    ) => ({
+      mode,
+      origin: "Paris",
+      destination,
+    });
+    const made = "Flight · Paris → Rome";
+    const again = (
+      title: string,
+      before = route("Rome"),
+      after = route("Pisa"),
+    ) => titleForRoute(title, before, after.mode, after);
+    expect(again(made)).toBe("Flight · Paris → Pisa");
+    expect(again(made, route("Rome"), route("Rome", "TRAIN"))).toBe(
+      "Train · Paris → Rome",
+    );
+    expect(again("To Rome at last")).toBe("To Rome at last");
+    expect(again("Flight · Paris → Milan")).toBe("Flight · Paris → Milan");
+    // Without a route, a made title would go on naming the old one.
+    expect(titleForRoute(made, route("Rome"), "FLIGHT", null)).toBe("Flight");
+    expect(
+      titleForRoute("To Rome at last", route("Rome"), "FLIGHT", null),
+    ).toBe("To Rome at last");
   });
 });
 
@@ -200,6 +242,48 @@ describe("commitmentInputSchema", () => {
     expect(
       commitmentInputSchema.safeParse({ ...base, transportMode: "TRAIN" })
         .success,
+    ).toBe(false);
+  });
+
+  it("takes both ends of a ticket or neither, and tells not sent from empty", () => {
+    const ticket = { ...base, kind: "TRANSPORT", transportMode: "FLIGHT" };
+    const unsent = commitmentInputSchema.parse(ticket);
+    expect([unsent.origin, unsent.destination]).toEqual([undefined, undefined]);
+    expect(
+      commitmentInputSchema.parse({
+        ...ticket,
+        origin: " ",
+        destination: null,
+      }),
+    ).toMatchObject({ origin: null, destination: null });
+    expect(
+      commitmentInputSchema.parse({
+        ...ticket,
+        origin: " Paris ",
+        destination: "Rome",
+      }),
+    ).toMatchObject({ origin: "Paris", destination: "Rome" });
+    // The message stands at the one that is missing.
+    for (const [ends, missing] of [
+      [{ origin: "Paris", destination: "" }, "destination"],
+      [{ origin: "", destination: "Rome" }, "origin"],
+      [{ origin: "Paris" }, "destination"],
+      [{ destination: "Rome" }, "origin"],
+      [{ origin: null }, "destination"],
+      [{ destination: null }, "destination"],
+    ] as const) {
+      const parsed = commitmentInputSchema.safeParse({ ...ticket, ...ends });
+      expect(
+        [parsed.error?.issues[0].path[0], parsed.error?.issues[0].message],
+        JSON.stringify(ends),
+      ).toEqual([missing, BOTH_ENDS]);
+    }
+    expect(
+      commitmentInputSchema.safeParse({
+        ...base,
+        origin: "Paris",
+        destination: "Rome",
+      }).success,
     ).toBe(false);
   });
 

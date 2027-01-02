@@ -256,6 +256,7 @@ A separate section of the workspace for things already decided.
 
 - **Kinds:** transport, stay, reservation, must-see, other.
 - **Details:** name or place, date, optional start and end time, optional booking reference, optional note.
+- **A ticket** also says where it leaves from and where it goes: when the trip is started, and in this section, where both are optional. With both, it shows its length, and a day on board names the place. (Developer, 2027-01-02.)
 - **With a time,** a commitment is locked into the itinerary and shown as a ticket stub.
 - **Without a time,** it is a must-include. The agent schedules it before anything optional and may not drop it.
 - A commitment can be added, edited or removed at any time, from this section or by telling the agent.
