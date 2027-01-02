@@ -135,3 +135,61 @@ describe("development sign-in switch", () => {
     ).toBe(false);
   });
 });
+
+describe("sign-ups switch (TB-ACC-03)", () => {
+  it("keeps production closed unless it says open", async () => {
+    const { areSignUpsOpen } = await import("./env");
+    const on = (SIGN_UPS?: string) =>
+      areSignUpsOpen({ VERCEL_ENV: "production", SIGN_UPS });
+
+    for (const value of [undefined, "", "closed", "true", "1", "opne"]) {
+      expect(on(value)).toBe(false);
+    }
+    expect(on("open")).toBe(true);
+    expect(on(" Open ")).toBe(true);
+  });
+
+  it("counts a production build without VERCEL_ENV as production", async () => {
+    const { areSignUpsOpen } = await import("./env");
+    const built = { NODE_ENV: "production" };
+
+    for (const VERCEL_ENV of [undefined, ""]) {
+      expect(areSignUpsOpen({ ...built, VERCEL_ENV })).toBe(false);
+      expect(areSignUpsOpen({ ...built, VERCEL_ENV, SIGN_UPS: "open" })).toBe(
+        true,
+      );
+    }
+    // A preview is a production build too, but says what it is.
+    for (const VERCEL_ENV of ["preview", "development"]) {
+      expect(areSignUpsOpen({ ...built, VERCEL_ENV })).toBe(true);
+    }
+    for (const NODE_ENV of ["development", "test"]) {
+      expect(areSignUpsOpen({ NODE_ENV })).toBe(true);
+    }
+  });
+
+  it("keeps everywhere else open unless it says closed", async () => {
+    const { areSignUpsOpen } = await import("./env");
+
+    for (const VERCEL_ENV of [undefined, "preview", "development"]) {
+      for (const SIGN_UPS of [undefined, "", "open", "anything"]) {
+        expect(areSignUpsOpen({ VERCEL_ENV, SIGN_UPS })).toBe(true);
+      }
+      expect(areSignUpsOpen({ VERCEL_ENV, SIGN_UPS: "closed" })).toBe(false);
+    }
+  });
+
+  it("matches an allowed address whole, without regard to case and spaces", async () => {
+    const { isSignUpAllowed } = await import("./env");
+    const source = {
+      SIGN_UP_ALLOWED_EMAILS: " One@Example.com,,two@example.com ",
+    };
+
+    expect(isSignUpAllowed(" one@example.COM ", source)).toBe(true);
+    expect(isSignUpAllowed("two@example.com", source)).toBe(true);
+    for (const email of ["example.com", "xtwo@example.com", "", undefined]) {
+      expect(isSignUpAllowed(email, source)).toBe(false);
+    }
+    expect(isSignUpAllowed("one@example.com", {})).toBe(false);
+  });
+});

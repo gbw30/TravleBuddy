@@ -1,14 +1,16 @@
-import NextAuth, { type NextAuthConfig } from "next-auth";
+import NextAuth, { AuthError, type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { NextResponse } from "next/server";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/db";
-import { env, isDevLoginEnabled } from "@/lib/env";
+import { areSignUpsOpen, env, isDevLoginEnabled } from "@/lib/env";
 import {
   getAuthRouteDecision,
   getSessionUserId,
   getTokenUserId,
+  guardSignUps,
+  maySignIn,
 } from "@/lib/auth-policy";
 
 type PrismaAdapterClient = Parameters<typeof PrismaAdapter>[0];
@@ -38,8 +40,12 @@ const devLogin = Credentials({
   },
 });
 
+const adapter = guardSignUps(
+  PrismaAdapter(db as unknown as PrismaAdapterClient),
+);
+
 export const authConfig = {
-  adapter: PrismaAdapter(db as unknown as PrismaAdapterClient),
+  adapter,
   providers: [
     Google({
       clientId: env.AUTH_GOOGLE_ID,
@@ -52,11 +58,25 @@ export const authConfig = {
   trustHost: true,
   pages: {
     signIn: "/login",
+    // While sign-ups are closed, a refused visitor comes back to /login, which
+    // says so, instead of Auth.js's own "Access Denied" page.
+    ...(areSignUpsOpen() ? {} : { error: "/login" }),
   },
   session: {
     strategy: "jwt",
   },
   callbacks: {
+    async signIn({ account, profile }) {
+      try {
+        return await maySignIn({ account, profile }, adapter.getUserByAccount!);
+      } catch (error) {
+        // Auth.js would call any other error "access denied", and a traveller
+        // would read that their account has no access when the database failed.
+        throw new AuthError("The account could not be looked up.", {
+          cause: { err: error },
+        });
+      }
+    },
     authorized({ request, auth }) {
       const { pathname } = request.nextUrl;
       const decision = getAuthRouteDecision(

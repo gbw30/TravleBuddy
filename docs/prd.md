@@ -45,6 +45,8 @@ The app has four areas, in the manner of a social app:
 - **Create:** start a new trip.
 - **Profile:** your account and what the site remembers about you.
 
+**Not open yet.** Until the developer opens it, the live site makes no new accounts. The landing page and the sample trip stay as they are, and the sign-in page says plainly that the product isn't open yet. Accounts that exist, and addresses the developer allows, still get in. (Developer, 2027-01-01.)
+
 On a wide screen these sit in a top or side bar. On a phone they sit in a bottom bar. **(builder's call)**
 
 ## 4. Home
@@ -450,7 +452,7 @@ The landing page shows a signed-out visitor what the product does. It tells one 
 - **Spending cap (default):** 20 US dollars a month in total at the portfolio stage, of which 15 are the AI model's (developer, 2026-11-19), enforced by a cap on each paid account and by a limit in the app. With OpenStreetMap as the provider, the only paid account is the AI model's.
 - **The two caps are separate.** When the AI cap is reached, the agent runs in limited mode ([7.7](#77-when-the-ai-model-is-unavailable)). When the place-data cap is reached, proposals use saved and sample places only, and the agent says new places cannot be looked up until the cap resets. Neither switches off the other.
 - **Saved place data:** place details are kept after the first lookup to avoid paying twice, within what the provider's terms allow.
-- **Sample data stays** for automated tests and offline demos.
+- **Sample data stays** for automated tests and offline demos, and for now on the live site. A trip with sample places says so in one line under its name. The aim is real places with real references. (Developer, 2027-01-01.)
 
 ## 18. Judging itinerary quality
 

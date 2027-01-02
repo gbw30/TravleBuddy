@@ -3,7 +3,7 @@
 Status: operational
 Authority: Google OAuth and Auth.js configuration guidance
 Related: [Knowledge map](README.md), [operating constraints](operating-constraints.md), [developer finish guide](developer-finish-guide.md)
-Last reviewed: 2026-12-29
+Last reviewed: 2027-01-01
 
 TravleBuddy currently uses Auth.js / NextAuth with Google OAuth.
 
@@ -219,6 +219,41 @@ https://your-production-domain.com/api/auth/callback/google
 Production database changes are applied before the merge to `main`, after approval, as [the Neon setup guide](neon-env-setup.md) describes (`DB_TARGET=prod npx prisma migrate deploy`).
 
 For QA, do not run migrations from report-only verification. Use the protected `QA - Protected Migrations` workflow documented in `qa/README.md`; it validates exact Git/database/migration identity and never auto-rolls back. For deployment-protected Vercel QA, store `VERCEL_AUTOMATION_BYPASS_SECRET` in the protected GitHub environment. Playwright sends it only as Vercel protection headers and does not log it.
+
+## Closing and opening sign-ups
+
+Production takes no new sign-ups until the product owner opens it (TB-ACC-03). Two variables decide:
+
+| Variable                 | Value                                                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `SIGN_UPS`               | `open` or `closed`. Unset or anything else: closed on production, open everywhere else                   |
+| `SIGN_UP_ALLOWED_EMAILS` | Google addresses that may make an account while closed, comma separated. Keep them out of the repository |
+
+Production means that `VERCEL_ENV` is `production`, or that it is missing from a production build. So production stays closed when the Vercel project does not expose its system environment variables. A preview without them is closed too, and so is `npm start` on your own computer: set `SIGN_UPS` to `open` there if you need it.
+
+To close production:
+
+1. In Vercel, set `SIGN_UPS` to `closed` and `SIGN_UP_ALLOWED_EMAILS` to the allowed addresses, both for the Production environment only.
+2. Deploy production again. Vercel gives a changed variable only to new deployments.
+3. Open `/login` on the production address while signed out. It says "TravleBuddy isn’t open yet".
+
+To open production:
+
+1. In Vercel, set `SIGN_UPS` to `open` for the Production environment.
+2. Deploy production again.
+3. Open `/login` on the production address while signed out. Its headline is "Sign in".
+
+Old deployments: one built before this change, or with `SIGN_UPS` set to `open`, can still make accounts in the production database, at its own Vercel address or after an Instant Rollback to it. Vercel's Deployment Protection must therefore cover the generated addresses, or the product owner removes those deployments. Protection does not help after a rollback, because the public address then serves the old deployment.
+
+While closed:
+
+- An account that already exists signs in as before, and nobody who is signed in is signed out.
+- An address on the list can make an account, if Google says the address is verified.
+- Anyone else comes back from Google to `/login`, which says that TravleBuddy isn't open yet. No row is written.
+
+Two guards in `src/lib/auth-policy.ts` hold this. `maySignIn` is the `signIn` callback, which Auth.js asks before it writes anything. `guardSignUps` wraps the adapter's `createUser` and `linkAccount`, the only functions with which Auth.js makes an account.
+
+A preview that signs in through production's address (`AUTH_REDIRECT_PROXY_URL`) decides by its own settings. Production sees another origin in the request's `state` and sends the browser on before it contacts Google or asks `maySignIn`.
 
 ## Signing in without Google during local development
 

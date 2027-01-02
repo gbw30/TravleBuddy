@@ -5,7 +5,10 @@ test.describe("unauthenticated authorization", () => {
   test("@critical protected pages redirect to login", async ({ page }) => {
     await page.goto("/home");
     await expect(page).toHaveURL(/\/login\?callbackUrl=/);
-    await expect(page.getByRole("heading", { name: /sign in/i })).toBeVisible();
+    // Shown whether sign-ups are open or closed.
+    await expect(
+      page.getByRole("button", { name: "Sign in with Google" }),
+    ).toBeVisible();
   });
 
   test("@critical protected APIs return 401", async ({ request }) => {

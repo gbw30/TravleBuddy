@@ -168,7 +168,7 @@ Make the public pages and the main screens look made by hand, not generated, wit
 
 Branch `milestone/10-keepsake-look`, cut from `milestone/9-trustworthy-wording` because Milestone 9 is not yet on `main`.
 
-**In progress since 2026-12-26.** It adds TB-HOM-06, TB-HOM-07, TB-FAC-06, TB-DSN-10 to 12 and TB-LND-01 to 09 to the [requirements](requirements.md). How to judge a screen is in the [design principles](design/principles.md).
+**In progress since 2026-12-26.** It adds TB-ACC-03, TB-HOM-06, TB-HOM-07, TB-FAC-06, TB-DSN-10 to 12 and TB-LND-01 to 09 to the [requirements](requirements.md). How to judge a screen is in the [design principles](design/principles.md).
 
 Exit evidence: TB-LND, TB-DSN-01 to 12, TB-HOM-06, TB-HOM-07 and TB-FAC-06 pass, and the developer has judged every main screen on the real site.
 
@@ -178,6 +178,8 @@ Built so far:
 - **The signed-in screens:** a sign-in page with a photograph, Home with city covers and folded drafts, a trip page with one Trip facts drawer and one More menu, Profile as one sheet, the sample trip marked as a sample, and one scale for corners, labels and buttons.
 - **Speed** (2026-12-28): reads go side by side, a plan version is written in one statement, and a built day reads its city's places once. On the development server a pick went from 1,187 to 387 ms, undo from 1,033 to 325, a Quick plan day from 1,475 to 469 and the trip page from 797 to 305. A change that another one overtook now answers `stale_revision` instead of a 500, and a process keeps at most five changes open at once.
 - **Four pieces of 2026-12-31:** tabs, search and filters on Saved for later (TB-ITN-28); Besley as the headline typeface; true words on who chose a place, with the trace of a fact kept internal (TB-RSN-05, TB-TRU-07); and the five-step brief in the look of Home and Create.
+- **Sample places** (2027-01-01): a trip that uses them says so in one line under its name (TB-DSN-11).
+- **Sign-ups closed on production** (2027-01-01) until the developer opens them, by a setting that fails safe ([how](nextauth-setup.md#closing-and-opening-sign-ups), TB-ACC-03).
 - **Asking where a place fact comes from** (2027-01-01): a small form on the Profile page, and a command the developer reads the requests with and copies each answer from into an email ([how](answering-trace-requests.md), TB-TRU-07 to TB-TRU-10).
 
 Checked on 2027-01-01, with the form: 1,526 unit tests, lint, type check and the build; the sample travellers with 0 failed checks; the design checks in three browsers on Windows, with the exceptions named in the [evidence](quality/requirements-evidence.md). `@critical` was not run.
@@ -192,12 +194,13 @@ Decided by the developer:
 - 2026-12-27: the landing page is a scroll story in one calm palette, with a plane that flies the whole page and no random colour fields or wave patterns.
 - 2026-12-31: Besley is the headline typeface. Saved for later gets tabs, search and filters. "You chose this" is said only when it is true, and the trace of a fact is internal, given on request through a separate process.
 - 2027-01-01: the trace of a fact is asked for with a small form on Profile and answered by the developer by email, by the five rules now in TB-TRU-08 to TB-TRU-10.
+- 2027-01-01, the look behind the sign-in: "lets go with the photograph but include travel elements like the travel stamps or other nice and cute references to traveling". For a traveller with no trip, one open day as a picture of what their own trip can look like, with a call to start the first one. One line under a trip's name while it uses sample places.
+- 2027-01-01, sign-ups: "we should not have any real users right now. if anything, block sign-ups on productions since its not ready and keep the public facing landing page we designed" (TB-ACC-03).
 - 2026-12-28: the new Keepsake version, with its sky from morning to night. Highlighted words are fine when they are few. Removing the patterns that look like AI must not make a page bland. "Features coming soon" replaces a list of limits.
 
 Open:
 
 - The calm palette, detail and background on the other screens, with fewer accented headline words (TB-DSN-10), and Home's look at a started trip (TB-HOM-07). Each gets a mockup first (TB-DSN-12).
-- A signed-in trip on sample places does not say that its places are samples (TB-DSN-11).
 - The new landing page on a real phone with Safari.
 - The migration `20270101010000_trace_requests` on QA and on production, each before the code is deployed there.
 

@@ -16,17 +16,18 @@ Last reviewed: 2026-12-29
 
 ## 2. Accounts and Home (PRD 3, 4)
 
-| ID        | Requirement                                                                                                                                   |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| TB-ACC-01 | A traveller can sign in and sign out, and can reach only their own trips and profile.                                                         |
-| TB-ACC-02 | The app has Home, Create and Profile areas. A Discover area can be added without restructuring the navigation.                                |
-| TB-HOM-01 | Home lists the traveller's trips with destination, dates, a picture and a state of planning, upcoming or past.                                |
-| TB-HOM-02 | Opening a trip that is being planned returns the traveller to where they left off.                                                            |
-| TB-HOM-03 | A traveller can rename, archive and delete a trip. Delete requires confirmation.                                                              |
-| TB-HOM-04 | With no trips, Home shows a welcome and a way to start a trip.                                                                                |
-| TB-HOM-05 | A trip is planning until the traveller marks its plan finished, then upcoming until its last day, then past. A finished plan can be reopened. |
-| TB-HOM-06 | The trip being planned leads Home, ahead of the traveller's other trips. Trips started and left empty are folded away as drafts.              |
-| TB-HOM-07 | A traveller with no started trip sees on Home what a started trip looks like, labelled as a sample, next to the way to start one.             |
+| ID        | Requirement                                                                                                                                                                                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TB-ACC-01 | A traveller can sign in and sign out, and can reach only their own trips and profile.                                                                                                                                                                                                                                                                               |
+| TB-ACC-02 | The app has Home, Create and Profile areas. A Discover area can be added without restructuring the navigation.                                                                                                                                                                                                                                                      |
+| TB-ACC-03 | Production takes no new sign-ups until the product owner opens it. Until then the landing page and the sample trip stay as they are, a visitor who tries to sign in is told plainly that the product isn't open yet, and no account is made. Accounts that already exist can sign in, and so can addresses the product owner allows, once Google has verified them. |
+| TB-HOM-01 | Home lists the traveller's trips with destination, dates, a picture and a state of planning, upcoming or past.                                                                                                                                                                                                                                                      |
+| TB-HOM-02 | Opening a trip that is being planned returns the traveller to where they left off.                                                                                                                                                                                                                                                                                  |
+| TB-HOM-03 | A traveller can rename, archive and delete a trip. Delete requires confirmation.                                                                                                                                                                                                                                                                                    |
+| TB-HOM-04 | With no trips, Home shows a welcome and a way to start a trip.                                                                                                                                                                                                                                                                                                      |
+| TB-HOM-05 | A trip is planning until the traveller marks its plan finished, then upcoming until its last day, then past. A finished plan can be reopened.                                                                                                                                                                                                                       |
+| TB-HOM-06 | The trip being planned leads Home, ahead of the traveller's other trips. Trips started and left empty are folded away as drafts.                                                                                                                                                                                                                                    |
+| TB-HOM-07 | A traveller with no started trip sees on Home what a started trip looks like, labelled as a sample, next to the way to start one.                                                                                                                                                                                                                                   |
 
 ## 3. Starting a trip and trip facts (PRD 5, 7.2)
 
@@ -192,20 +193,20 @@ Last reviewed: 2026-12-29
 
 ## 12. Design, accessibility and the landing page (PRD 15)
 
-| ID        | Requirement                                                                                                                                                                        |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TB-DSN-01 | The interface follows the keepsake direction: paper background, serif type, postcard cards, ticket-stub bookings, day stamps. On the landing page the paper lies on a painted sky. |
-| TB-DSN-02 | A card flips on click, and a picked card visibly moves to its slot.                                                                                                                |
-| TB-DSN-03 | Motion respects the device's reduced-motion setting.                                                                                                                               |
-| TB-DSN-04 | Every screen is usable on a phone browser.                                                                                                                                         |
-| TB-DSN-05 | Every action can be performed with a keyboard.                                                                                                                                     |
-| TB-DSN-06 | Text meets WCAG AA contrast, and no information is carried by colour alone.                                                                                                        |
-| TB-DSN-07 | Cards, stamps and ticket stubs expose text equivalents to screen readers.                                                                                                          |
-| TB-DSN-08 | A clickable prototype of the main screens is approved by the product owner before the full interface is built.                                                                     |
-| TB-DSN-09 | Cards and the closer look are presentable when a place has no photo, price level or rating.                                                                                        |
-| TB-DSN-10 | Few words on a screen are highlighted by italics or the accent colour, and highlighting never becomes a pattern repeated from heading to heading.                                  |
-| TB-DSN-11 | Sample content shown to a visitor or a traveller is labelled as a sample.                                                                                                          |
-| TB-DSN-12 | A new look for a screen is approved by the product owner as a mockup before it is built.                                                                                           |
+| ID        | Requirement                                                                                                                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TB-DSN-01 | The interface follows the keepsake direction: paper background, serif type, postcard cards, ticket-stub bookings, day stamps. On the landing page the paper lies on a painted sky.     |
+| TB-DSN-02 | A card flips on click, and a picked card visibly moves to its slot.                                                                                                                    |
+| TB-DSN-03 | Motion respects the device's reduced-motion setting.                                                                                                                                   |
+| TB-DSN-04 | Every screen is usable on a phone browser.                                                                                                                                             |
+| TB-DSN-05 | Every action can be performed with a keyboard.                                                                                                                                         |
+| TB-DSN-06 | Text meets WCAG AA contrast, and no information is carried by colour alone.                                                                                                            |
+| TB-DSN-07 | Cards, stamps and ticket stubs expose text equivalents to screen readers.                                                                                                              |
+| TB-DSN-08 | A clickable prototype of the main screens is approved by the product owner before the full interface is built.                                                                         |
+| TB-DSN-09 | Cards and the closer look are presentable when a place has no photo, price level or rating.                                                                                            |
+| TB-DSN-10 | Few words on a screen are highlighted by italics or the accent colour, and highlighting never becomes a pattern repeated from heading to heading.                                      |
+| TB-DSN-11 | Sample content shown to a visitor or a traveller is labelled as a sample. A trip with sample places says so in one line under its name; a trip with only real places has no such line. |
+| TB-DSN-12 | A new look for a screen is approved by the product owner as a mockup before it is built.                                                                                               |
 
 ### The landing page (PRD 15.6)
 

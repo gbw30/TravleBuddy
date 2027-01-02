@@ -1,21 +1,30 @@
 import { redirect } from "next/navigation";
 import { buttonLarge, quietLarge } from "@/components/keepsake/styles";
 import { signIn, signOut } from "@/lib/auth";
+import { areSignUpsOpen } from "@/lib/env";
 import { SignOutConfirmForm } from "./sign-out-confirm-form";
 
 export function SignInButton({
   redirectTo = "/home",
+  className = buttonLarge,
 }: {
   redirectTo?: string;
+  className?: string;
 }) {
   return (
     <form
       action={async () => {
         "use server";
-        await signIn("google", { redirectTo });
+        // While sign-ups are closed, let a person who was refused pick another
+        // account: Google would otherwise use the same one again.
+        await signIn(
+          "google",
+          { redirectTo },
+          areSignUpsOpen() ? undefined : { prompt: "select_account" },
+        );
       }}
     >
-      <button type="submit" className={buttonLarge}>
+      <button type="submit" className={className}>
         Sign in with Google
       </button>
     </form>

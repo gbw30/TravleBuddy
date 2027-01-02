@@ -104,6 +104,33 @@ export function isDevLoginEnabled(source: RawServerEnv = process.env) {
   );
 }
 
+/**
+ * Whether a new account may be made (TB-ACC-03). Production is closed unless
+ * SIGN_UPS says "open", so a forgotten or misspelt value keeps it closed;
+ * everywhere else is open unless it says "closed". A production build without
+ * VERCEL_ENV counts as production: Vercel leaves it out when the project does
+ * not expose its system variables. A wrong value never throws: that would take
+ * the landing page down with it.
+ */
+export function areSignUpsOpen(source: RawServerEnv = process.env) {
+  const said = source.SIGN_UPS?.trim().toLowerCase();
+  return (source.VERCEL_ENV || source.NODE_ENV) === "production"
+    ? said === "open"
+    : said !== "closed";
+}
+
+/** Whether this address may make an account while sign-ups are closed. */
+export function isSignUpAllowed(
+  email: string | null | undefined,
+  source: RawServerEnv = process.env,
+) {
+  const address = email?.trim().toLowerCase();
+  if (!address) return false;
+  return (source.SIGN_UP_ALLOWED_EMAILS ?? "")
+    .split(",")
+    .some((allowed) => allowed.trim().toLowerCase() === address);
+}
+
 export const env = new Proxy({} as ServerEnv, {
   get(_target, property: keyof ServerEnv) {
     return getServerEnv()[property];
