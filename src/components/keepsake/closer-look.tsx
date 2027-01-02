@@ -98,6 +98,7 @@ export function CloserLook({
             place={shown}
             showPhoto={showPhoto}
             kindBeside
+            sizes="(max-width: 700px) 66vw, 600px"
             className={
               // Only a real photo earns the tall frame.
               showPhoto && shown.photo ? "aspect-[4/3]" : "h-44"

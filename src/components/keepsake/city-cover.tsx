@@ -1,5 +1,6 @@
 import { Suitcase } from "./luggage-tag";
 import type { SamplePhoto } from "./photo-credit";
+import { smallerFiles } from "./photo-sizes";
 
 type Cover = { src: string; alt: string; photo: SamplePhoto };
 
@@ -89,9 +90,17 @@ export function CityCover({
       />
     );
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- static sample photos; no optimisation needed
+    // eslint-disable-next-line @next/next/no-img-element -- sizes made by hand
     <img
       src={cover.src}
+      srcSet={smallerFiles(cover.src)}
+      // A frame of 4:3 crops a wider photo, so it is drawn wider than its
+      // frame. A phone has three dots to a pixel; two are enough.
+      sizes={
+        small
+          ? "72px"
+          : "(max-width: 639px) 66vw, (max-width: 1023px) 50vw, 300px"
+      }
       alt={cover.alt}
       loading="lazy"
       className={`block w-full rounded-photo object-cover outline outline-1 -outline-offset-1 outline-black/10 ${className}`}

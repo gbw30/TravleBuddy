@@ -242,6 +242,7 @@ export function ShelfView({
                       place={place}
                       showPhoto={showPhoto}
                       kindBeside
+                      sizes="115px"
                       className="aspect-square"
                     />
                     <div className="min-w-0 space-y-1.5 py-1 pr-2">

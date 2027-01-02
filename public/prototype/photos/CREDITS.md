@@ -24,4 +24,6 @@ Used by the `/prototype` screens, the landing and sign-in pages, and on Home, Cr
 
 The files that end in `-wide` (2000px) and `-small` (900px, for phones) are the photographs at the top of a screen: cropped and resized, except `alfama-tram-wide.jpg`, which is only resized. In `lisbon-castle-*.jpg` specks of dust in the sky are also smoothed away.
 
-Each other file is the 960px rendering of the original, otherwise unchanged, with two exceptions. `rome-tiber.jpg` and `tokyo-tower.jpg`, two small prints on the landing page, are cropped to the shape of the print and 800px wide. The other is `fushimi-inari-1920.jpg`, for the landing page's full-window photo on large screens: it is the 1920px rendering, saved again at JPEG quality 76 so that it loads faster.
+Each other file is the 960px rendering of the original. `alfama-tram.jpg`, `fushimi-inari.jpg`, `meiji-jingu.jpg`, `national-museum.jpg`, `nezu-shrine.jpg`, `senso-ji.jpg` and `yanaka-ginza.jpg` are saved again at JPEG quality 78 so that they load faster, and are otherwise unchanged. `rome-tiber.jpg` and `tokyo-tower.jpg`, two small prints on the landing page, are cropped to the shape of the print and 800px wide. `fushimi-inari-1920.jpg`, for the landing page's full-window photo on large screens, is the 1920px rendering, saved again at JPEG quality 76.
+
+The files that end in `-240` and `-480` are those seven and `rome-saint-peter-small.jpg`, resized to that many pixels wide for where they are drawn small.

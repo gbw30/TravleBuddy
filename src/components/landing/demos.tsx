@@ -4,6 +4,7 @@
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 
+import { smallerFiles } from "@/components/keepsake/photo-sizes";
 import { quiet } from "@/components/keepsake/styles";
 import type { CardPlace } from "@/components/keepsake/types";
 
@@ -111,6 +112,16 @@ export function QuestionDemo() {
   );
 }
 
+/** A place's photo, at the size of its card wherever it is drawn, so it is loaded once. */
+const photoOf = ({ photo }: CardPlace) =>
+  photo
+    ? {
+        src: photo,
+        srcSet: smallerFiles(photo),
+        sizes: "(max-width: 700px) 30vw, 27vw",
+      }
+    : {};
+
 /** Three suggestions for one morning. In the story the last one is picked. */
 export function PlacesDemo({ places }: { places: CardPlace[] }) {
   const picked = places[places.length - 1];
@@ -122,7 +133,7 @@ export function PlacesDemo({ places }: { places: CardPlace[] }) {
             <PlaceCard place={place} turnsAt={0.36 + i * 0.05} />
             {place === picked && (
               <img
-                src={place.photo ?? undefined}
+                {...photoOf(place)}
                 alt=""
                 aria-hidden
                 loading="lazy"
@@ -143,7 +154,7 @@ export function PlacesDemo({ places }: { places: CardPlace[] }) {
         <span>Tuesday 11 May</span>
         <span className={styles.time}>10:00</span>
         <span data-part="hole" className={styles.hole}>
-          <img src={picked.photo ?? undefined} alt="" loading="lazy" />
+          <img {...photoOf(picked)} alt="" loading="lazy" />
         </span>
         <span className={styles.name}>
           <span className={styles.choosing}>Choosing now</span>
@@ -188,7 +199,7 @@ function PlaceCard({ place, turnsAt }: { place: CardPlace; turnsAt: number }) {
             className={`${styles.paper} ${styles.front}`}
           >
             <img
-              src={place.photo ?? undefined}
+              {...photoOf(place)}
               alt=""
               width={960}
               height={640}
@@ -208,7 +219,7 @@ function PlaceCard({ place, turnsAt }: { place: CardPlace; turnsAt: number }) {
               <span className={styles.meta}>{place.essentials}</span>
             </span>
             <span className={styles.postage}>
-              <img src={place.photo ?? undefined} alt="" loading="lazy" />
+              <img {...photoOf(place)} alt="" loading="lazy" />
             </span>
             <span className={`${styles.round} ${styles.cancelled}`}>
               Tokyo

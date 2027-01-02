@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 
 import { PhotoCredit } from "@/components/keepsake/photo-credit";
+import { smallerFiles } from "@/components/keepsake/photo-sizes";
 import { button, buttonLarge, navLink } from "@/components/keepsake/styles";
 import { Wordmark } from "@/components/keepsake/wordmark";
 import {
@@ -326,6 +327,8 @@ export default async function Landing() {
                     ) : (
                       <img
                         src={photo("nezu-shrine")}
+                        srcSet={smallerFiles(photo("nezu-shrine"))}
+                        sizes="(max-width: 700px) 30vw, 27vw"
                         alt=""
                         width={960}
                         height={569}
@@ -474,6 +477,8 @@ export default async function Landing() {
           >
             <img
               src={photo("meiji-jingu")}
+              srcSet={smallerFiles(photo("meiji-jingu"))}
+              sizes="(max-width: 700px) 40vw, 29vw"
               alt="A tall wooden torii gate among trees at Meiji Jingu, Tokyo"
               width={960}
               height={720}
