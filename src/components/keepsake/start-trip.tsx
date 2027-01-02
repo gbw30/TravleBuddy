@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  useId,
+  useRef,
   useState,
   type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 
 import {
   TICKET_MODES,
@@ -66,6 +69,80 @@ const typeWord: Record<TicketInput["mode"], string> = {
   FERRY: "Ferry",
 };
 const input = `${fieldLarge} mt-1.5 block h-12 w-full`;
+/** The form's fields in reading order. All but the last are needed. */
+const ticketFields = [
+  { name: "from", label: "From", maxLength: 120 },
+  { name: "to", label: "To", maxLength: 120 },
+  { name: "departDate", label: "Leaves on", type: "date" },
+  { name: "departTime", label: "Leaves at", type: "time" },
+  { name: "arriveDate", label: "Arrives on", type: "date" },
+  { name: "arriveTime", label: "Arrives at", type: "time" },
+  {
+    name: "reference",
+    label: "Flight or train number (optional)",
+    maxLength: 80,
+  },
+] as const;
+type TicketField = (typeof ticketFields)[number]["name"];
+type TicketDraft = Record<TicketField, string> & { mode: TicketInput["mode"] };
+type TicketProblem = { field: TicketField; message: string };
+export const NO_TICKET: TicketDraft = {
+  mode: TICKET_MODES[0],
+  from: "",
+  to: "",
+  departDate: "",
+  departTime: "",
+  arriveDate: "",
+  arriveTime: "",
+  reference: "",
+};
+
+/** The ticket in the form, or the first field that keeps it from being one. */
+export function readTicket(
+  draft: TicketDraft,
+): { ticket: TicketInput } | { problem: TicketProblem } {
+  const missing = ticketFields.find(
+    ({ name }) => name !== "reference" && !draft[name].trim(),
+  );
+  if (missing) {
+    return {
+      problem: {
+        field: missing.name,
+        message: "Fill this in to add the ticket.",
+      },
+    };
+  }
+  const parsed = ticketInputSchema.safeParse(draft);
+  if (parsed.success) return { ticket: parsed.data };
+  const at = parsed.error.issues[0]?.path[0];
+  const field = ticketFields.find(({ name }) => name === at)?.name;
+  return {
+    problem:
+      !field || field === "arriveDate"
+        ? {
+            field: "arriveDate",
+            message:
+              "The arrival is before the departure. Check the two dates.",
+          }
+        : { field, message: "Check this." },
+  };
+}
+
+/**
+ * The tickets a trip starts with: those added, and the one still in the form
+ * (TB-STA-02). An unfinished one is a problem; an untouched form is not.
+ */
+export function ticketsToStart(
+  added: TicketInput[],
+  draft: TicketDraft,
+): { tickets: TicketInput[] } | { problem: TicketProblem } {
+  if (ticketFields.every(({ name }) => !draft[name].trim())) {
+    return { tickets: added };
+  }
+  const read = readTicket(draft);
+  return "problem" in read ? read : { tickets: [...added, read.ticket] };
+}
+
 // Blocks arrive one after another, in reading order.
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 const slip =
@@ -142,36 +219,56 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
   const [way, setWay] = useState<Way>("together");
   const [addingTickets, setAddingTickets] = useState(false);
   const [tickets, setTickets] = useState<TicketInput[]>([]);
-  const [draft, setDraft] = useState({ to: "", time: "", reference: "" });
-  const [ticketProblem, setTicketProblem] = useState<string | null>(null);
+  const [draft, setDraft] = useState(NO_TICKET);
+  const [ticketProblem, setTicketProblem] = useState<TicketProblem | null>(
+    null,
+  );
+  const ticketForm = useRef<HTMLFormElement>(null);
+  const problemId = useId();
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  /** Shows what the ticket lacks, and moves to that field. */
+  function showProblem(problem: TicketProblem) {
+    // The form and the message are on the page before the field is focused.
+    flushSync(() => {
+      setAddingTickets(true);
+      setTicketProblem(problem);
+    });
+    const field = ticketForm.current?.querySelector<HTMLInputElement>(
+      `[name="${problem.field}"]`,
+    );
+    // In the middle, so its label is in view too.
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }
+
+  /** The list with the form's ticket in it, and the form empty again. */
+  function keepTickets(list: TicketInput[]) {
+    setTickets(list);
+    setDraft(NO_TICKET);
+    setTicketProblem(null);
+  }
+
   function addTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = ticketInputSchema.safeParse(
-      Object.fromEntries(new FormData(event.currentTarget)),
-    );
-    if (!parsed.success) {
-      setTicketProblem(
-        parsed.error.issues[0]?.path[0] === "arriveDate"
-          ? "The arrival is before the departure. Check the two dates."
-          : "Fill in where from, where to, and both dates and times.",
-      );
-      return;
-    }
-    setTicketProblem(null);
-    setTickets((list) => [...list, parsed.data]);
-    event.currentTarget.reset();
-    setDraft({ to: "", time: "", reference: "" });
+    const read = readTicket(draft);
+    if ("problem" in read) showProblem(read.problem);
+    else keepTickets([...tickets, read.ticket]);
   }
 
   async function begin() {
+    const start = ticketsToStart(tickets, draft);
+    if ("problem" in start) {
+      showProblem(start.problem);
+      return;
+    }
+    keepTickets(start.tickets);
     setStarting(true);
     setProblem(null);
     const result = await callApi<{ trip: { id: string } }>("/api/v1/trips", {
       method: "POST",
-      body: { tickets, planningMode: ways[way].mode },
+      body: { tickets: start.tickets, planningMode: ways[way].mode },
     });
     if (result.ok) {
       // Quick plan begins with its brief; Guided planning with the conversation.
@@ -307,13 +404,16 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
               )}
               {/* Shaped like a boarding pass: the form on the left, what it becomes on the right. */}
               <form
+                ref={ticketForm}
+                // What is missing is said at its field, as when the trip starts.
+                noValidate
                 onSubmit={addTicket}
                 className="mt-5 grid rounded-card bg-paper/60 shadow-[inset_0_0_0_1px_rgb(29_26_22/0.12)] md:grid-cols-[minmax(0,1fr)_210px]"
               >
                 <div className="grid gap-4 p-5 sm:grid-cols-2">
                   <fieldset className="flex w-fit max-w-full flex-wrap gap-1 rounded-panel bg-tint p-1 sm:col-span-2">
                     <legend className="sr-only">Kind of ticket</legend>
-                    {TICKET_MODES.map((type, index) => (
+                    {TICKET_MODES.map((type) => (
                       <label
                         key={type}
                         className="cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] text-ink/75 pointer-coarse:py-3 transition-colors duration-150 has-checked:bg-card has-checked:font-medium has-checked:text-ink has-checked:shadow-print has-focus-visible:outline-2 has-focus-visible:outline-terracotta"
@@ -322,95 +422,62 @@ export function StartTrip({ sample }: { sample?: SampleLinks }) {
                           type="radio"
                           name="mode"
                           value={type}
-                          defaultChecked={index === 0}
+                          checked={draft.mode === type}
+                          onChange={() => setDraft({ ...draft, mode: type })}
                           className="sr-only"
                         />
                         {typeWord[type]}
                       </label>
                     ))}
                   </fieldset>
-                  <label className={fieldLabel}>
-                    From
-                    <input name="from" required className={input} />
-                  </label>
-                  <label className={fieldLabel}>
-                    To
-                    <input
-                      name="to"
-                      required
-                      className={input}
-                      value={draft.to}
-                      onChange={(e) =>
-                        setDraft({ ...draft, to: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className={fieldLabel}>
-                    Leaves on
-                    <input
-                      name="departDate"
-                      type="date"
-                      required
-                      className={input}
-                    />
-                  </label>
-                  <label className={fieldLabel}>
-                    Leaves at
-                    <input
-                      name="departTime"
-                      type="time"
-                      required
-                      className={input}
-                    />
-                  </label>
-                  <label className={fieldLabel}>
-                    Arrives on
-                    <input
-                      name="arriveDate"
-                      type="date"
-                      required
-                      className={input}
-                    />
-                  </label>
-                  <label className={fieldLabel}>
-                    Arrives at
-                    <input
-                      name="arriveTime"
-                      type="time"
-                      required
-                      className={input}
-                      value={draft.time}
-                      onChange={(e) =>
-                        setDraft({ ...draft, time: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className={`${fieldLabel} sm:col-span-2`}>
-                    Flight or train number (optional)
-                    <input
-                      name="reference"
-                      className={input}
-                      value={draft.reference}
-                      onChange={(e) =>
-                        setDraft({ ...draft, reference: e.target.value })
-                      }
-                    />
-                  </label>
+                  {ticketFields.map(({ name, label, ...kind }) => {
+                    const wrong =
+                      ticketProblem?.field === name ? ticketProblem : null;
+                    return (
+                      <div
+                        key={name}
+                        className={name === "reference" ? "sm:col-span-2" : ""}
+                      >
+                        <label className={fieldLabel}>
+                          {label}
+                          <input
+                            {...kind}
+                            name={name}
+                            required={name !== "reference"}
+                            className={input}
+                            value={draft[name]}
+                            aria-invalid={wrong ? true : undefined}
+                            aria-describedby={wrong ? problemId : undefined}
+                            onChange={(e) => {
+                              setDraft({ ...draft, [name]: e.target.value });
+                              if (wrong) setTicketProblem(null);
+                            }}
+                          />
+                        </label>
+                        {wrong && (
+                          <p
+                            id={problemId}
+                            role="alert"
+                            className="mt-1.5 text-[13px] text-stamp"
+                          >
+                            {wrong.message}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
                 <div className="flex flex-col gap-4 border-t border-dashed border-ink/15 p-5 md:border-t-0 md:border-l">
                   <p className={stampLabel}>On your itinerary</p>
                   <p aria-live="polite">
                     <span className="block font-serif text-[40px] leading-none tracking-[-0.02em]">
-                      {draft.time || "--:--"}
+                      {draft.arriveTime || "--:--"}
                     </span>
                     <span className="mt-2 block text-[13px] text-muted">
                       {draft.to
                         ? `${draft.reference || "Arrive"}, ${draft.to}`
                         : "Your arrival will show here"}
                     </span>
-                  </p>
-                  <p role="alert" className="text-[13px] text-stamp">
-                    {ticketProblem}
                   </p>
                   <button
                     type="submit"

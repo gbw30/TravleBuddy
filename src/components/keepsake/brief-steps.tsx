@@ -97,6 +97,13 @@ const STEPS: { headline: string; intro?: string }[] = [
   { headline: "Have I got this right?" },
 ];
 
+/** The field that holds dates the trip cannot be saved with: an end before the start. */
+export function datesToCorrect(facts: TripFacts): string | null {
+  return facts.startDate && facts.endDate && facts.endDate < facts.startDate
+    ? problemField("dates", facts)
+    : null;
+}
+
 /** "Your style" lies on three sheets: the days, then food, then getting around and money. */
 const NEW_SHEET_AT: TasteTopic[] = ["food", "getting_around"];
 function styleSheets(answers: BriefAnswer[]): BriefAnswer[][] {
@@ -288,12 +295,25 @@ export function BriefSteps({
     const part: BriefSave = {};
     const changed = changedFacts(brief.facts, facts);
     // An end before the start is explained beside the dates; it is not sent.
-    const datesWrong =
-      facts.startDate && facts.endDate && facts.endDate < facts.startDate;
-    if (Object.keys(changed).length > 0 && !datesWrong) part.facts = changed;
+    if (Object.keys(changed).length > 0 && !datesToCorrect(facts)) {
+      part.facts = changed;
+    }
     if (Object.keys(style).length > 0) part.style = style;
     if (said.trim() !== (brief.said?.text ?? "")) part.said = said;
     return send(part);
+  }
+
+  /**
+   * Saves before the traveller leaves the brief. Dates that cannot be saved
+   * keep the page open at their field, so nothing entered is lost (TB-QPL-04,
+   * TB-QPL-12); emptying the field is enough to leave.
+   */
+  async function saveToLeave(): Promise<boolean> {
+    const field = datesToCorrect(facts);
+    if (!field) return save();
+    setIn("when")({});
+    setSought({ field });
+    return false;
   }
 
   const remembered = brief.rememberedBudget;
@@ -373,7 +393,7 @@ export function BriefSteps({
    * planning read the same trip (PRD 11.5).
    */
   async function talkInstead() {
-    if (busy || !(await save())) return;
+    if (busy || !(await saveToLeave())) return;
     setBusy(true);
     const result = await changeTrip(brief.tripId, brief.revision, "PATCH", {
       action: "mode",
@@ -430,7 +450,7 @@ export function BriefSteps({
               className={quiet}
               disabled={busy}
               onClick={async () => {
-                if (await save()) router.push(`/trips/${brief.tripId}`);
+                if (await saveToLeave()) router.push(`/trips/${brief.tripId}`);
               }}
             >
               Back to the trip

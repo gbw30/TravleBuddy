@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 
 import type { City } from "@/features/places/contracts";
@@ -18,6 +18,7 @@ import {
   type Located,
   type TimeShape,
 } from "@/features/trips/contracts";
+import { inOrder } from "@/lib/in-order";
 import { changeTrip } from "@/lib/trip-api";
 
 import { longDayLabel } from "./format";
@@ -321,6 +322,69 @@ export function CommitmentForm({
   );
 }
 
+/** Names what would go, and what goes with it. */
+export function removeQuestion(
+  c: Pick<CommitmentDto, "title" | "reference" | "note">,
+): string {
+  const along = [c.reference && "booking reference", c.note && "note"].filter(
+    Boolean,
+  );
+  const lost =
+    along.length > 0
+      ? ` Its ${along.join(" and ")} ${along.length > 1 ? "go" : "goes"} too.`
+      : "";
+  return `Remove ${inWords(c.title)}?${lost}`;
+}
+
+/** The step between "Remove" and removing, as in the closer look. */
+export function RemoveStep({
+  commitment,
+  busy,
+  onRemove,
+  onKeep,
+}: {
+  commitment: Pick<CommitmentDto, "title" | "reference" | "note">;
+  busy: boolean;
+  onRemove: () => void;
+  onKeep: () => void;
+}) {
+  return (
+    <div
+      // A tap on the words keeps the focus in here, where Escape is heard.
+      tabIndex={-1}
+      className="mt-2 outline-none"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !busy) onKeep();
+      }}
+    >
+      <p role="alert" className="text-[15px] [overflow-wrap:anywhere]">
+        {removeQuestion(commitment)}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button
+          type="button"
+          autoFocus
+          className={`${buttonSecond} max-w-full`}
+          disabled={busy}
+          // The tap or key press that asked the question does not answer it.
+          onKeyDown={(event) => event.repeat && event.preventDefault()}
+          onClick={(event) => event.detail < 2 && onRemove()}
+        >
+          <span className="truncate">Remove {inWords(commitment.title)}</span>
+        </button>
+        <button
+          type="button"
+          className={quiet}
+          disabled={busy}
+          onClick={onKeep}
+        >
+          Keep it
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Things already decided (PRD 10). With a time a commitment is a ticket stub;
  * without one it is a must-include. Clashing commitments are both kept and
@@ -353,6 +417,10 @@ export function TripCommitments({
   const { commitments, clashes } =
     local && local.revision >= revision ? local.saved : initial;
   const [editing, setEditing] = useState<string | null>(null);
+  /** The one whose removal is being asked about. */
+  const [removing, setRemoving] = useState<string | null>(null);
+  const section = useRef<HTMLElement>(null);
+  const [order] = useState(inOrder);
   const [busy, setBusy] = useState(false);
   useKeepFocus(busy);
   const [problem, setProblem] = useState<string | null>(null);
@@ -370,15 +438,19 @@ export function TripCommitments({
     commitmentId: string | null,
     body?: object,
   ) {
-    setBusy(true);
-    setProblem(null);
-    const result = await changeTrip<Saved>(
-      tripId,
-      revision,
-      method,
-      body,
-      commitmentId ? `/commitments/${commitmentId}` : "/commitments",
-    );
+    const result = await order.change(() => {
+      setBusy(true);
+      setProblem(null);
+      return changeTrip<Saved>(
+        tripId,
+        revision,
+        method,
+        body,
+        commitmentId ? `/commitments/${commitmentId}` : "/commitments",
+      );
+    });
+    // The second tap of a double one: the first is on its way.
+    if (!result) return false;
     setBusy(false);
     if (result.ok) {
       if (result.revision !== null) {
@@ -389,6 +461,12 @@ export function TripCommitments({
     }
     router.refresh();
     return result.ok;
+  }
+
+  /** Closes the question and moves to what stands in its place. */
+  function closeQuestion(focus: string) {
+    flushSync(() => setRemoving(null));
+    section.current?.querySelector<HTMLElement>(focus)?.focus();
   }
 
   const add = !readOnly && (
@@ -411,13 +489,16 @@ export function TripCommitments({
 
   return (
     <section
+      ref={section}
       data-qa="commitments"
       aria-labelledby="commitments-heading"
       className="@container"
     >
       <h2
         id="commitments-heading"
-        className={asStep ? "sr-only" : headingClass}
+        // Takes the focus once something is removed, as its buttons are gone.
+        tabIndex={-1}
+        className={`${asStep ? "sr-only" : headingClass} outline-none`}
       >
         Already decided
       </h2>
@@ -513,7 +594,19 @@ export function TripCommitments({
                   Overlaps with {against.join(" and ")}.
                 </p>
               )}
-              {!readOnly && (
+              {!readOnly && removing === c.id && (
+                <RemoveStep
+                  commitment={c}
+                  busy={busy}
+                  onRemove={async () => {
+                    if (await send("DELETE", c.id)) {
+                      closeQuestion("#commitments-heading");
+                    }
+                  }}
+                  onKeep={() => closeQuestion(`[data-remove="${c.id}"]`)}
+                />
+              )}
+              {!readOnly && removing !== c.id && (
                 <div className="flex gap-x-5">
                   <button
                     type="button"
@@ -525,9 +618,10 @@ export function TripCommitments({
                   </button>
                   <button
                     type="button"
+                    data-remove={c.id}
                     disabled={busy}
                     className={quiet}
-                    onClick={() => send("DELETE", c.id)}
+                    onClick={() => setRemoving(c.id)}
                   >
                     Remove
                     <span className="sr-only"> {inWords(c.title)}</span>

@@ -2526,6 +2526,38 @@ async function oneAtATime(page: Page, call: Call, data: Data): Promise<Row> {
   );
 }
 
+/** Removing something decided asks first, also after a double click, and the way back removes nothing. */
+async function asksToRemove(page: Page, data: Data): Promise<Row> {
+  const problems: string[] = [];
+  let sent = 0;
+  const count = (request: { method(): string; url(): string }) => {
+    if (request.method() === "DELETE" && request.url().includes("/commitments"))
+      sent++;
+  };
+  page.on("request", count);
+  await open(page, `/trips/${data.guided}`);
+  const decided = page.locator('[data-qa="commitments"]');
+  const remove = decided.locator("[data-remove]").first();
+  await remove.dblclick();
+  const question = decided.getByText(/^Remove .+\?/).first();
+  if ((await question.count()) !== 1) problems.push("no question is asked");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  if (sent > 0) problems.push("it was removed without an answer");
+  if ((await question.count()) > 0) problems.push("Escape leaves it open");
+  if (!(await remove.evaluate((button) => button === document.activeElement))) {
+    problems.push("the focus does not come back to Remove");
+  }
+  page.off("request", count);
+  return row(
+    "Trip",
+    "Removing something decided asks first",
+    "TB-FIX-01",
+    problems,
+    "a double click only asks; Escape removes nothing and the focus comes back",
+  );
+}
+
 /** The trip changes in another tab: one pick is refused and says so, the next one saves. */
 async function changedElsewhere(
   page: Page,
@@ -2723,6 +2755,7 @@ async function walk(browser: Browser, admin: Call, data: Data): Promise<Row[]> {
   // Last: the screens above may show the place.
   rows.push(...(await removeOwnPlace(desktop.page, admin, data)));
   rows.push(await oneAtATime(desktop.page, admin, data));
+  rows.push(await asksToRemove(desktop.page, data));
   rows.push(await changedElsewhere(desktop.page, admin, data));
   rows.push(await finishedPlan(desktop.page, data));
   return rows;

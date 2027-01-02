@@ -7,7 +7,7 @@ import type { TripDetail, TripFacts } from "@/features/trips/contracts";
 import { briefOf } from "@/use-cases/brief";
 import { step1Problems } from "@/use-cases/brief-view";
 
-import { BriefSteps } from "./brief-steps";
+import { BriefSteps, datesToCorrect } from "./brief-steps";
 import {
   problemField,
   WhenFields,
@@ -344,6 +344,26 @@ describe("the field a problem of step 1 leads to", () => {
       expect(described[0]).toContain(`data-field="${at}"`);
       const id = described[0]!.match(/aria-describedby="([^"]+)"/)![1];
       expect(html).toMatch(new RegExp(`<p id="${id}"[^>]*>Say this\\.</p>`));
+    }
+  });
+});
+
+describe("leaving the brief with dates that cannot be saved (TB-QPL-12)", () => {
+  it("is kept back at the last day when it is before the first", () => {
+    expect(datesToCorrect({ ...facts, endDate: "2027-05-01" })).toBe(
+      "last-day",
+    );
+  });
+
+  it("is not kept back by anything else, also not by a missing date", () => {
+    for (const change of [
+      {},
+      { endDate: facts.startDate },
+      { endDate: null },
+      { startDate: null },
+      { cities: [], adults: null },
+    ]) {
+      expect(datesToCorrect({ ...facts, ...change })).toBeNull();
     }
   });
 });

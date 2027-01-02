@@ -5,7 +5,12 @@ import type { CommitmentDto } from "@/features/trips/contracts";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
-import { CommitmentForm } from "./trip-commitments";
+import {
+  CommitmentForm,
+  removeQuestion,
+  RemoveStep,
+  TripCommitments,
+} from "./trip-commitments";
 
 const show = (commitment?: Partial<CommitmentDto>) =>
   renderToStaticMarkup(
@@ -64,5 +69,62 @@ describe("the form for something already decided", () => {
       expect(input(html, "origin")).toBeUndefined();
       expect(input(html, "destination")).toBeUndefined();
     }
+  });
+});
+
+describe("removing something already decided", () => {
+  const dinner = {
+    id: "c1",
+    kind: "RESERVATION",
+    title: "Sushi Dai",
+    date: "2027-05-12",
+    startTime: "19:00",
+    reference: "KX-204",
+    note: "By the window",
+  } as CommitmentDto;
+
+  it("names the thing, and the reference and note that go with it", () => {
+    expect(removeQuestion(dinner)).toBe(
+      "Remove Sushi Dai? Its booking reference and note go too.",
+    );
+    expect(removeQuestion({ ...dinner, reference: null })).toBe(
+      "Remove Sushi Dai? Its note goes too.",
+    );
+    expect(
+      removeQuestion({
+        title: "Flight · Osaka → Tokyo",
+        reference: null,
+        note: null,
+      }),
+    ).toBe("Remove Flight, Osaka to Tokyo?");
+  });
+
+  it("asks first: the answer, then the way back", () => {
+    const html = renderToStaticMarkup(
+      <RemoveStep
+        commitment={dinner}
+        busy={false}
+        onRemove={() => {}}
+        onKeep={() => {}}
+      />,
+    );
+    const buttons = [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(
+      (match) => match[1].replace(/<[^>]*>/g, ""),
+    );
+    expect(buttons).toEqual(["Remove Sushi Dai", "Keep it"]);
+  });
+
+  it("does not ask before Remove is pressed", () => {
+    const html = renderToStaticMarkup(
+      <TripCommitments
+        tripId="t1"
+        revision={1}
+        initial={{ commitments: [dinner], clashes: [] }}
+        cities={[]}
+        readOnly={false}
+      />,
+    );
+    expect(html).toContain('data-remove="c1"');
+    expect(html).not.toContain("Keep it");
   });
 });
