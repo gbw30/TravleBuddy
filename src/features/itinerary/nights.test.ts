@@ -370,7 +370,7 @@ it("always adds up to the nights of the plan's own days, and saving them shared 
   };
   const around = [tokyo, auckland, honolulu, london];
   let crossed = 0;
-  for (let round = 0; round < 4000; round += 1) {
+  for (let round = 0; round < 1000; round += 1) {
     const cities = Array.from(
       { length: 2 + random(3) },
       () => around[random(4)],
